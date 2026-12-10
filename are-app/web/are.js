@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '3.0'
+  const VERSION = '4.0'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/are-app.apk'
   const BASE = '/owpc/pc/race'
 
@@ -492,7 +492,7 @@
     else if (b1.lWin && b1.lWin - b1.gWin >= 0.8) add(kata, 4, `1号艇は当地が得意（当地勝率${b1.lWin.toFixed(2)}）`)
 
     // ===== 組み合わせパターン（コンボ）：2つの条件が重なると荒れやすい =====
-    const combos = []
+    const combos = [], focus0 = []
     const combo = (name, p, h = 0) => { combos.push(name); add(head, p, `【コンボ】${name}`); if (h) add(himo, h, '') }
     const C = (b) => (b ? courseOf(b.toban) : null)
     const B4 = B[4], B2 = B[2], B3 = B[3], B5 = B[5]
@@ -532,6 +532,42 @@
     if (C(b1) && C(b1).win[1] > 0 && C(b1).win[1] < 45 && local.length)
       combo(`1号艇の逃げ率が低い（1コース1着率${Math.round(C(b1).win[1])}%）× ${local[0].boat}号艇が当地巧者（当地勝率${local[0].lWin.toFixed(2)}）`, 9)
     if (combos.length >= 2) add(head, 5, `コンボが${combos.length}つ重なっている`)
+    // ===== 人気のズレ：オッズの売れ方 vs そのコースでの実力 =====
+    const pop = []
+    if (mk) {
+      const PRIOR = [0, 0.55, 0.14, 0.12, 0.11, 0.06, 0.02]  // コース別1着率の目安（全国のおおよそ）
+      const courseNo = (b) => (co.length === 6 && L.boats.length === 6 ? co.indexOf(b.boat) + 1 : b.boat)
+      const exRank = {}
+      if (exs.length >= 5) [...exs].sort((a, b) => a[1] - b[1]).forEach(([b], i) => { exRank[b] = i + 1 })
+      const raw = L.boats.map((b) => {
+        const c = courseNo(b)
+        const cs = C(b)
+        let p = cs && cs.win[c] != null && cs.top3[c] > 0 ? 0.7 * (cs.win[c] / 100) + 0.3 * PRIOR[c] : PRIOR[c] * (b.cls === 'A1' ? 1.35 : b.cls === 'A2' ? 1.1 : b.cls === 'B2' ? 0.6 : 0.85)
+        if (b.form) p *= Math.exp(0.12 * clamp(b.form.delta, -3, 3))
+        if (b.m2) p *= Math.exp(0.015 * clamp(b.m2 - 35, -20, 25))
+        if (exRank[b.boat] === 1) p *= 1.12; else if (exRank[b.boat] >= 6) p *= 0.88
+        return { b, c, p: Math.max(p, 0.003), hasC: !!(cs && cs.top3[c] > 0) }
+      })
+      const tot = raw.reduce((s, x) => s + x.p, 0)
+      for (const x of raw) {
+        const mdl = x.p / tot, mkt = mk.win[x.b.boat] || 0
+        const r = mkt / mdl
+        let type = ''
+        if (mkt >= 0.12 && r >= 1.5) type = '人気先行'
+        else if (mdl >= 0.1 && r <= 0.6) type = '人気薄の実力者'
+        pop.push({ boat: x.b.boat, name: x.b.name, cls: x.b.cls, age: x.b.age, course: x.c, mkt, mdl, r, type, hasC: x.hasC, cw: x.hasC ? C(x.b).win[x.c] : null })
+      }
+      for (const q of pop) {
+        if (q.type === '人気先行') {
+          if (q.boat === 1) add(head, Math.min(12, Math.round((q.r - 1) * 10)), `1号艇が人気先行（売れ方${Math.round(q.mkt * 100)}%／実力${Math.round(q.mdl * 100)}%）`)
+          else add(head, 3, `${q.boat}号艇が人気先行（${q.course}コースの実力以上に売れている）`)
+        } else if (q.type === '人気薄の実力者' && q.boat !== 1) {
+          add(head, 6, `${q.boat}号艇は人気薄の実力者（売れ方${Math.round(q.mkt * 100)}%／実力${Math.round(q.mdl * 100)}%）`); add(himo, 4, '')
+          if (!focus0.includes(q.boat)) focus0.push(q.boat)
+        } else if (q.boat === 1 && q.mdl > q.mkt * 1.2) add(kata, 6, `1号艇は実力の割に売れていない（実力${Math.round(q.mdl * 100)}%）`)
+      }
+    }
+
     // 堅い側：1号艇の逃げ率が高い
     if (C(b1) && C(b1).win[1] >= 65) add(kata, 8, `1号艇の逃げ率が高い（1コース1着率${Math.round(C(b1).win[1])}%）`)
 
@@ -552,10 +588,10 @@
     }
     const tidy = (arr) => arr.filter(([, w]) => w).sort((a, b) => b[0] - a[0]).map(([, w]) => w)
     const isHimo = himoS > headS
-    const focus = []
+    const focus = [...focus0]
     if (isHimo) others.filter((b) => (b.boat >= 4 && (rising(b) || b.cls === 'A1' || b.cls === 'A2'))).forEach((b) => focus.push(b.boat))
     else {
-      if (gap < 0) focus.push(best.boat)
+      if (gap < 0 && !focus.includes(best.boat)) focus.push(best.boat)
       others.filter((b) => b.boat >= 4 && (rising(b) || b.cls === 'A1')).forEach((b) => { if (!focus.includes(b.boat)) focus.push(b.boat) })
       if (exs.length >= 5) { const be = exs.reduce((a, b) => (b[1] < a[1] ? b : a)); if (be[0] !== 1 && !focus.includes(be[0])) focus.push(be[0]) }
     }
@@ -572,7 +608,7 @@
         : tri.filter(([k]) => +k[0] === focus[0])).slice(0, 4).map(([k, o]) => ({ k, o }))
     }
     return {
-      aim, combos,
+      aim, combos, pop,
       are: Math.round(Math.max(headS, himoS)), head: Math.round(headS), himo: Math.round(himoS), kata: Math.round(kataS),
       type: isHimo ? '紐荒れ' : '頭荒れ',
       whyAre: tidy(isHimo ? [...himo, ...head.filter(([p]) => p >= 5)] : head),
@@ -672,11 +708,11 @@
         })
         saveB3(); saveTilt()
       }
-      // コンボ判定用：1・2・3・5号艇の選手のコース別成績（7日間は保存したものを使う）
+      // コンボ・人気のズレ用：全選手のコース別成績（7日間は保存したものを使う）
       const cw = new Set()
       for (const x of Object.values(ar.races)) {
         if (!x.list || x.dl < Date.now()) continue
-        for (const b of x.list.boats) if ([1, 2, 3, 5].includes(b.boat) && b.toban && courseStale(b.toban)) cw.add(b.toban)
+        for (const b of x.list.boats) if (b.toban && courseStale(b.toban)) cw.add(b.toban)
       }
       if (cw.size) {
         let n = 0
@@ -751,6 +787,26 @@
       </div>
     </details>`
   }
+  // ---------- 人気のズレの画面 ----------
+  function popHTML(rows) {
+    if (!rows.length) return `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>確認中…' : '今のところ、売れ方と実力が大きくズレている選手はいません。オッズが動くと変わるので、締切が近づいたらもう一度見てください。'}</div></section>`
+    const mag = (x) => Math.max(...x.sc.pop.filter((q) => q.type).map((q) => (q.r >= 1 ? q.r : 1 / q.r)))
+    const sorted = [...rows].sort((a, b) => (S.sort === 'time' ? a.dl - b.dl : mag(b) - mag(a)))
+    return `<div class="bar"><div class="row"><span class="lbl">並び</span>${chip('sort', 'score', 'ズレが大きい順', S.sort !== 'time')}${chip('sort', 'time', '締切順', S.sort === 'time')}</div></div>` + sorted.map((x) => {
+      const ps = [...x.sc.pop].sort((a, b) => a.boat - b.boat)
+      const mx = Math.max(...ps.map((q) => Math.max(q.mkt, q.mdl)), 0.01)
+      return `<div class="pc">
+        <div class="tch"><div><div class="t1"><span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span></div>
+        <div class="t2">締切 ${x.deadline} ・ <span class="cd" data-dl="${x.dl}">--:--</span> ・ 荒れ度 ${x.sc.are}</div></div></div>
+        ${ps.map((q) => `<div class="pr ${q.type === '人気先行' ? 'over' : q.type ? 'under' : ''}">
+          <div class="pn">${bn(q.boat)} <span class="nm2">${esc(q.name)}</span> <span class="dim">${q.cls}・${q.course}コース</span>${q.type ? ` <span class="tg ${q.type === '人気先行' ? 'hd' : 'ok'}">${q.type}</span>` : ''}</div>
+          <div class="pbar"><i class="m" style="width:${Math.round((q.mkt / mx) * 100)}%"></i><i class="r" style="width:${Math.round((q.mdl / mx) * 100)}%"></i></div>
+          <div class="pv"><span>売れ方 <b>${Math.round(q.mkt * 100)}%</b></span><span>実力 <b>${Math.round(q.mdl * 100)}%</b></span>${q.hasC ? `<span class="dim">${q.course}コース1着率 ${Math.round(q.cw)}%</span>` : '<span class="dim">コース成績なし（級で推定）</span>'}</div>
+        </div>`).join('')}
+      </div>`
+    }).join('') + `<div class="note"><b>人気のズレ</b>：売れ方＝3連単オッズから計算した「1着になると見られている割合」。実力＝その選手の<b>そのコースでの</b>1着率に、近況・モーター・展示タイムを加えて計算した1着の見込み。売れ方が実力の1.5倍以上＝<span style="color:#ff8a8a">人気先行</span>、実力の6割以下＝<span style="color:#3ddc97">人気薄の実力者</span>。オッズは締切まで動きます。</div>`
+  }
+
   // ---------- チルト注意報の画面 ----------
   function tiltList() {
     const now = Date.now(), out = []
@@ -847,15 +903,17 @@ ${rows.length ? rows.map((x) => {
     const nRes = Object.values(ar.races).filter((x) => x.res).length
     const tiltRows = tiltList()
     const nTilt = tiltRows.length
+    const popRows = list.filter((x) => x.sc.pop && x.sc.pop.some((q) => q.type))
+    const nPop = popRows.length
     return `
 <div class="bar">
-  <div class="row">${chip('are-view', 'are', `荒れ ${ARE_TOP}`, mode === 'are')}${chip('are-view', 'kata', `堅い ${KATA_TOP}`, mode === 'kata')}${chip('are-view', 'tilt', `チルト${nTilt ? ' ' + nTilt : ''}`, mode === 'tilt')}${chip('are-view', 'res', `結果${nRes ? ' ' + nRes : ''}`, mode === 'res')}</div>
-  ${mode !== 'res' && mode !== 'tilt' ? `<div class="row"><span class="lbl">並び</span>${chip('sort', 'score', '点数順', S.sort !== 'time')}${chip('sort', 'time', '締切順', S.sort === 'time')}${mode === 'are' ? chip('combo', S.combo ? '0' : '1', 'コンボありだけ', !!S.combo) : ''}</div>` : ''}
+  <div class="row">${chip('are-view', 'are', `荒れ ${ARE_TOP}`, mode === 'are')}${chip('are-view', 'kata', `堅い ${KATA_TOP}`, mode === 'kata')}${chip('are-view', 'pop', `人気のズレ${nPop ? ' ' + nPop : ''}`, mode === 'pop')}${chip('are-view', 'tilt', `チルト${nTilt ? ' ' + nTilt : ''}`, mode === 'tilt')}${chip('are-view', 'res', `結果${nRes ? ' ' + nRes : ''}`, mode === 'res')}</div>
+  ${mode === 'are' || mode === 'kata' ? `<div class="row"><span class="lbl">並び</span>${chip('sort', 'score', '点数順', S.sort !== 'time')}${chip('sort', 'time', '締切順', S.sort === 'time')}${mode === 'are' ? chip('combo', S.combo ? '0' : '1', 'コンボありだけ', !!S.combo) : ''}</div>` : ''}
 </div>
 <div class="stat"><span>${esc(ar.status || '')}</span><span>${mode !== 'res' && list.length ? `残り ${list.length}レース` : ''}</span></div>${prog}
 ${mode === 'are' || mode === 'kata' ? venueBar() : ''}
-${mode === 'tilt' ? tiltHTML(tiltRows) : mode === 'res' ? resultHTML() : sorted.length ? sorted.map((x, i) => areRow(x, i, mode)).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>今日のレースを読み込んでいます（1〜3分）' : 'まだデータがありません。右上の「更新」を押してください。'}</div></section>`}
-${mode === 'res' || mode === 'tilt' ? '' : `<div class="note">${mode === 'are'
+${mode === 'pop' ? popHTML(popRows) : mode === 'tilt' ? tiltHTML(tiltRows) : mode === 'res' ? resultHTML() : sorted.length ? sorted.map((x, i) => areRow(x, i, mode)).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>今日のレースを読み込んでいます（1〜3分）' : 'まだデータがありません。右上の「更新」を押してください。'}</div></section>`}
+${mode !== 'are' && mode !== 'kata' ? '' : `<div class="note">${mode === 'are'
       ? '頭荒れ＝1号艇が負けそう。紐荒れ＝1号艇は残りそうだが2・3着が荒れそう（イン逃げ万舟の候補）。狙い目＝注目艇を使った3連単を人気順に4点。'
       : '堅い＝1号艇が強く、人気どおりに決まりそうなレース。本線は3連単の人気上位（オッズ前は勝率順）。'}
 コンボ＝「1号艇F持ち×4号艇スタート巧者」など、2つの条件が重なった荒れパターン（8種類）。点数は出走表・直前情報（風・波・展示・スタート展示・チルト・部品交換・安定板）・選手のコース別成績・3連単オッズ・過去3節の成績から計算した目安です。直前情報とオッズは締切90分前から10分ごとに更新し、TOP10のレースは締切10分前に振動でお知らせします。荒れる・堅いを保証するものではありません。</div>`}`
@@ -964,6 +1022,14 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
 .cbs{display:flex;flex-direction:column;gap:4px;margin-top:6px}
 .cb{font-size:12px;font-weight:700;color:#ffd2c6;background:rgba(255,122,89,.12);border:1px solid rgba(255,122,89,.35);border-radius:8px;padding:4px 8px;line-height:1.4}
 .cbt{display:inline-block;font-size:10px;font-weight:900;background:var(--hit);color:#2a0d05;border-radius:4px;padding:0 5px;margin-right:6px;vertical-align:1px}
+.bar>.row:first-child{flex-wrap:wrap;overflow:visible}
+.tg.ok{background:rgba(61,220,151,.15);color:#3ddc97}
+.pc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:9px}
+.pr{margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}.pr:not(.over):not(.under){opacity:.55}
+.pn{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px}.nm2{font-weight:800}.pn .dim{font-size:11px}
+.pbar{position:relative;height:14px;margin:6px 0 4px;background:rgba(255,255,255,.04);border-radius:4px}
+.pbar i{position:absolute;left:0;height:6px;border-radius:3px}.pbar .m{top:0;background:#ffb547}.pbar .r{bottom:0;background:#7aa7ff}
+.pv{display:flex;gap:12px;font-size:12px;flex-wrap:wrap}.pv span:nth-child(1) b{color:#ffb547}.pv span:nth-child(2) b{color:#7aa7ff}
 .tg.gy{background:rgba(255,255,255,.08);color:var(--dim)}
 .tc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:9px}
 .tch{display:flex;justify-content:space-between;align-items:flex-start}
