@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '1.0'
+  const VERSION = '2.0'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/are-app.apk'
   const BASE = '/owpc/pc/race'
 
@@ -17,7 +17,7 @@
   }
 
   // ---------- 設定（端末に保存） ----------
-  const DEF = { view: 'are' }
+  const DEF = { view: 'are', sort: 'score' }
   let S = { ...DEF }
   try { S = { ...DEF, ...JSON.parse(localStorage.getItem('are_settings') || '{}') } } catch (e) {}
   const save = () => { try { localStorage.setItem('are_settings', JSON.stringify(S)) } catch (e) {} }
@@ -118,7 +118,7 @@
     let t = document.getElementById('ogr-toast')
     if (!t) return
     t.textContent = msg; t.className = 'toast show'
-    clearTimeout(toast._t); toast._t = setTimeout(() => { t.className = 'toast' }, 2200)
+    clearTimeout(toast._t); toast._t = setTimeout(() => { t.className = 'toast' }, 6000)
   }
   async function share(text) {
     try { if (window.Android && window.Android.share) { window.Android.share(text); return } } catch (e) {}
@@ -194,16 +194,25 @@
 
   // ---------- 直前情報 ----------
   function parseBefore(html) {
-    const out = { ex: {}, course: [], wind: null, windDir: null, wave: null, weather: '' }
+    const out = { ex: {}, tilt: {}, parts: {}, stt: {}, course: [], wind: null, windDir: null, wave: null, weather: '', labels: '' }
     for (const tb of html.matchAll(/<tbody class="is-fs12[^"]*">([\s\S]*?)<\/tbody>/g)) {
       const rows = rowsOf(tb[1])
       if (!rows.length) continue
-      const c = cellsOf(rows[0]).map(txt)
+      const raw = cellsOf(rows[0]), c = raw.map(txt)
       const boat = +half(c[0])
+      if (!(boat >= 1 && boat <= 6)) continue
       const ex = nf(c[4])
-      if (boat >= 1 && boat <= 6 && ex && ex > 5 && ex < 9) out.ex[boat] = ex
+      if (ex && ex > 5 && ex < 9) out.ex[boat] = ex
+      const tl = nf(c[5])
+      if (tl != null && ex) out.tilt[boat] = tl
+      const pr = [...(raw[7] || '').matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((m) => txt(m[1])).filter(Boolean)
+      if (pr.length) out.parts[boat] = pr
     }
-    out.course = [...html.matchAll(/table1_boatImage1Number[^>]*>\s*(\d)\s*</g)].map((m) => +m[1])
+    for (const m of html.matchAll(/table1_boatImage1Number[^>]*>\s*(\d)\s*<[\s\S]*?table1_boatImage1Time[^>]*>([^<]*)</g)) {
+      out.course.push(+m[1]); const t = m[2].trim(); if (t) out.stt[+m[1]] = t
+    }
+    const lb = html.match(/title16_titleLabels__add2020[^>]*>([\s\S]*?)<\/div>/)
+    if (lb) out.labels = txt(lb[1]).replace(/\n/g, ' ')
     const w = html.match(/is-wind">[\s\S]*?LabelData">([^<]*)</)
     if (w) out.wind = nf(w[1])
     const wd = html.match(/is-windDirection">\s*<p class="weather1_bodyUnitImage\s*is-wind(\d+)"/)
@@ -218,6 +227,18 @@
   }
   // 風向の番号 → 向き（公開されている解析コードの区分を参考：11〜15＝向かい風、3〜7＝追い風。推測を含む）
   const windKind = (n) => (n >= 11 && n <= 15 ? 'head' : n >= 3 && n <= 7 ? 'tail' : n >= 1 && n <= 16 ? 'side' : '')
+
+  // ---------- 結果（3連単の組番と払戻金） ----------
+  function parseResult(html) {
+    const i = html.indexOf('>3連単</td>')
+    if (i < 0) return null
+    const seg = html.slice(i, i + 1600)
+    const nums = [...seg.matchAll(/numberSet1_number[^>]*>(\d)</g)].map((m) => m[1])
+    const pay = seg.match(/is-payout1">&yen;([\d,]+)/)
+    if (nums.length < 3 || !pay) return null
+    const pop = (seg.match(/<td>\s*(\d+)\s*<\/td>/) || [])[1]
+    return { k: nums.slice(0, 3).join('-'), pay: +pay[1].replace(/,/g, ''), pop: pop ? +pop : null }
+  }
 
   // ---------- 過去3節 ----------
   function parseBack3(html) {
@@ -349,6 +370,38 @@
       else if (co.some((b, i) => b !== i + 1)) { add(head, 4, `進入が乱れそう（${co.join('')}）`); add(himo, 3, '') }
     }
 
+    // スタート展示のST（F.03＝フライング気味）
+    const stt = bi.stt || {}
+    const stv = (x) => (!x ? null : /^F/.test(x) ? -nf(x) : /^L/.test(x) ? 1 : nf(x))
+    if (Object.keys(stt).length >= 5) {
+      const s1 = stv(stt[1])
+      if (s1 != null && (s1 >= 0.2 || s1 < 0)) add(head, 5, `1号艇のスタート展示が${s1 < 0 ? 'フライング' : '遅い'}（${stt[1]}）`)
+      else if (s1 != null && s1 <= 0.1) add(kata, 4, `1号艇のスタート展示が速い（${stt[1]}）`)
+      const ok = Object.entries(stt).map(([b, x]) => [+b, stv(x)]).filter(([, v]) => v != null && v >= 0)
+      if (ok.length >= 5) {
+        const fs = ok.reduce((a, b) => (b[1] < a[1] ? b : a))
+        if (fs[0] >= 3 && fs[1] <= 0.1 && (s1 == null || s1 < 0 || s1 - fs[1] >= 0.08)) { add(head, 4, `${fs[0]}号艇のスタート展示が速い（${stt[fs[0]]}）`); add(himo, 3, '') }
+      }
+    }
+    // チルト（跳ねる＝伸び型。外からのまくりに注意）
+    for (const [b, t] of Object.entries(bi.tilt || {})) {
+      if (+b >= 4 && t >= 1.0) { add(head, 5, `${b}号艇がチルト${t}度（伸び型）`); add(himo, 4, '') }
+    }
+    // 部品交換（シリンダ・ピストンなどの大きな整備は一か八か）
+    const p1 = (bi.parts || {})[1]
+    if (p1 && p1.length) {
+      const big = p1.some((x) => /シリンダ|ピストン|キャリ|クランク|ギヤ|電気|ケース/.test(x))
+      add(head, big ? 5 : 2, `1号艇が部品交換（${p1.join('・')}）`)
+    }
+    // 安定板・周回短縮・進入固定
+    const lab = `${bi.labels || ''} ${L.title || ''}`
+    if (/安定板/.test(lab)) { add(head, 4, '安定板使用（水面が荒れている）'); add(himo, 2, '') }
+    if (/周回|2周/.test(lab)) add(head, 3, '周回短縮')
+    if (/進入固定/.test(lab)) add(kata, 4, '進入固定')
+    // 当地が苦手な1号艇
+    if (b1.lWin && b1.gWin - b1.lWin >= 1.0) add(head, 3, `1号艇は当地が苦手（当地勝率${b1.lWin.toFixed(2)}）`)
+    else if (b1.lWin && b1.lWin - b1.gWin >= 0.8) add(kata, 4, `1号艇は当地が得意（当地勝率${b1.lWin.toFixed(2)}）`)
+
     const sum = (arr) => clamp(arr.reduce((s, [p]) => s + p, 0))
     let headR = sum(head), himoR = sum(himo), kataR = clamp(sum(kata) - headR * 0.3)
     // 1号艇が弱い時は「紐荒れ」ではなく「頭荒れ」
@@ -377,7 +430,16 @@
     let line = []
     if (mk) line = mk.top.slice(0, 3).map(([k, o]) => ({ k, o }))
     else { const o = [...others].sort((a, b) => b.gWin - a.gWin).map((b) => b.boat); line = [`1-${o[0]}-${o[1]}`, `1-${o[1]}-${o[0]}`, `1-${o[0]}-${o[2]}`].map((k) => ({ k, o: null })) }
+    // 狙い目（3連単オッズが出ていれば人気順に4点）
+    let aim = []
+    if (mk && focus.length) {
+      const tri = Object.entries(r.tri).sort((a, b) => a[1] - b[1])
+      aim = (isHimo
+        ? tri.filter(([k]) => k[0] === '1' && focus.some((f) => k.slice(2).includes(String(f))))
+        : tri.filter(([k]) => +k[0] === focus[0])).slice(0, 4).map(([k, o]) => ({ k, o }))
+    }
     return {
+      aim,
       are: Math.round(Math.max(headS, himoS)), head: Math.round(headS), himo: Math.round(himoS), kata: Math.round(kataS),
       type: isHimo ? '紐荒れ' : '頭荒れ',
       whyAre: tidy(isHimo ? [...himo, ...head.filter(([p]) => p >= 5)] : head),
@@ -386,7 +448,27 @@
   }
 
   // ---------- 取得 ----------
-  const ar = { races: {}, busy: false, status: '', at: 0, done: 0, total: 0, view: 'are', open: null }
+  const ar = { races: {}, busy: false, status: '', at: 0, done: 0, total: 0 }
+  const DAYKEY = 'are_day'
+  function saveDay() {
+    try {
+      const v = {}
+      for (const [k, x] of Object.entries(ar.races)) if (x.sc) v[k] = { jcd: x.jcd, venue: x.venue, rno: x.rno, deadline: x.deadline, dl: x.dl, cancel: !!x.cancel, sc: x.sc, res: x.res || null }
+      localStorage.setItem(DAYKEY, JSON.stringify({ d: hd, v }))
+    } catch (e) {}
+  }
+  try { const o = JSON.parse(localStorage.getItem(DAYKEY) || '{}'); if (o.d === hd) for (const [k, x] of Object.entries(o.v)) ar.races[k] = x } catch (e) {}
+  async function loadResults() {
+    const now = Date.now()
+    const fin = Object.values(ar.races).filter((x) => x.sc && !x.cancel && !x.res && x.dl < now - 3 * 60e3 && (x.tries || 0) < 4)
+    if (!fin.length) return
+    ar.status = `結果を確認中… ${fin.length}レース`; paint()
+    await pool(fin, 3, async (x) => {
+      x.tries = (x.tries || 0) + 1
+      try { const r = parseResult(await get(`${BASE}/raceresult?rno=${x.rno}&jcd=${x.jcd}&hd=${hd}`)); if (r) x.res = r } catch (e) {}
+    })
+    saveDay()
+  }
   async function areLoad(full) {
     if (ar.busy) return
     ar.busy = true
@@ -428,7 +510,9 @@
         })
         saveB3()
       }
-      for (const x of Object.values(ar.races)) x.sc = scoreRace(x)
+      for (const x of Object.values(ar.races)) if (x.list && x.dl > Date.now()) { const sc = scoreRace(x); if (sc) x.sc = sc }
+      saveDay()
+      await loadResults()
       ar.at = Date.now()
       ar.status = `更新 ${clock()}`
     } catch (e) {
@@ -445,9 +529,10 @@
   const bn = (n) => `<span class="bn" style="background:${boatC[n]};color:${boatT[n]}">${n}</span>`
   function boatTable(x) {
     const bi = x.before || {}
-    return `<table class="bt"><tr><th>枠</th><th>選手</th><th>級</th><th>年齢</th><th>勝率</th><th>近況</th><th>モ2連</th><th>展示</th></tr>${x.list.boats.map((b) => `
-      <tr><td>${bn(b.boat)}</td><td class="nm">${esc(b.name)}${b.F ? ' <span class="fl">F' + b.F + '</span>' : ''}</td><td>${b.cls}</td><td>${b.age || ''}</td><td>${b.gWin.toFixed(2)}</td>
-      <td class="${b.form ? (b.form.delta >= 1 ? 'up' : b.form.delta <= -1 ? 'dn' : '') : ''}">${b.form ? b.form.avg.toFixed(1) : '-'}</td><td>${b.m2 ? b.m2.toFixed(0) : '-'}</td><td>${bi.ex && bi.ex[b.boat] ? bi.ex[b.boat].toFixed(2) : '-'}</td></tr>`).join('')}</table>`
+    return `<table class="bt"><tr><th>枠</th><th>選手</th><th>級</th><th>年齢</th><th>勝率</th><th>近況</th><th>モ2連</th><th>展示</th><th>ST展</th></tr>${x.list.boats.map((b) => `
+      <tr><td>${bn(b.boat)}</td><td class="nm">${esc(b.name)}${b.F ? ' <span class="fl">F' + b.F + '</span>' : ''}${bi.tilt && bi.tilt[b.boat] >= 1 ? ' <span class="tl">跳</span>' : ''}${bi.parts && bi.parts[b.boat] ? ' <span class="tl">交</span>' : ''}</td><td>${b.cls}</td><td>${b.age || ''}</td><td>${b.gWin.toFixed(2)}</td>
+      <td class="${b.form ? (b.form.delta >= 1 ? 'up' : b.form.delta <= -1 ? 'dn' : '') : ''}">${b.form ? b.form.avg.toFixed(1) : '-'}</td><td>${b.m2 ? b.m2.toFixed(0) : '-'}</td><td>${bi.ex && bi.ex[b.boat] ? bi.ex[b.boat].toFixed(2) : '-'}</td><td class="${/^F/.test((bi.stt || {})[b.boat] || '') ? 'dn' : ''}">${esc((bi.stt || {})[b.boat] || '-')}</td></tr>`).join('')}</table>
+      ${bi.course && bi.course.length >= 5 ? `<div class="sm">スタート展示の進入 ${bi.course.map(bn).join('')}${bi.labels ? `　<span class="dim">${esc(bi.labels)}</span>` : ''}</div>` : ''}`
   }
   function areRow(x, i, mode) {
     const s = x.sc, k = keyOf(x)
@@ -455,9 +540,11 @@
     const why = (mode === 'are' ? s.whyAre : s.whyKata).slice(0, 3)
     const bi = x.before || {}
     const wx = bi.wind != null ? `風${bi.wind}m${windKind(bi.windDir) === 'head' ? '向' : windKind(bi.windDir) === 'tail' ? '追' : ''}・波${bi.wave ?? '-'}cm` : ''
-    const tag = mode === 'are' ? `<span class="tg ${s.type === '紐荒れ' ? 'hm' : 'hd'}">${s.type}</span>` : `<span class="tg kt">堅い</span>`
+    const soon = x.dl - Date.now() <= 15 * 60e3 ? '<span class="tg sn">まもなく</span>' : ''
+    const tag = (mode === 'are' ? `<span class="tg ${s.type === '紐荒れ' ? 'hm' : 'hd'}">${s.type}</span>` : `<span class="tg kt">堅い</span>`) + soon
     const sub = mode === 'are'
-      ? (s.focus.length ? `<div class="fc">注目 ${s.focus.slice(0, 3).map(bn).join('')}${s.type === '紐荒れ' ? '<span class="dim">　1着は1号艇、2・3着に</span>' : ''}</div>` : '')
+      ? (s.focus.length ? `<div class="fc">注目 ${s.focus.slice(0, 3).map(bn).join('')}${s.type === '紐荒れ' ? '<span class="dim">　1着は1号艇、2・3着に</span>' : '<span class="dim">　1着候補</span>'}</div>` : '')
+        + (s.aim && s.aim.length ? `<div class="fc">狙い目 ${s.aim.map((l) => `<span class="ln am">${l.k}<b>${f1(l.o)}</b></span>`).join('')}</div>` : '')
       : `<div class="fc">本線 ${s.line.map((l) => `<span class="ln">${l.k}${l.o ? `<b>${f1(l.o)}</b>` : ''}</span>`).join('')}</div>`
     return `
     <details class="ar ${mode}" data-k="ar|${k}">
@@ -469,12 +556,12 @@
           ${sub}
           <div class="ws">${why.map((w) => `<span class="w">${esc(w)}</span>`).join('')}</div>
         </div>
-        <div class="sc ${mode}">${score}<small>点</small></div>
+        <div class="sc ${mode}">${score}<small>点</small><div class="stars">${stars(score)}</div></div>
       </summary>
       <div class="more-in">
         ${x.list.title ? `<div class="dim sm">${esc(x.list.title)}</div>` : ''}
         ${boatTable(x)}
-        <div class="sm dim">近況＝今節と過去3節の着順を勝率と同じ点数（1着10点〜6着1点）にした平均。緑＝勝率より1点以上上、赤＝1点以上下。</div>
+        <div class="sm dim">近況＝今節と過去3節の着順を勝率と同じ点数（1着10点〜6着1点）にした平均。緑＝勝率より1点以上上、赤＝1点以上下。跳＝チルトを跳ねている、交＝部品交換あり。</div>
         <div class="why"><b>${mode === 'are' ? '荒れる理由' : '堅い理由'}</b>${(mode === 'are' ? s.whyAre : s.whyKata).map((w) => `<div>・${esc(w)}</div>`).join('') || '<div class="dim">特になし</div>'}</div>
         ${mode === 'kata' && s.whyAre.length ? `<div class="why"><b>ただし注意</b>${s.whyAre.slice(0, 3).map((w) => `<div>・${esc(w)}</div>`).join('')}</div>` : ''}
         ${s.mkr.length ? `<div class="sm dim">${s.mkr.map(esc).join('　')}</div>` : '<div class="sm dim">オッズはまだ出ていません</div>'}
@@ -483,25 +570,95 @@
       </div>
     </details>`
   }
+  const stars = (v) => { const n = v >= 70 ? 5 : v >= 55 ? 4 : v >= 40 ? 3 : v >= 25 ? 2 : 1; return '★'.repeat(n) + '<i>' + '★'.repeat(5 - n) + '</i>' }
+  function venueBar() {
+    const now = Date.now(), byV = {}
+    for (const x of Object.values(ar.races)) {
+      if (!x.before || x.before.wind == null || x.dl < now - 60 * 60e3) continue
+      const v = byV[x.jcd]; if (!v || x.dl > v.dl) byV[x.jcd] = { dl: x.dl, venue: x.venue, b: x.before }
+    }
+    const vs = Object.values(byV).sort((a, b) => (b.b.wind + b.b.wave / 3) - (a.b.wind + a.b.wave / 3))
+    if (!vs.length) return ''
+    return `<div class="vb">${vs.map((v) => { const rough = v.b.wind >= 5 || v.b.wave >= 10; return `<span class="vc ${rough ? 'rough' : ''}"><b>${esc(v.venue)}</b> 風${v.b.wind}m${windKind(v.b.windDir) === 'head' ? '向' : windKind(v.b.windDir) === 'tail' ? '追' : ''} 波${v.b.wave ?? '-'}${/安定板/.test(v.b.labels || '') ? ' 安定板' : ''}</span>` }).join('')}</div>`
+  }
+  const yen0 = (n) => '¥' + Math.round(n).toLocaleString('ja-JP')
+  const comboBn = (k) => k.split('-').map((n) => bn(+n)).join('<span class="dash">-</span>')
+  function resultHTML() {
+    const all = Object.values(ar.races).filter((x) => x.sc && !x.cancel)
+    const areTop = new Set([...all].sort((a, b) => b.sc.are - a.sc.are).slice(0, ARE_TOP).map(keyOf))
+    const kataTop = new Set([...all].sort((a, b) => b.sc.kata - a.sc.kata).slice(0, KATA_TOP).map(keyOf))
+    const done = all.filter((x) => x.res)
+    const st_ = (arr) => {
+      const n = arr.length
+      if (!n) return null
+      const man = arr.filter((x) => x.res.pay >= 10000).length
+      const lose = arr.filter((x) => x.res.k[0] !== '1').length
+      return { n, man, lose, manP: Math.round((man / n) * 100), loseP: Math.round((lose / n) * 100), avg: arr.reduce((s, x) => s + x.res.pay, 0) / n }
+    }
+    const A = st_(done.filter((x) => areTop.has(keyOf(x)))), O = st_(done.filter((x) => !areTop.has(keyOf(x))))
+    const K = done.filter((x) => kataTop.has(keyOf(x)))
+    const kHit = K.filter((x) => (x.sc.line || []).some((l) => l.k === x.res.k)).length
+    const kWin = K.filter((x) => x.res.k[0] === '1').length
+    const rows = done.filter((x) => areTop.has(keyOf(x)) || kataTop.has(keyOf(x))).sort((a, b) => b.dl - a.dl)
+    const card = (title, body) => `<div class="sum"><div class="st">${title}</div>${body}</div>`
+    const cmp = (lab, a, o, unit) => `<div class="cm"><span>${lab}</span><b>${a}${unit}</b><span class="dim">ほか ${o}${unit}</span></div>`
+    return `
+${done.length ? `<div class="sums">
+${card(`荒れそう TOP${ARE_TOP}（結果 ${A ? A.n : 0}レース）`, A && O ? cmp('万舟率', A.manP, O.manP, '%') + cmp('1号艇が負けた', A.loseP, O.loseP, '%') + cmp('平均配当', yen0(A.avg), yen0(O.avg), '') : '<div class="dim sm">まだ結果がありません</div>')}
+${card(`堅そう TOP${KATA_TOP}（結果 ${K.length}レース）`, K.length ? `<div class="cm"><span>1号艇の1着</span><b>${Math.round((kWin / K.length) * 100)}%</b><span class="dim">${kWin}/${K.length}</span></div><div class="cm"><span>本線3点で的中</span><b>${Math.round((kHit / K.length) * 100)}%</b><span class="dim">${kHit}/${K.length}</span></div>` : '<div class="dim sm">まだ結果がありません</div>')}
+</div>` : ''}
+${rows.length ? rows.map((x) => {
+      const inA = areTop.has(keyOf(x)), inK = kataTop.has(keyOf(x))
+      const hit = inK && (x.sc.line || []).some((l) => l.k === x.res.k)
+      const aimHit = (x.sc.aim || []).some((l) => l.k === x.res.k)
+      return `<div class="rr">
+        <div><div class="t1"><span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span>${inA ? `<span class="tg ${x.sc.type === '紐荒れ' ? 'hm' : 'hd'}">${x.sc.type} ${x.sc.are}</span>` : ''}${inK ? `<span class="tg kt">堅い ${x.sc.kata}</span>` : ''}</div>
+        <div class="fc">${comboBn(x.res.k)} <span class="pay ${x.res.pay >= 10000 ? 'man' : ''}">${yen0(x.res.pay)}</span>${x.res.pop ? `<span class="dim">${x.res.pop}番人気</span>` : ''}</div></div>
+        <div class="bd">${x.res.pay >= 10000 ? '<span class="tg hd">万舟</span>' : ''}${hit ? '<span class="tg kt">本線的中</span>' : ''}${aimHit ? '<span class="tg hm">狙い目的中</span>' : ''}</div>
+      </div>` }).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>結果を確認しています' : 'TOPに入ったレースの結果が出ると、ここで答え合わせができます。'}</div></section>`}
+<div class="note">今日、このアプリが「荒れそう」「堅そう」と出したレースが実際どうだったかを表示します。「ほか」はTOPに入らなかったレースの数字です。荒れそうTOPの万舟率が「ほか」より高ければ、予想が当たっていることになります。</div>`
+  }
   function areHTML() {
     const now = Date.now()
-    const list = Object.values(ar.races).filter((x) => x.sc && !x.cancel && x.dl > now)
     const mode = S.view
-    const sorted = mode === 'are' ? list.sort((a, b) => b.sc.are - a.sc.are).slice(0, ARE_TOP) : list.sort((a, b) => b.sc.kata - a.sc.kata).slice(0, KATA_TOP)
+    const list = Object.values(ar.races).filter((x) => x.sc && !x.cancel && x.dl > now && x.list)
+    let sorted = mode === 'are' ? [...list].sort((a, b) => b.sc.are - a.sc.are).slice(0, ARE_TOP) : [...list].sort((a, b) => b.sc.kata - a.sc.kata).slice(0, KATA_TOP)
+    if (S.sort === 'time') sorted = sorted.sort((a, b) => a.dl - b.dl)
     const prog = ar.busy && ar.total ? `<div class="pg"><i style="width:${Math.round((ar.done / ar.total) * 100)}%"></i></div>` : ''
+    const nRes = Object.values(ar.races).filter((x) => x.res).length
     return `
 <div class="bar">
-  <div class="row">${chip('are-view', 'are', `荒れそう TOP${ARE_TOP}`, mode === 'are')}${chip('are-view', 'kata', `堅そう TOP${KATA_TOP}`, mode === 'kata')}</div>
+  <div class="row">${chip('are-view', 'are', `荒れそう ${ARE_TOP}`, mode === 'are')}${chip('are-view', 'kata', `堅そう ${KATA_TOP}`, mode === 'kata')}${chip('are-view', 'res', `答え合わせ${nRes ? ' ' + nRes : ''}`, mode === 'res')}</div>
+  ${mode !== 'res' ? `<div class="row"><span class="lbl">並び</span>${chip('sort', 'score', '点数順', S.sort !== 'time')}${chip('sort', 'time', '締切順', S.sort === 'time')}</div>` : ''}
 </div>
-<div class="stat"><span>${esc(ar.status || '')}</span><span>${list.length ? `対象 ${list.length}レース` : ''}</span></div>${prog}
-${sorted.length ? sorted.map((x, i) => areRow(x, i, mode)).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>今日のレースを読み込んでいます（1〜3分）' : 'まだデータがありません。右上の「更新」を押してください。'}</div></section>`}
-<div class="note">${mode === 'are'
-      ? '頭荒れ＝1号艇が負けそう。紐荒れ＝1号艇は残りそうだが2・3着が荒れそう（イン逃げ万舟の候補）。'
+<div class="stat"><span>${esc(ar.status || '')}</span><span>${mode !== 'res' && list.length ? `残り ${list.length}レース` : ''}</span></div>${prog}
+${mode !== 'res' ? venueBar() : ''}
+${mode === 'res' ? resultHTML() : sorted.length ? sorted.map((x, i) => areRow(x, i, mode)).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>今日のレースを読み込んでいます（1〜3分）' : 'まだデータがありません。右上の「更新」を押してください。'}</div></section>`}
+${mode === 'res' ? '' : `<div class="note">${mode === 'are'
+      ? '頭荒れ＝1号艇が負けそう。紐荒れ＝1号艇は残りそうだが2・3着が荒れそう（イン逃げ万舟の候補）。狙い目＝注目艇を使った3連単を人気順に4点。'
       : '堅い＝1号艇が強く、人気どおりに決まりそうなレース。本線は3連単の人気上位（オッズ前は勝率順）。'}
-点数は出走表・直前情報（風・波・展示・進入）・3連単オッズ・過去3節の成績から計算した目安です。直前情報とオッズは締切90分前から10分ごとに更新します。荒れる・堅いを保証するものではありません。</div>`
+点数は出走表・直前情報（風・波・展示・スタート展示・チルト・部品交換・安定板）・3連単オッズ・過去3節の成績から計算した目安です。直前情報とオッズは締切90分前から10分ごとに更新し、TOP10のレースは締切10分前に振動でお知らせします。荒れる・堅いを保証するものではありません。</div>`}`
   }
 
-
+  // 締切10分前のお知らせ（TOP10）
+  const notified = new Set()
+  setInterval(() => {
+    const now = Date.now()
+    const list = Object.values(ar.races).filter((x) => x.sc && !x.cancel && x.dl > now && x.list)
+    const tops = [
+      ...[...list].sort((a, b) => b.sc.are - a.sc.are).slice(0, 10).map((x) => [x, `荒れそう ${x.sc.are}点（${x.sc.type}）`]),
+      ...[...list].sort((a, b) => b.sc.kata - a.sc.kata).slice(0, 10).map((x) => [x, `堅そう ${x.sc.kata}点`]),
+    ]
+    for (const [x, msg] of tops) {
+      const k = keyOf(x) + msg[0]
+      if (x.dl - now <= 10 * 60e3 && !notified.has(k)) {
+        notified.add(k)
+        try { navigator.vibrate && navigator.vibrate([250, 100, 250]) } catch (e) {}
+        toast(`まもなく締切：${x.venue}${x.rno}R　${msg}`)
+        break
+      }
+    }
+  }, 20e3)
 
   function bodyHTML() {
     return `
@@ -568,6 +725,21 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
 .note{font-size:11px;color:var(--dim);margin:18px 4px 0;line-height:1.7}
 .spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px;margin-right:4px}
 @keyframes sp{to{transform:rotate(360deg)}}
+.stars{font-size:9px;letter-spacing:1px;color:var(--warn);margin-top:5px;text-align:right}.stars i{font-style:normal;color:#2c3642}
+.sc.kata .stars{color:var(--cold)}
+.tg.sn{background:var(--warn);color:#2a1a00}
+.ln.am{background:rgba(255,122,89,.13)}.ln.am b{color:var(--hit)}
+.tl{font-size:9px;font-weight:800;color:var(--warn);border:1px solid rgba(255,181,71,.5);border-radius:4px;padding:0 3px;vertical-align:1px}
+.vb{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px;padding:1px 0}.vb::-webkit-scrollbar{display:none}
+.vc{white-space:nowrap;font-size:11px;color:var(--dim);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 8px}.vc b{color:var(--ink);margin-right:2px}
+.vc.rough{border-color:rgba(255,122,89,.55);color:#ffb3a1}
+.sums{display:grid;grid-template-columns:1fr;gap:9px;margin-bottom:12px}
+.sum{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}.sum .st{font-size:12px;font-weight:800;color:var(--dim);margin-bottom:6px}
+.cm{display:grid;grid-template-columns:1fr auto 92px;align-items:baseline;gap:8px;padding:3px 0;font-size:13px}.cm b{font-size:19px;font-weight:900;text-align:right}.cm .dim{font-size:11px;text-align:right}
+.rr{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.rr .t1 .venue,.rr .t1 .rno{font-size:16px}.rr .tg{margin-left:6px}
+.dash{color:var(--dim);margin:0 1px}.pay{font-weight:900;font-size:15px;margin-left:6px}.pay.man{color:var(--hit)}
+.bd{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
 .tabs{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;margin:8px 0 10px}
 .tab{flex:1;padding:8px 0;border-radius:9px;font-weight:800;font-size:14px;color:var(--dim)}
 .tab.on{background:var(--card2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
@@ -591,7 +763,7 @@ details.ar .more-in{padding:0 12px 4px;border-top:1px solid var(--line)}
 .bt{width:100%;border-collapse:collapse;font-size:12px;margin:10px 0 6px;font-variant-numeric:tabular-nums}
 .bt th{color:var(--dim);font-weight:600;font-size:10px;text-align:left;padding:3px 2px}
 .bt td{padding:4px 2px;border-top:1px solid var(--line)}.bt td.nm{white-space:nowrap;max-width:96px;overflow:hidden;text-overflow:ellipsis}
-.bt td.up{color:var(--hit);font-weight:800}.bt td.dn{color:#ff8a8a;font-weight:800}
+.bt td.up{color:#3ddc97;font-weight:800}.bt td.dn{color:#ff8a8a;font-weight:800}
 .fl{color:#ff8a8a;font-size:10px;font-weight:800}
 .why{font-size:13px;margin:8px 0}.why b{display:block;font-size:12px;color:var(--dim);margin-bottom:2px}
 .sm{font-size:11px;margin:4px 0}
@@ -629,7 +801,8 @@ details.ar .more-in{padding:0 12px 4px;border-top:1px solid var(--line)}
     const el = ev.target.closest('[data-act]')
     if (!el) return
     const act = el.dataset.act
-    if (act === 'are-view') { S.view = el.dataset.v; save(); window.scrollTo(0, 0); paint() }
+    if (act === 'are-view') { S.view = el.dataset.v; save(); window.scrollTo(0, 0); paint(); if (S.view === 'res' && !ar.busy) loadResults().then(() => { ar.status = `更新 ${clock()}`; paint() }) }
+    else if (act === 'sort') { S.sort = el.dataset.v; save(); paint() }
     else if (act === 'refresh') areLoad(true)
     else if (act === 'share-app') share(`ボートレースの「荒れそうなレース」と「堅そうなレース」を毎日ランキングで出すアプリです（Android用）。\n風・波・展示・進入・選手の調子・オッズから点数をつけます。\nダウンロード：${SHARE_URL}`)
   })
