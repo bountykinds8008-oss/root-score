@@ -2,6 +2,10 @@ name: build odds-app
 on:
   push:
     branches: [odds-app]
+    paths:
+      - 'odds-app/app/**'
+      - 'odds-app/*.gradle'
+      - '.github/workflows/odds-app.yml'
 permissions:
   contents: write
 jobs:
@@ -19,7 +23,8 @@ jobs:
       - run: cp odds-app/app/build/outputs/apk/debug/app-debug.apk odds-app.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: odds-app-v1
-          name: オッズの差 アプリ
+          tag_name: odds-app-v${{ github.run_number }}
+          name: オッズの差 アプリ v${{ github.run_number }}
           target_commitish: odds-app
+          make_latest: true
           files: odds-app.apk

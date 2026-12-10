@@ -1,0 +1,485 @@
+// オッズの差 (Odds Gap Radar) — boatrace.jp 上で動くチェック画面
+// アプリ（Android）が起動時にこのファイルを読み込んで、公式サイトの画面の上で動かします。
+(async () => {
+  if (location.hostname !== 'www.boatrace.jp') return
+  if (window.__ogr) return
+  window.__ogr = true
+
+  const VERSION = '2.0'
+  const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
+  const BASE = '/owpc/pc/race'
+  const SCAN_FROM_MIN = 0.5
+  const SCAN_TO_MIN = 6
+  const INTERVAL_SEC = 60
+  const MAX_ODDS = 150
+  const VENUES = {
+    '01': '桐生', '02': '戸田', '03': '江戸川', '04': '平和島', '05': '多摩川', '06': '浜名湖',
+    '07': '蒲郡', '08': '常滑', '09': '津', '10': '三国', '11': 'びわこ', '12': '住之江',
+    '13': '尼崎', '14': '鳴門', '15': '丸亀', '16': '児島', '17': '宮島', '18': '徳山',
+    '19': '下関', '20': '若松', '21': '芦屋', '22': '福岡', '23': '唐津', '24': '大村',
+  }
+
+  // ---------- 設定（端末に保存） ----------
+  const DEF = { th: 1.15, type: 'all', sound: true }
+  let S = { ...DEF }
+  try { S = { ...DEF, ...JSON.parse(localStorage.getItem('ogr_settings') || '{}') } } catch (e) {}
+  const save = () => { try { localStorage.setItem('ogr_settings', JSON.stringify(S)) } catch (e) {} }
+
+  // ---------- 読み取り ----------
+  const strip = (s) => s.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, '').trim()
+  const num = (s) => {
+    const t = String(s).replace(/,/g, '')
+    if (!/^\d+(\.\d+)?$/.test(t)) return null
+    const n = parseFloat(t)
+    return n > 0 ? n : null
+  }
+  function tables(html) {
+    const out = []
+    const re = /class="table1"/g
+    let m
+    while ((m = re.exec(html))) {
+      const rest = html.slice(m.index)
+      const end = rest.indexOf('</table>')
+      const block = end > 0 ? rest.slice(0, end) : rest
+      const tb = block.indexOf('<tbody')
+      if (tb < 0) continue
+      const rows = []
+      for (const r of block.slice(tb).matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
+        const cells = [...r[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => strip(c[1]))
+        if (cells.length) rows.push(cells)
+      }
+      out.push(rows)
+    }
+    return out
+  }
+  function updateTime(html) {
+    const a = html.match(/tab4_refreshText[^>]*>([\s\S]*?)<\/p>/)
+    if (a) return strip(a[1]).replace('オッズ更新時間', '')
+    const b = html.match(/tab4_time[^>]*>([\s\S]*?)<\/p>/)
+    return b ? strip(b[1]) : ''
+  }
+  function parse2(html) {
+    const t = tables(html)
+    const exacta = {}, quinella = {}
+    if (t.length < 2) return { exacta, quinella }
+    const fill = (rows, isQ) => {
+      for (const row of rows) {
+        if (row.length < 12) continue
+        for (let c = 0; c < 6; c++) {
+          const b2 = num(row[2 * c]), o = num(row[2 * c + 1])
+          if (!b2 || !o) continue
+          if (isQ) { if (c + 1 < b2) quinella[`${c + 1}=${b2}`] = o }
+          else exacta[`${c + 1}-${b2}`] = o
+        }
+      }
+    }
+    fill(t[t.length - 2], false)
+    fill(t[t.length - 1], true)
+    return { exacta, quinella }
+  }
+  function parse3(html, ordered) {
+    const t = tables(html)
+    const out = {}
+    if (!t.length) return out
+    const cur = [null, null, null, null, null, null]
+    for (const row of t[t.length - 1]) {
+      const triple = row.length >= 18
+      if (!triple && row.length < 12) continue
+      for (let c = 0; c < 6; c++) {
+        let b3s, os
+        if (triple) { cur[c] = num(row[3 * c]); b3s = row[3 * c + 1]; os = row[3 * c + 2] }
+        else { b3s = row[2 * c]; os = row[2 * c + 1] }
+        const b1 = c + 1, b2 = cur[c], b3 = num(b3s), o = num(os)
+        if (!b2 || !b3 || !o) continue
+        if (ordered) out[`${b1}-${b2}-${b3}`] = o
+        else out[[b1, b2, b3].sort((a, b) => a - b).join('=')] = o
+      }
+    }
+    return out
+  }
+
+  // ---------- オッズの差の計算 ----------
+  // 合成オッズ = 1 ÷ Σ(1/各オッズ)：同じ範囲を何点かに分けて買ったときの実質の倍率
+  const syn = (arr) => 1 / arr.reduce((s, o) => s + 1 / o, 0)
+  function computeGaps(exacta, quinella, trifecta, trio) {
+    const gaps = []
+    const boats = [1, 2, 3, 4, 5, 6]
+    for (const [k, o] of Object.entries(exacta)) {
+      const [a, b] = k.split('-').map(Number)
+      const legs = boats.filter((x) => x !== a && x !== b).map((x) => ({ combo: `${a}-${b}-${x}`, odds: trifecta[`${a}-${b}-${x}`] }))
+      if (legs.some((l) => !l.odds)) continue
+      const s = syn(legs.map((l) => l.odds))
+      gaps.push({ type: '2連単', combo: k, odds: o, syn: s, ratio: o / s, legType: '3連単', legs })
+    }
+    for (const [k, o] of Object.entries(quinella)) {
+      const [a, b] = k.split('=').map(Number)
+      const legs = [`${a}-${b}`, `${b}-${a}`].map((c) => ({ combo: c, odds: exacta[c] }))
+      if (legs.some((l) => !l.odds)) continue
+      const s = syn(legs.map((l) => l.odds))
+      gaps.push({ type: '2連複', combo: k, odds: o, syn: s, ratio: o / s, legType: '2連単', legs })
+    }
+    for (const [k, o] of Object.entries(trio)) {
+      const [a, b, c] = k.split('=').map(Number)
+      const perms = [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]]
+      const legs = perms.map((p) => ({ combo: p.join('-'), odds: trifecta[p.join('-')] }))
+      if (legs.some((l) => !l.odds)) continue
+      const s = syn(legs.map((l) => l.odds))
+      gaps.push({ type: '3連複', combo: k, odds: o, syn: s, ratio: o / s, legType: '3連単', legs })
+    }
+    return gaps
+  }
+
+  // ---------- 通信 ----------
+  async function get(url) {
+    const ctrl = new AbortController()
+    const tm = setTimeout(() => ctrl.abort(), 15000)
+    try {
+      const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: ctrl.signal })
+      if (!r.ok) throw new Error('HTTP ' + r.status)
+      return await r.text()
+    } finally { clearTimeout(tm) }
+  }
+  async function pool(items, n, fn) {
+    const q = [...items]
+    await Promise.all(Array.from({ length: n }, async () => { while (q.length) await fn(q.shift()) }))
+  }
+
+  // ---------- 時刻 ----------
+  const jst = () => new Date(Date.now() + 9 * 3600e3)
+  const p2 = (n) => String(n).padStart(2, '0')
+  const hd = (() => { const d = jst(); return `${d.getUTCFullYear()}${p2(d.getUTCMonth() + 1)}${p2(d.getUTCDate())}` })()
+  const deadlineMs = (hhmm) => {
+    const [h, m] = hhmm.split(':').map(Number)
+    return Date.UTC(+hd.slice(0, 4), +hd.slice(4, 6) - 1, +hd.slice(6, 8), h, m) - 9 * 3600e3
+  }
+  const clock = () => { const d = jst(); return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}` }
+
+  async function loadSchedule() {
+    const idx = await get(`${BASE}/index?hd=${hd}`)
+    const jcds = [...new Set([...idx.matchAll(/raceindex\?jcd=(\d{2})&amp;hd=\d{8}/g)].map((m) => m[1]))]
+    const races = []
+    await pool(jcds, 3, async (jcd) => {
+      try {
+        const h = await get(`${BASE}/raceindex?jcd=${jcd}&hd=${hd}`)
+        const re = /racelist\?rno=(\d+)&amp;jcd=\d+&amp;hd=\d+">\d+R<\/a>\s*<\/td>\s*<td[^>]*>([\d:]+)<\/td>/g
+        for (const m of h.matchAll(re)) races.push({ jcd, venue: VENUES[jcd] || jcd, rno: +m[1], deadline: m[2], dl: deadlineMs(m[2]) })
+      } catch (e) {}
+    })
+    return races.sort((a, b) => a.dl - b.dl)
+  }
+  async function scanRace(r) {
+    const q = `rno=${r.rno}&jcd=${r.jcd}&hd=${hd}`
+    const [h2, h3t, h3f] = await Promise.all([get(`${BASE}/odds2tf?${q}`), get(`${BASE}/odds3t?${q}`), get(`${BASE}/odds3f?${q}`)])
+    if (h2.includes('該当レースは中止')) return { error: 'レース中止' }
+    const { exacta, quinella } = parse2(h2)
+    const trifecta = parse3(h3t, true)
+    const trio = parse3(h3f, false)
+    if (!Object.keys(exacta).length || !Object.keys(trifecta).length) return { error: 'オッズ未発表' }
+    return { update: updateTime(h3t) || updateTime(h2), gaps: computeGaps(exacta, quinella, trifecta, trio), at: Date.now() }
+  }
+
+  // ---------- 状態 ----------
+  const keyOf = (r) => `${r.jcd}-${r.rno}`
+  const st = {
+    schedule: [], schedAt: 0, targets: [], manual: [], results: {}, prev: {},
+    status: '読み込み中…', busy: false, nextAt: 0, checking: new Set(),
+  }
+  const notified = new Set()
+
+  // ---------- 共有・通知 ----------
+  function toast(msg) {
+    let t = document.getElementById('ogr-toast')
+    if (!t) return
+    t.textContent = msg; t.className = 'toast show'
+    clearTimeout(toast._t); toast._t = setTimeout(() => { t.className = 'toast' }, 2200)
+  }
+  async function share(text) {
+    try { if (window.Android && window.Android.share) { window.Android.share(text); return } } catch (e) {}
+    try { if (navigator.share) { await navigator.share({ text }); return } } catch (e) { return }
+    try { await navigator.clipboard.writeText(text); toast('コピーしました。LINEなどに貼り付けて送れます') } catch (e) { toast('共有できませんでした') }
+  }
+  let audio = null
+  try { audio = new (window.AudioContext || window.webkitAudioContext)() } catch (e) {}
+  function beep() {
+    if (!S.sound || !audio) return
+    try {
+      if (audio.state === 'suspended') audio.resume()
+      const t = audio.currentTime
+      ;[0, 0.18].forEach((d) => {
+        const o = audio.createOscillator(), g = audio.createGain()
+        o.frequency.value = 1320; o.connect(g); g.connect(audio.destination)
+        g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.3, t + d + 0.02)
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.14)
+        o.start(t + d); o.stop(t + d + 0.16)
+      })
+    } catch (e) {}
+  }
+  async function keepAwake() { try { if (navigator.wakeLock) await navigator.wakeLock.request('screen') } catch (e) {} }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake() })
+
+  // ---------- 表示 ----------
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+  const f1 = (n) => (n >= 100 ? n.toFixed(0) : n.toFixed(1))
+  const yen = (n) => Math.round(n).toLocaleString('ja-JP')
+  const pct = (r) => Math.round((r - 1) * 100)
+  const typeOk = (g) => S.type === 'all' || g.type === S.type
+  const hotOf = (res) => res.gaps.filter((g) => typeOk(g) && g.ratio >= S.th && g.odds <= MAX_ODDS).sort((a, b) => b.ratio - a.ratio)
+  const coldOf = (res) => res.gaps.filter((g) => typeOk(g) && g.ratio <= 1 / S.th && g.syn <= MAX_ODDS).sort((a, b) => a.ratio - b.ratio).slice(0, 5)
+
+  function shareText(r, g) {
+    return `【オッズの差】${r.venue}${r.rno}R（締切${r.deadline}）\n${g.type} ${g.combo}：${f1(g.odds)}倍\n${g.legType}${g.legs.length}点に分けると${f1(g.syn)}倍相当（${pct(g.ratio) >= 0 ? '+' : ''}${pct(g.ratio)}%）\n100円あたりの払戻：1点${yen(g.odds * 100)}円／分けて${yen(g.syn * 100)}円`
+  }
+
+  function gapRow(r, g, hot) {
+    const k = `${keyOf(r)}|${g.type}|${g.combo}`
+    const pv = st.prev[k]
+    const trend = pv == null ? '' : g.ratio > pv + 0.02 ? '<span class="tr up">▲</span>' : g.ratio < pv - 0.02 ? '<span class="tr dn">▼</span>' : ''
+    const legs = g.legs.map((l) => `<span class="leg">${esc(l.combo)}<b>${f1(l.odds)}</b></span>`).join('')
+    const p = pct(g.ratio)
+    return `
+    <details class="gap ${hot ? 'hot' : 'cold'}" data-k="${esc(k)}">
+      <summary>
+        <div class="gl">
+          <div class="tt"><span class="type">${g.type}</span><span class="combo">${esc(g.combo)}</span></div>
+          <div class="sub">${g.legType}${g.legs.length}点に分けると ${f1(g.syn)}倍相当</div>
+        </div>
+        <div class="gr">
+          <div class="odds">${f1(g.odds)}<small>倍</small></div>
+          <div class="badge">${trend}${p >= 0 ? '+' : ''}${p}%</div>
+        </div>
+      </summary>
+      <div class="more-in">
+        <div class="per">100円あたりの払戻　<b>1点 ${yen(g.odds * 100)}円</b>　／　分けて ${yen(g.syn * 100)}円</div>
+        <div class="legs">${legs}</div>
+        <button class="btn ghost" data-act="share-gap" data-r="${esc(keyOf(r))}" data-g="${esc(g.type + '|' + g.combo)}">この買い目を送る</button>
+      </div>
+    </details>`
+  }
+
+  function raceCard(r, res, manual) {
+    const head = `
+      <div class="rh">
+        <div><span class="venue">${esc(r.venue)}</span> <span class="rno">${r.rno}R</span>${manual ? '<span class="tag">手動</span>' : ''}</div>
+        <div class="cd" data-dl="${r.dl}">--:--</div>
+      </div>
+      <div class="meta">締切 ${r.deadline}${res && res.update ? ` ・ オッズ ${esc(res.update)}時点` : ''}${manual ? ` ・ <a data-act="close" data-r="${keyOf(r)}">閉じる</a>` : ''}</div>`
+    if (!res || st.checking.has(keyOf(r))) return `<section class="card" data-r="${keyOf(r)}">${head}<div class="muted"><span class="spin"></span>チェック中…</div></section>`
+    if (res.error) return `<section class="card" data-r="${keyOf(r)}">${head}<div class="muted">${esc(res.error)}</div></section>`
+    const hot = hotOf(res), cold = coldOf(res)
+    const best = res.gaps.filter(typeOk).sort((a, b) => b.ratio - a.ratio)[0]
+    return `<section class="card ${hot.length ? 'has' : ''}" data-r="${keyOf(r)}">${head}
+      ${hot.length
+        ? `<div class="label">オッズの差あり ・ 1点で買う方が得 ${hot.length}件</div>${hot.slice(0, 12).map((g) => gapRow(r, g, true)).join('')}`
+        : `<div class="muted">+${pct(S.th)}%以上のオッズの差なし${best ? `（いちばん大きいのは ${best.type} ${esc(best.combo)} ${pct(best.ratio) >= 0 ? '+' : ''}${pct(best.ratio)}%）` : ''}</div>`}
+      ${cold.length ? `<details class="morebox" data-k="${keyOf(r)}|cold"><summary>逆のオッズの差（分けて買う方が得）${cold.length}件</summary>${cold.map((g) => gapRow(r, g, false)).join('')}</details>` : ''}
+    </section>`
+  }
+
+  const chip = (act, val, label, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${val}">${label}</button>`
+
+  function bodyHTML() {
+    const now = Date.now()
+    const manual = st.manual.filter((r) => !st.targets.some((t) => keyOf(t) === keyOf(r)))
+    const cards = [
+      ...manual.map((r) => raceCard(r, st.results[keyOf(r)], true)),
+      ...st.targets.map((r) => raceCard(r, st.results[keyOf(r)], false)),
+    ].join('')
+    const upcoming = st.schedule.filter((r) => r.dl - now > SCAN_TO_MIN * 60e3).slice(0, 10)
+    const next = upcoming.map((r) => `
+      <button class="nx" data-act="check" data-r="${keyOf(r)}">
+        <span class="nv">${esc(r.venue)} ${r.rno}R</span><span class="dim">締切 ${r.deadline}</span>
+        <span class="cd" data-dl="${r.dl}">--:--</span><span class="go">チェック</span>
+      </button>`).join('')
+    const left = Math.max(0, Math.round((st.nextAt - now) / 1000))
+    return `
+<header>
+  <div><h1>オッズの差</h1><div class="brand">ODDS GAP RADAR</div></div>
+  <button class="btn primary" data-act="refresh"${st.busy ? ' disabled' : ''}>${st.busy ? '<span class="spin"></span>更新中' : '今すぐ更新'}</button>
+</header>
+<div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${left}秒`}</span></div>
+<div class="bar">
+  <div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}<button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
+  <div class="row"><span class="lbl">基準</span>${[1.1, 1.15, 1.2, 1.3].map((v) => chip('th', v, `+${pct(v)}%`, Math.abs(S.th - v) < 1e-9)).join('')}</div>
+</div>
+${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}分前のレースはありません。締切${SCAN_TO_MIN}分前になると自動でチェックが始まります。下のレースを押すと、今すぐチェックできます。</div></section>`}
+<h2>次のレース <span class="dim">押すと今すぐチェック</span></h2>
+<div class="list">${next || '<div class="muted pad">本日の残りレースはありません</div>'}</div>
+<button class="btn share" data-act="share-app">このアプリを人に教える</button>
+<div class="note">緑の買い目＝1点で買う方が、同じ範囲を細かく分けて買うより倍率が高い買い目です。％はその差、▲▼は前回の更新からの変化です。オッズは締切まで動き、締切時オッズも確定オッズではありません。払戻率は75％なので、オッズの差を拾っても利益は保証されません。<br>v${VERSION}</div>
+<div id="ogr-toast" class="toast"></div>`
+  }
+
+  const CSS = `
+:root{--bg:#0b0f14;--card:#141a22;--card2:#19212b;--line:#232c38;--ink:#e8edf2;--dim:#8a97a6;--hit:#3ddc97;--hitbg:rgba(61,220,151,.11);--warn:#ffb547;--cold:#7aa7ff;--coldbg:rgba(122,167,255,.09)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg)!important;color:var(--ink);font:15px/1.5 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+body{padding:max(14px,env(safe-area-inset-top)) 14px 40px;max-width:640px;margin:0 auto}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+header{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 6px}
+h1{font-size:24px;margin:0;font-weight:800;letter-spacing:.02em}
+.brand{font-size:10px;letter-spacing:.22em;color:var(--hit);font-weight:700}
+.btn{border-radius:999px;padding:9px 16px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.btn.primary{background:var(--hit);color:#05271a}.btn.primary[disabled]{background:var(--line);color:var(--dim)}
+.btn.ghost{border:1px solid rgba(61,220,151,.45);color:var(--hit);padding:7px 14px;font-size:13px;margin:2px 12px 12px}
+.btn.share{display:flex;width:100%;justify-content:center;margin:18px 0 0;background:var(--card);border:1px solid var(--line);padding:13px}
+.stat{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin:0 2px 10px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0 8px;margin-bottom:4px}
+.row{display:flex;gap:6px;overflow-x:auto;padding:3px 0;align-items:center;scrollbar-width:none}.row::-webkit-scrollbar{display:none}
+.chip.snd{margin-left:auto}
+.lbl{font-size:12px;color:var(--dim);margin:0 2px 0 4px;white-space:nowrap}
+.chip{white-space:nowrap;border:1px solid var(--line);background:var(--card);color:var(--dim);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:700}
+.chip.on{background:rgba(61,220,151,.14);border-color:rgba(61,220,151,.6);color:var(--hit)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+.card.has{border-color:rgba(61,220,151,.55);box-shadow:0 0 0 1px rgba(61,220,151,.12),0 10px 30px rgba(61,220,151,.07)}
+.rh{display:flex;justify-content:space-between;align-items:baseline}
+.venue,.rno{font-size:20px;font-weight:800}.rno{color:var(--dim)}
+.tag{font-size:11px;color:var(--cold);border:1px solid rgba(122,167,255,.5);border-radius:6px;padding:1px 6px;margin-left:8px;vertical-align:3px}
+.cd{font-variant-numeric:tabular-nums;font-weight:800;font-size:18px}.cd.soon{color:var(--warn)}.cd.closed{color:var(--dim);font-size:14px}
+.meta{font-size:12px;color:var(--dim);margin:2px 0 10px}.meta a{color:var(--cold);text-decoration:underline}
+.label{font-size:12px;color:var(--hit);font-weight:700;margin:2px 0 8px}
+.muted{color:var(--dim);font-size:13px}.pad{padding:12px 4px}
+details.gap{border-radius:12px;margin-bottom:8px;overflow:hidden}
+details.gap.hot{background:var(--hitbg)}details.gap.cold{background:var(--coldbg)}
+details summary{list-style:none;cursor:pointer}details summary::-webkit-details-marker{display:none}
+.gap summary{display:flex;justify-content:space-between;align-items:center;padding:10px 12px}
+.tt{display:flex;align-items:baseline;gap:8px}.type{font-size:12px;color:var(--dim);font-weight:700}
+.combo{font-size:23px;font-weight:800;letter-spacing:.04em}
+.sub{font-size:12px;color:var(--dim);margin-top:1px}
+.gr{text-align:right}.odds{font-size:21px;font-weight:800}.odds small{font-size:12px;color:var(--dim);margin-left:2px}
+.badge{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:800;padding:1px 9px;border-radius:99px;background:var(--hit);color:#05271a;margin-top:2px}
+.cold .badge{background:var(--cold);color:#0b1a3a}
+.tr{font-size:9px}.tr.up{color:#05271a}.tr.dn{color:#7a1d1d}
+.per{font-size:12px;color:var(--dim);padding:0 12px 8px}.per b{color:var(--ink)}
+.legs{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 10px}
+.leg{font-size:12px;background:rgba(255,255,255,.06);border-radius:8px;padding:3px 8px}.leg b{margin-left:6px}
+details.morebox>summary{font-size:12px;color:var(--cold);padding:6px 2px}
+h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .dim{font-weight:400;font-size:11px;margin-left:6px}
+.list{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.nx{display:grid;grid-template-columns:1fr auto auto auto;gap:12px;align-items:center;width:100%;text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);font-size:14px}
+.nx:last-child{border-bottom:0}.nx:active{background:var(--card2)}.nx .cd{font-size:14px;min-width:44px;text-align:right}
+.go{font-size:12px;color:var(--hit);font-weight:700}
+.dim{color:var(--dim)}
+.note{font-size:11px;color:var(--dim);margin:18px 4px 0;line-height:1.7}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px;margin-right:4px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#e8edf2;color:#0b0f14;font-size:13px;font-weight:700;padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;max-width:90%;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}`
+
+  // ---------- 画面を描く ----------
+  let mounted = false
+  function paint() {
+    const open = new Set([...document.querySelectorAll('details[open]')].map((d) => d.dataset.k))
+    const y = window.scrollY
+    if (!mounted) {
+      document.documentElement.innerHTML = `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>オッズの差</title><style>${CSS}</style></head><body></body>`
+      mounted = true
+    }
+    document.body.innerHTML = bodyHTML()
+    document.querySelectorAll('details').forEach((d) => { if (open.has(d.dataset.k)) d.open = true })
+    window.scrollTo(0, y)
+    tick()
+  }
+  function tick() {
+    const now = Date.now()
+    document.querySelectorAll('.cd').forEach((e) => {
+      const s = Math.round((+e.dataset.dl - now) / 1000)
+      if (s <= 0) { e.textContent = '締切'; e.className = 'cd closed'; return }
+      e.textContent = `${Math.floor(s / 60)}:${p2(s % 60)}`
+      e.className = 'cd' + (s <= 300 ? ' soon' : '')
+    })
+    const n = document.getElementById('ogr-next')
+    if (n && !st.busy) n.textContent = `次の自動更新まで ${Math.max(0, Math.round((st.nextAt - now) / 1000))}秒`
+  }
+  setInterval(tick, 1000)
+
+  // ---------- 操作 ----------
+  const findRace = (k) => st.schedule.find((r) => keyOf(r) === k)
+  document.addEventListener('click', async (ev) => {
+    const el = ev.target.closest('[data-act]')
+    if (!el) return
+    const act = el.dataset.act
+    if (audio && audio.state === 'suspended') { try { audio.resume() } catch (e) {} }
+    if (act === 'type') { S.type = el.dataset.v; save(); paint() }
+    else if (act === 'th') { S.th = +el.dataset.v; save(); paint() }
+    else if (act === 'sound') { S.sound = !S.sound; save(); paint(); if (S.sound) beep() }
+    else if (act === 'refresh') { run(true) }
+    else if (act === 'share-app') {
+      share(`ボートレースの「オッズの差」を自動で見つけるアプリです（Android用）。\n2連単・2連複・3連複が、細かく分けて買うより得な買い目を締切前に知らせてくれます。\nダウンロード：${SHARE_URL}`)
+    } else if (act === 'share-gap') {
+      const r = findRace(el.dataset.r); const res = r && st.results[el.dataset.r]
+      const [type, combo] = el.dataset.g.split('|')
+      const g = res && res.gaps && res.gaps.find((x) => x.type === type && x.combo === combo)
+      if (r && g) share(shareText(r, g))
+    } else if (act === 'close') {
+      st.manual = st.manual.filter((r) => keyOf(r) !== el.dataset.r); paint()
+    } else if (act === 'check') {
+      const r = findRace(el.dataset.r); if (!r) return
+      if (!st.manual.some((m) => keyOf(m) === keyOf(r))) st.manual.unshift(r)
+      st.manual = st.manual.slice(0, 3)
+      await checkOne(r)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  })
+
+  async function checkOne(r) {
+    const k = keyOf(r)
+    st.checking.add(k); paint()
+    try {
+      const res = await scanRace(r)
+      const old = st.results[k]
+      if (old && old.gaps) old.gaps.forEach((g) => { st.prev[`${k}|${g.type}|${g.combo}`] = g.ratio })
+      st.results[k] = res
+      return res
+    } catch (e) {
+      st.results[k] = { error: '取得に失敗（次の更新で再挑戦します）' }
+    } finally { st.checking.delete(k); paint() }
+  }
+
+  // ---------- 自動更新 ----------
+  let timer = null
+  async function run(manualRefresh) {
+    if (st.busy) return
+    clearTimeout(timer)
+    st.busy = true; paint()
+    let found = []
+    try {
+      if (!st.schedule.length || Date.now() - st.schedAt > 10 * 60e3) {
+        st.status = '開催情報を取得中…'; paint()
+        st.schedule = await loadSchedule(); st.schedAt = Date.now()
+      }
+      const now = Date.now()
+      st.targets = st.schedule.filter((r) => { const m = (r.dl - now) / 60e3; return m >= SCAN_FROM_MIN && m <= SCAN_TO_MIN })
+      st.manual = st.manual.filter((r) => r.dl > now)
+      const list = [...st.targets, ...st.manual.filter((m) => !st.targets.some((t) => keyOf(t) === keyOf(m)))]
+      if (list.length) {
+        st.status = `${list.length}レースをチェック中…`; paint()
+        await pool(list, 2, async (r) => {
+          const res = await checkOne(r)
+          if (res && res.gaps) {
+            for (const g of hotOf(res)) {
+              const nk = `${keyOf(r)}|${g.type}|${g.combo}`
+              if (!notified.has(nk)) { notified.add(nk); found.push({ r, g }) }
+            }
+          }
+        })
+      }
+      st.status = `更新 ${clock()}`
+    } catch (e) {
+      st.status = '通信エラー（次の更新で再挑戦します）'
+    }
+    st.busy = false
+    st.nextAt = Date.now() + INTERVAL_SEC * 1000
+    paint()
+    if (found.length) {
+      beep()
+      try { navigator.vibrate && navigator.vibrate([300, 120, 300]) } catch (e) {}
+      const top = found.sort((a, b) => b.g.ratio - a.g.ratio)[0]
+      toast(`${top.r.venue}${top.r.rno}R ${top.g.type} ${top.g.combo}　+${pct(top.g.ratio)}%`)
+    }
+    timer = setTimeout(() => run(false), INTERVAL_SEC * 1000)
+  }
+
+  keepAwake()
+  paint()
+  run(false)
+})()
