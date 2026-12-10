@@ -2,6 +2,9 @@ name: SLIT 成績の記録
 on:
   schedule:
     - cron: '45 14 * * *'   # 毎日 23:45（日本時間）
+  push:
+    branches: [odds-app]
+    paths: ['slit-data/request.txt']   # このファイルに「開始日 終了日」を書いて保存すると、その期間を記録する
   workflow_dispatch:
     inputs:
       from: { description: '開始日 YYYYMMDD（空なら今日）', required: false, default: '' }
@@ -28,7 +31,12 @@ jobs:
         env:
           FROM: ${{ inputs.from }}
           TO: ${{ inputs.to }}
-        run: python slit-data/record.py
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ -f slit-data/request.txt ]; then
+            read FROM TO < slit-data/request.txt; export FROM TO
+          fi
+          echo "FROM=$FROM TO=$TO"
+          python slit-data/record.py
       - name: 保存
         run: |
           git config user.name "slit-recorder"
