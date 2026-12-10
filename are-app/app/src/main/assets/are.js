@@ -5,8 +5,8 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '6.0'
-  const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/are-app.apk'
+  const VERSION = '6.1'
+  const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
   const VENUES = {
@@ -1001,7 +1001,7 @@
       ${bi.course && bi.course.length >= 5 ? `<div class="sm">スタート展示の進入 ${bi.course.map(bn).join('')}${bi.labels ? `　<span class="dim">${esc(bi.labels)}</span>` : ''}</div>` : ''}`
   }
   function ticketText(x, t, mode) {
-    return `【荒れ予報】${x.venue}${x.rno}R（締切${x.deadline}）${mode === 'are' ? '荒れ予想' : '堅い予想'} 3連単${t.list.length}点\n${t.list.map((l) => l.k).join(' / ')}`
+    return `【SLIT】${x.venue}${x.rno}R（締切${x.deadline}）${mode === 'are' ? '荒れ予想' : '堅い予想'} 3連単${t.list.length}点\n${t.list.map((l) => l.k).join(' / ')}`
   }
   function ticketBox(x, s, mode) {
     const t = s.tk && (mode === 'are' ? s.tk.are : s.tk.kata)
@@ -1248,7 +1248,7 @@ ${mode !== 'are' && mode !== 'kata' ? '' : `<div class="note">${mode === 'are'
   function bodyHTML() {
     return `
 <header>
-  <div><h1>荒れ予報</h1><div class="brand">UPSET FORECAST</div></div>
+  <div><h1>SLIT</h1><div class="brand">BOAT RACE FORECAST</div></div>
   <button class="btn primary" data-act="refresh"${ar.busy ? ' disabled' : ''}>${ar.busy ? '<span class="spin"></span>更新中' : '更新'}</button>
 </header>
 ${areHTML()}
@@ -1389,7 +1389,7 @@ details.ar .more-in{padding:0 12px 4px;border-top:1px solid var(--line)}
     const open = new Set([...document.querySelectorAll('details[open]')].map((d) => d.dataset.k))
     const y = window.scrollY
     if (!mounted) {
-      document.documentElement.innerHTML = `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>荒れ予報</title><style>${CSS}</style></head><body></body>`
+      document.documentElement.innerHTML = `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>SLIT</title><style>${CSS}</style></head><body></body>`
       mounted = true
     }
     document.body.innerHTML = bodyHTML()
@@ -1422,7 +1422,7 @@ details.ar .more-in{padding:0 12px 4px;border-top:1px solid var(--line)}
       if (t) share(ticketText(x, t, m))
     }
     else if (act === 'refresh') areLoad(true)
-    else if (act === 'share-app') share(`ボートレースの「荒れそうなレース」と「堅そうなレース」を毎日ランキングで出すアプリです（Android用）。\n風・波・展示・進入・選手の調子・オッズから点数をつけます。\nダウンロード：${SHARE_URL}`)
+    else if (act === 'share-app') share(`SLIT：ボートレースの「荒れそうなレース」と「堅そうなレース」を毎日ランキングで出すアプリです（Android用）。\n風・波・展示・進入・選手の調子・オッズから点数をつけます。\nダウンロード：${SHARE_URL}`)
   })
 
   keepAwake()

@@ -6,8 +6,18 @@ android {
         applicationId 'jp.root.areyoho'
         minSdk 24
         targetSdk 34
-        versionCode 11
-        versionName '6.0'
+        versionCode 12
+        versionName '6.1'
     }
+    // 毎回同じ鍵で署名する（次からは上書きで更新できる）
+    signingConfigs {
+        debug {
+            storeFile file('slit.keystore')
+            storePassword 'slitslit'
+            keyAlias 'slit'
+            keyPassword 'slitslit'
+        }
+    }
+    buildTypes { debug { signingConfig signingConfigs.debug } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

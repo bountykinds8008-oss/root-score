@@ -20,11 +20,11 @@ jobs:
       - name: Build APK
         working-directory: are-app
         run: gradle assembleDebug --no-daemon
-      - run: cp are-app/app/build/outputs/apk/debug/app-debug.apk are-app.apk
+      - run: cp are-app/app/build/outputs/apk/debug/app-debug.apk SLIT.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: are-app
-          name: 荒れ予報 アプリ
+          name: SLIT アプリ
           target_commitish: odds-app
           make_latest: false
-          files: are-app.apk
+          files: SLIT.apk
