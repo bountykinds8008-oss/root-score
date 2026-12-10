@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '4.1'
+  const VERSION = '4.2'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/are-app.apk'
   const BASE = '/owpc/pc/race'
 
@@ -531,6 +531,27 @@
     const local = others.filter((b) => b.boat >= 4 && b.lWin >= 6.0 && b.lWin >= b.gWin + 0.6)
     if (C(b1) && C(b1).win[1] > 0 && C(b1).win[1] < 45 && local.length)
       combo(`1号艇の逃げ率が低い（1コース1着率${Math.round(C(b1).win[1])}%）× ${local[0].boat}号艇が当地巧者（当地勝率${local[0].lWin.toFixed(2)}）`, 9)
+    // ⑨ 4カドのまくり屋：調子が良ければそのまままくる／悪ければ1・2号艇に止められて5・6号艇に展開
+    let kado = null
+    {
+      const full = co.length === 6 && L.boats.length === 6
+      const kb = B[full ? co[3] : 4], cs = C(kb)
+      if (kb && cs && cs.top3[4] > 0 && cs.win[4] >= 18) {
+        const exR = {}
+        if (exs.length >= 5) [...exs].sort((a, b) => a[1] - b[1]).forEach(([b], i) => { exR[b] = i + 1 })
+        const sv = stv2(stt[kb.boat])
+        let cond = 0
+        const good = [], bad = []
+        if (kb.form) { if (kb.form.delta >= 0.5) { cond++; good.push('近況好調') } else if (kb.form.delta <= -1) { cond--; bad.push('近況不調') } }
+        if (exR[kb.boat]) { if (exR[kb.boat] <= 2) { cond++; good.push(`展示${exR[kb.boat]}位`) } else if (exR[kb.boat] >= 5) { cond--; bad.push(`展示${exR[kb.boat]}位`) } }
+        if (sv != null) { if (sv >= 0 && sv <= 0.1) { cond++; good.push(`スタ展${stt[kb.boat]}`) } else if (sv >= 0.2) { cond--; bad.push(`スタ展${stt[kb.boat]}`) } }
+        if (kb.m2) { if (kb.m2 >= 40) { cond++; good.push(`モーター${kb.m2.toFixed(0)}%`) } else if (kb.m2 < 30) { cond--; bad.push(`モーター${kb.m2.toFixed(0)}%`) } }
+        const base = `4カドのまくり屋 ${kb.boat}号艇${kb.name}（4コース1着率${Math.round(cs.win[4])}%）`
+        if (cond >= 1) { kado = { boat: kb.boat, type: 'good' }; combo(`${base} × 調子良し（${good.join('・')}）→ そのまままくり`, 11) }
+        else if (cond <= -1) { kado = { boat: kb.boat, type: 'bad' }; combo(`${base} × 調子いまいち（${bad.join('・')}）→ 1・2号艇が抵抗、5・6号艇に展開`, 8, 6) }
+        else { kado = { boat: kb.boat, type: 'mid' }; combo(`${base} → 仕掛けは必ずある。展開が動く`, 7, 3) }
+      }
+    }
     if (combos.length >= 2) add(head, 5, `コンボが${combos.length}つ重なっている`)
     // ===== 人気のズレ：オッズの売れ方 vs そのコースでの実力 =====
     const pop = []
@@ -620,16 +641,29 @@
       line = Object.entries(r.tri).filter(([k]) => k.startsWith(`1-${twoBoat}-`)).sort((a, b) => a[1] - b[1]).slice(0, 3).map(([k, o]) => ({ k, o }))
     } else if (mk) line = mk.top.slice(0, 3).map(([k, o]) => ({ k, o }))
     else { const o = [...others].sort((a, b) => b.gWin - a.gWin).map((b) => b.boat); line = [`1-${o[0]}-${o[1]}`, `1-${o[1]}-${o[0]}`, `1-${o[0]}-${o[2]}`].map((k) => ({ k, o: null })) }
+    // 4カドまくり屋がいる時の注目
+    let kadoOuter = []
+    if (kado) {
+      if (kado.type === 'bad') {
+        const full = co.length === 6 && L.boats.length === 6
+        kadoOuter = full ? co.slice(4) : [5, 6]
+        focus.splice(0, focus.length, ...kadoOuter, ...focus.filter((b) => !kadoOuter.includes(b) && b !== kado.boat))
+      } else {
+        focus.splice(0, focus.length, kado.boat, ...focus.filter((b) => b !== kado.boat))
+      }
+    }
     // 狙い目（3連単オッズが出ていれば人気順に4点）
     let aim = []
     if (mk && focus.length) {
       const tri = Object.entries(r.tri).sort((a, b) => a[1] - b[1])
-      aim = (isHimo
-        ? tri.filter(([k]) => k[0] === '1' && focus.some((f) => k.slice(2).includes(String(f))))
-        : tri.filter(([k]) => +k[0] === focus[0])).slice(0, 4).map(([k, o]) => ({ k, o }))
+      aim = (kado && kado.type === 'bad'
+        ? tri.filter(([k]) => kadoOuter.some((f) => k.slice(0, 3).includes(String(f))) && !k.startsWith(String(kado.boat)))
+        : isHimo && !(kado && kado.type === 'good')
+          ? tri.filter(([k]) => k[0] === '1' && focus.some((f) => k.slice(2).includes(String(f))))
+          : tri.filter(([k]) => +k[0] === focus[0])).slice(0, 4).map(([k, o]) => ({ k, o }))
     }
     return {
-      aim, combos, pop, twoType, twoBoat,
+      aim, combos, pop, twoType, twoBoat, kado,
       are: Math.round(Math.max(headS, himoS)), head: Math.round(headS), himo: Math.round(himoS), kata: Math.round(kataS),
       type: isHimo ? '紐荒れ' : '頭荒れ',
       whyAre: tidy(isHimo ? [...himo, ...head.filter(([p]) => p >= 5)] : head),
@@ -780,7 +814,7 @@
     const soon = x.dl - Date.now() <= 15 * 60e3 ? '<span class="tg sn">まもなく</span>' : ''
     const tag = (mode === 'are' ? `<span class="tg ${s.type === '紐荒れ' ? 'hm' : 'hd'}">${s.type}</span>` : `<span class="tg kt">堅い</span>${s.twoType === '2着キープ型' ? `<span class="tg ok">2コース2着キープ</span>` : ''}`) + soon
     const sub = mode === 'are'
-      ? (s.focus.length ? `<div class="fc">注目 ${s.focus.slice(0, 3).map(bn).join('')}${s.type === '紐荒れ' ? '<span class="dim">　1着は1号艇、2・3着に</span>' : '<span class="dim">　1着候補</span>'}</div>` : '')
+      ? (s.focus.length ? `<div class="fc">注目 ${s.focus.slice(0, 3).map(bn).join('')}${s.type === '紐荒れ' ? '<span class="dim">　1着は1号艇、2・3着に</span>' : (s.kado && s.kado.type === 'bad' ? '<span class="dim">　4カドが止められた展開で上位に</span>' : '<span class="dim">　1着候補</span>')}</div>` : '')
         + (s.aim && s.aim.length ? `<div class="fc">狙い目 ${s.aim.map((l) => `<span class="ln am">${l.k}<b>${f1(l.o)}</b></span>`).join('')}</div>` : '')
       : `<div class="fc">本線 ${s.line.map((l) => `<span class="ln">${l.k}${l.o ? `<b>${f1(l.o)}</b>` : ''}</span>`).join('')}</div>`
     return `
@@ -937,7 +971,7 @@ ${mode === 'pop' ? popHTML(popRows) : mode === 'tilt' ? tiltHTML(tiltRows) : mod
 ${mode !== 'are' && mode !== 'kata' ? '' : `<div class="note">${mode === 'are'
       ? '頭荒れ＝1号艇が負けそう。紐荒れ＝1号艇は残りそうだが2・3着が荒れそう（イン逃げ万舟の候補）。狙い目＝注目艇を使った3連単を人気順に4点。'
       : '堅い＝1号艇が強く、人気どおりに決まりそうなレース。本線は3連単の人気上位（オッズ前は勝率順）。2コースの選手が「2着キープ型」（2コースで1着より2着が多い）の時は、本線を1-2コースの組み合わせに絞ります。'}
-コンボ＝「1号艇F持ち×4号艇スタート巧者」など、2つの条件が重なった荒れパターン（8種類）。点数は出走表・直前情報（風・波・展示・スタート展示・チルト・部品交換・安定板）・選手のコース別成績・3連単オッズ・過去3節の成績から計算した目安です。直前情報とオッズは締切90分前から10分ごとに更新し、TOP10のレースは締切10分前に振動でお知らせします。荒れる・堅いを保証するものではありません。</div>`}`
+コンボ＝「1号艇F持ち×4号艇スタート巧者」など、2つの条件が重なった荒れパターン（9種類。4カドのまくり屋は調子で展開を2通りに分けます）。点数は出走表・直前情報（風・波・展示・スタート展示・チルト・部品交換・安定板）・選手のコース別成績・3連単オッズ・過去3節の成績から計算した目安です。直前情報とオッズは締切90分前から10分ごとに更新し、TOP10のレースは締切10分前に振動でお知らせします。荒れる・堅いを保証するものではありません。</div>`}`
   }
 
   // 締切10分前のお知らせ（TOP10）
