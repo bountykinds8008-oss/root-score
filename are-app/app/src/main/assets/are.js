@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '2.0'
+  const VERSION = '2.1'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/are-app.apk'
   const BASE = '/owpc/pc/race'
 
@@ -158,6 +158,10 @@
     return 0
   }
 
+  // レース結果へのリンク（rno・jcd・hd）と着順の点数をまとめて読む
+  const raceLinks = (html) => [...html.matchAll(/<a[^>]*href="[^"]*raceresult\?rno=(\d+)&(?:amp;)?jcd=(\d+)&(?:amp;)?hd=(\d+)"[^>]*>([\s\S]*?)<\/a>/g)]
+    .map((m) => ({ q: `rno=${m[1]}&jcd=${m[2]}&hd=${m[3]}`, p: finishPts(txt(m[4])) })).filter((x) => x.p != null)
+
   // ---------- 出走表 ----------
   function parseRacelist(html) {
     const i = html.indexOf('is-tableFixed__3rdadd')
@@ -185,7 +189,7 @@
       const [lWin] = sp(5)
       const [motorNo, m2] = sp(6)
       const meet = (rows[3].match(/<a[^>]*>([\s\S]*?)<\/a>/g) || []).map((a) => finishPts(txt(a))).filter((x) => x != null)
-      boats.push({ boat, toban, cls, name, age, F, st, gWin: gWin || 0, g2: g2 || 0, lWin: lWin || 0, motorNo, m2: m2 || 0, meet })
+      boats.push({ boat, toban, cls, name, age, F, st, gWin: gWin || 0, g2: g2 || 0, lWin: lWin || 0, motorNo, m2: m2 || 0, meet, meetLinks: raceLinks(rows[3]) })
     }
     if (boats.length < 5) return null
     const h3 = (html.match(/title16_titleDetail__add2020[^>]*>([\s\S]*?)<\/h3>/) || [])[1]
@@ -205,6 +209,8 @@
       if (ex && ex > 5 && ex < 9) out.ex[boat] = ex
       const tl = nf(c[5])
       if (tl != null && ex) out.tilt[boat] = tl
+      const tb_ = (rows[0].match(/toban=(\d+)/) || [])[1]
+      if (tb_) (out.toban || (out.toban = {}))[boat] = tb_
       const pr = [...(raw[7] || '').matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((m) => txt(m[1])).filter(Boolean)
       if (pr.length) out.parts[boat] = pr
     }
@@ -248,8 +254,39 @@
     }
     return pts
   }
-  const back3Cache = (() => { try { const o = JSON.parse(localStorage.getItem('are_b3') || '{}'); return o.d === hd ? o : { d: hd, v: {} } } catch (e) { return { d: hd, v: {} } } })()
-  const saveB3 = () => { try { localStorage.setItem('are_b3', JSON.stringify(back3Cache)) } catch (e) {} }
+  const back3Cache = (() => { try { const o = JSON.parse(localStorage.getItem('are_b3v2') || '{}'); return o.d === hd ? o : { d: hd, v: {}, l: {} } } catch (e) { return { d: hd, v: {}, l: {} } } })()
+  if (!back3Cache.l) back3Cache.l = {}
+  const saveB3 = () => { try { localStorage.setItem('are_b3v2', JSON.stringify(back3Cache)) } catch (e) {} }
+  async function fetchBack3(t) {
+    const h = await get(`/owpc/pc/data/racersearch/back3?toban=${t}`)
+    back3Cache.v[t] = parseBack3(h)
+    back3Cache.l[t] = raceLinks(h)
+  }
+
+  // ---------- チルトの実績（過去レースの直前情報からチルト角度を拾い、着順と合わせる） ----------
+  const TILT_HI = 0.5
+  const tiltCache = (() => { try { return JSON.parse(localStorage.getItem('are_tilt') || '{}') } catch (e) { return {} } })() // { toban: { q: tilt } }
+  const saveTilt = () => { try { localStorage.setItem('are_tilt', JSON.stringify(tiltCache)) } catch (e) {} }
+  function tiltStat(t, links) {
+    const c = tiltCache[t]
+    if (!c || !links) return null
+    const hi = [], lo = []
+    const seen = new Set()
+    for (const l of links) {
+      if (seen.has(l.q)) continue; seen.add(l.q)
+      const v = c[l.q]; if (v == null) continue
+      ;(v >= TILT_HI ? hi : lo).push(l.p)
+    }
+    const agg = (a) => ({ n: a.length, w: a.filter((p) => p === 10).length, t3: a.filter((p) => p >= 6).length, avg: a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0 })
+    const H = agg(hi), O = agg(lo)
+    let verdict = '実績少'
+    if (H.n >= 3) {
+      const hr = H.t3 / H.n, orr = O.n >= 3 ? O.t3 / O.n : null
+      const good = (hr >= 0.5 && (orr == null || hr >= orr - 0.15)) || (O.n >= 3 && H.avg >= O.avg + 0.5)
+      verdict = good ? '跳ね巧者' : (hr < 0.3 || (orr != null && hr < orr - 0.25)) ? '跳ねて苦戦' : '跳ねて並'
+    }
+    return { H, O, verdict }
+  }
 
   // ---------- 市場（3連単オッズ）から読む ----------
   function market(tri) {
@@ -278,6 +315,20 @@
     if (list.length < 4) return null
     const avg = list.reduce((s, x) => s + x, 0) / list.length
     return { avg, delta: avg - b.gWin, n: list.length }
+  }
+  const linksOf = (b) => [...(b.meetLinks || []), ...(back3Cache.l[b.toban] || [])]
+  let todayTilt = {}   // toban → { t, race }
+  function buildTodayTilt() {
+    todayTilt = {}
+    for (const x of Object.values(ar.races)) {
+      const bi = x.before
+      if (!bi || !bi.toban) continue
+      for (const [b, t] of Object.entries(bi.tilt || {})) {
+        const tb = bi.toban[b]; if (!tb) continue
+        const cur = todayTilt[tb]
+        if (!cur || t > cur.t) todayTilt[tb] = { t, race: `${x.venue}${x.rno}R` }
+      }
+    }
   }
   function scoreRace(r) {
     const L = r.list
@@ -385,7 +436,21 @@
     }
     // チルト（跳ねる＝伸び型。外からのまくりに注意）
     for (const [b, t] of Object.entries(bi.tilt || {})) {
-      if (+b >= 4 && t >= 1.0) { add(head, 5, `${b}号艇がチルト${t}度（伸び型）`); add(himo, 4, '') }
+      if (t < TILT_HI) continue
+      const bb = B[+b]; if (!bb) continue
+      const ts = tiltStat(bb.toban, linksOf(bb))
+      const v = ts ? ts.verdict : '実績少'
+      const big = t >= 1.0
+      if (+b === 1) { add(head, 2, `1号艇がチルト${(+t).toFixed(1)}度（伸び型でインは不安定になりやすい）`); continue }
+      const pts = v === '跳ね巧者' ? (big ? 10 : 6) : v === '跳ねて苦戦' ? (big ? 2 : 1) : (big ? 5 : 2)
+      const why = `${b}号艇がチルト${(+t).toFixed(1)}度${v === '跳ね巧者' ? '（跳ねて勝てている選手）' : v === '跳ねて苦戦' ? '（跳ねても成績は今ひとつ）' : ''}`
+      add(head, pts, why); add(himo, Math.round(pts * 0.7), '')
+    }
+    // 今日すでにチルトを跳ねた選手（このレースの展示前でも警戒）
+    for (const bb of others) {
+      if ((bi.tilt || {})[bb.boat] != null) continue
+      const tt = todayTilt[bb.toban]
+      if (tt && tt.t >= TILT_HI && bb.boat >= 3) { add(head, 3, `${bb.boat}号艇は今日チルト${tt.t.toFixed(1)}度で走っている`); add(himo, 2, '') }
     }
     // 部品交換（シリンダ・ピストンなどの大きな整備は一か八か）
     const p1 = (bi.parts || {})[1]
@@ -510,6 +575,36 @@
         })
         saveB3()
       }
+      // チルト注意報：跳ねている選手（今日の展示で0.5度以上）の過去レースのチルトを調べる
+      buildTodayTilt()
+      const tiltRacers = new Map()
+      for (const x of Object.values(ar.races)) {
+        if (!x.list || x.dl < Date.now()) continue
+        for (const b of x.list.boats) {
+          const t = ((x.before || {}).tilt || {})[b.boat]
+          if ((t != null && t >= TILT_HI) || (todayTilt[b.toban] && todayTilt[b.toban].t >= TILT_HI)) tiltRacers.set(b.toban, b)
+        }
+      }
+      if (tiltRacers.size) {
+        const jobs = []
+        for (const [t, b] of tiltRacers) {
+          if (!back3Cache.l[t]) { try { await fetchBack3(t) } catch (e) {} }
+          const c = tiltCache[t] || (tiltCache[t] = {})
+          for (const l of linksOf(b).slice(0, 18)) if (!(l.q in c)) jobs.push([t, l.q])
+        }
+        let n = 0
+        ar.status = `チルトの実績を確認中… 0/${jobs.length}`; paint()
+        await pool(jobs, 3, async ([t, q]) => {
+          try {
+            const bi = parseBefore(await get(`${BASE}/beforeinfo?${q}`))
+            const boat = Object.keys(bi.toban || {}).find((k) => bi.toban[k] === t)
+            tiltCache[t][q] = boat && bi.tilt[boat] != null ? bi.tilt[boat] : null
+          } catch (e) {}
+          n++; if (n % 10 === 0) { ar.status = `チルトの実績を確認中… ${n}/${jobs.length}`; paint() }
+        })
+        saveB3(); saveTilt()
+      }
+      buildTodayTilt()
       for (const x of Object.values(ar.races)) if (x.list && x.dl > Date.now()) { const sc = scoreRace(x); if (sc) x.sc = sc }
       saveDay()
       await loadResults()
@@ -570,6 +665,43 @@
       </div>
     </details>`
   }
+  // ---------- チルト注意報の画面 ----------
+  function tiltList() {
+    const now = Date.now(), out = []
+    for (const x of Object.values(ar.races)) {
+      if (!x.list || x.cancel || x.dl <= now) continue
+      const bi = x.before || {}
+      for (const b of x.list.boats) {
+        const t = (bi.tilt || {})[b.boat]
+        const td = todayTilt[b.toban]
+        if (t != null && t >= TILT_HI) out.push({ x, b, t, now: true })
+        else if (t == null && td && td.t >= TILT_HI) out.push({ x, b, t: td.t, now: false, from: td.race })
+      }
+    }
+    for (const o of out) o.ts = tiltStat(o.b.toban, linksOf(o.b))
+    const rank = (o) => (o.now ? 0 : 1)
+    return out.sort((a, b) => rank(a) - rank(b) || a.x.dl - b.x.dl)
+  }
+  function tiltHTML(rows) {
+    if (!rows.length) return `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>確認中…' : 'このあと走るレースで、チルトを0.5度以上に跳ねている選手はまだいません。展示が終わると分かります（直前情報は締切90分前から10分ごとに更新）。'}</div></section>`
+    const vcls = { '跳ね巧者': 'hd', '跳ねて苦戦': 'kt', '跳ねて並': 'hm', '実績少': 'gy' }
+    return rows.map(({ x, b, t, now, from, ts }) => {
+      const v = ts ? ts.verdict : '実績少'
+      const H = ts && ts.H, O = ts && ts.O
+      const pct = (a, n) => (n ? Math.round((a / n) * 100) + '%' : '-')
+      return `<div class="tc">
+        <div class="tch">
+          <div><div class="t1"><span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span></div>
+          <div class="t2">締切 ${x.deadline} ・ <span class="cd" data-dl="${x.dl}">--:--</span>${x.sc ? ` ・ 荒れ度 ${x.sc.are}` : ''}</div></div>
+          <div class="tdeg ${t >= 1 ? 'big' : ''}">${t > 0 ? '+' : ''}${t.toFixed(1)}<small>度</small></div>
+        </div>
+        <div class="tcb">${bn(b.boat)} <b>${esc(b.name)}</b> <span class="dim">${b.cls}・${b.age}歳・勝率${b.gWin.toFixed(2)}</span> <span class="tg ${vcls[v]}">${v}</span></div>
+        ${now ? '' : `<div class="sm dim">このレースの展示はまだ。今日 ${esc(from)} でチルト${t.toFixed(1)}度にしていました</div>`}
+        ${H && H.n ? `<div class="tst"><span>跳ねた時 <b>${H.n}走</b></span><span>1着 <b>${H.w}</b></span><span>3着内 <b>${pct(H.t3, H.n)}</b></span><span class="dim">ふだん 3着内 ${pct(O.t3, O.n)}（${O.n}走）</span></div>` : `<div class="sm dim">最近のレースでチルトを跳ねた記録はありません</div>`}
+      </div>`
+    }).join('') + `<div class="note"><b>チルト注意報</b>：チルトを0.5度以上にしている選手（伸び型の調整）を出しています。「跳ね巧者」＝最近のレースで跳ねた時に3着内が半分以上、またはふだんより成績が良い選手。今節と過去3節（最大18走）の直前情報からチルト角度を調べています。</div>`
+  }
+
   const stars = (v) => { const n = v >= 70 ? 5 : v >= 55 ? 4 : v >= 40 ? 3 : v >= 25 ? 2 : 1; return '★'.repeat(n) + '<i>' + '★'.repeat(5 - n) + '</i>' }
   function venueBar() {
     const now = Date.now(), byV = {}
@@ -626,15 +758,17 @@ ${rows.length ? rows.map((x) => {
     if (S.sort === 'time') sorted = sorted.sort((a, b) => a.dl - b.dl)
     const prog = ar.busy && ar.total ? `<div class="pg"><i style="width:${Math.round((ar.done / ar.total) * 100)}%"></i></div>` : ''
     const nRes = Object.values(ar.races).filter((x) => x.res).length
+    const tiltRows = tiltList()
+    const nTilt = tiltRows.length
     return `
 <div class="bar">
-  <div class="row">${chip('are-view', 'are', `荒れそう ${ARE_TOP}`, mode === 'are')}${chip('are-view', 'kata', `堅そう ${KATA_TOP}`, mode === 'kata')}${chip('are-view', 'res', `答え合わせ${nRes ? ' ' + nRes : ''}`, mode === 'res')}</div>
-  ${mode !== 'res' ? `<div class="row"><span class="lbl">並び</span>${chip('sort', 'score', '点数順', S.sort !== 'time')}${chip('sort', 'time', '締切順', S.sort === 'time')}</div>` : ''}
+  <div class="row">${chip('are-view', 'are', `荒れ ${ARE_TOP}`, mode === 'are')}${chip('are-view', 'kata', `堅い ${KATA_TOP}`, mode === 'kata')}${chip('are-view', 'tilt', `チルト${nTilt ? ' ' + nTilt : ''}`, mode === 'tilt')}${chip('are-view', 'res', `結果${nRes ? ' ' + nRes : ''}`, mode === 'res')}</div>
+  ${mode !== 'res' && mode !== 'tilt' ? `<div class="row"><span class="lbl">並び</span>${chip('sort', 'score', '点数順', S.sort !== 'time')}${chip('sort', 'time', '締切順', S.sort === 'time')}</div>` : ''}
 </div>
 <div class="stat"><span>${esc(ar.status || '')}</span><span>${mode !== 'res' && list.length ? `残り ${list.length}レース` : ''}</span></div>${prog}
-${mode !== 'res' ? venueBar() : ''}
-${mode === 'res' ? resultHTML() : sorted.length ? sorted.map((x, i) => areRow(x, i, mode)).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>今日のレースを読み込んでいます（1〜3分）' : 'まだデータがありません。右上の「更新」を押してください。'}</div></section>`}
-${mode === 'res' ? '' : `<div class="note">${mode === 'are'
+${mode === 'are' || mode === 'kata' ? venueBar() : ''}
+${mode === 'tilt' ? tiltHTML(tiltRows) : mode === 'res' ? resultHTML() : sorted.length ? sorted.map((x, i) => areRow(x, i, mode)).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>今日のレースを読み込んでいます（1〜3分）' : 'まだデータがありません。右上の「更新」を押してください。'}</div></section>`}
+${mode === 'res' || mode === 'tilt' ? '' : `<div class="note">${mode === 'are'
       ? '頭荒れ＝1号艇が負けそう。紐荒れ＝1号艇は残りそうだが2・3着が荒れそう（イン逃げ万舟の候補）。狙い目＝注目艇を使った3連単を人気順に4点。'
       : '堅い＝1号艇が強く、人気どおりに決まりそうなレース。本線は3連単の人気上位（オッズ前は勝率順）。'}
 点数は出走表・直前情報（風・波・展示・スタート展示・チルト・部品交換・安定板）・3連単オッズ・過去3節の成績から計算した目安です。直前情報とオッズは締切90分前から10分ごとに更新し、TOP10のレースは締切10分前に振動でお知らせします。荒れる・堅いを保証するものではありません。</div>`}`
@@ -740,6 +874,12 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
 .rr .t1 .venue,.rr .t1 .rno{font-size:16px}.rr .tg{margin-left:6px}
 .dash{color:var(--dim);margin:0 1px}.pay{font-weight:900;font-size:15px;margin-left:6px}.pay.man{color:var(--hit)}
 .bd{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.tg.gy{background:rgba(255,255,255,.08);color:var(--dim)}
+.tc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:9px}
+.tch{display:flex;justify-content:space-between;align-items:flex-start}
+.tdeg{font-size:26px;font-weight:900;color:var(--warn);line-height:1}.tdeg.big{color:#ff6b6b}.tdeg small{font-size:11px;color:var(--dim);margin-left:1px}
+.tcb{margin-top:8px;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.tcb .dim{font-size:12px}
+.tst{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:7px;padding-top:7px;border-top:1px solid var(--line)}.tst b{font-size:14px}
 .tabs{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;margin:8px 0 10px}
 .tab{flex:1;padding:8px 0;border-radius:9px;font-weight:800;font-size:14px;color:var(--dim)}
 .tab.on{background:var(--card2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
@@ -801,7 +941,7 @@ details.ar .more-in{padding:0 12px 4px;border-top:1px solid var(--line)}
     const el = ev.target.closest('[data-act]')
     if (!el) return
     const act = el.dataset.act
-    if (act === 'are-view') { S.view = el.dataset.v; save(); window.scrollTo(0, 0); paint(); if (S.view === 'res' && !ar.busy) loadResults().then(() => { ar.status = `更新 ${clock()}`; paint() }) }
+    if (act === 'are-view') { S.view = el.dataset.v; save(); window.scrollTo(0, 0); paint(); if (S.view === 'tilt') buildTodayTilt(); if (S.view === 'res' && !ar.busy) loadResults().then(() => { ar.status = `更新 ${clock()}`; paint() }) }
     else if (act === 'sort') { S.sort = el.dataset.v; save(); paint() }
     else if (act === 'refresh') areLoad(true)
     else if (act === 'share-app') share(`ボートレースの「荒れそうなレース」と「堅そうなレース」を毎日ランキングで出すアプリです（Android用）。\n風・波・展示・進入・選手の調子・オッズから点数をつけます。\nダウンロード：${SHARE_URL}`)
