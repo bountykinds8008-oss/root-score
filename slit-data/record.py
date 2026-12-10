@@ -22,6 +22,8 @@ FAKE = """(() => {
 
 def dates_from_args():
     today = dt.datetime.now(JST).date()
+    if os.environ.get('DATES'):   # カンマ区切りで日付を直接指定
+        return [dt.datetime.strptime(x, '%Y%m%d').date() for x in os.environ['DATES'].split(',') if x]
     a = os.environ.get('FROM') or ''
     b = os.environ.get('TO') or ''
     if not a and not b:

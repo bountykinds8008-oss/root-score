@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: odds-app }
       - id: p
-        env: { FROM: '${{ inputs.from }}', TO: '${{ inputs.to }}', PARTS: '${{ inputs.parts }}' }
+        env: { FROM: '${{ inputs.from }}', TO: '${{ inputs.to }}', PARTS: '${{ inputs.parts }}', EVENT: '${{ github.event_name }}' }
         run: |
           if [ "${{ github.event_name }}" = "push" ] && [ -f slit-data/request.txt ]; then
             read FROM TO PARTS < slit-data/request.txt; export FROM TO PARTS
@@ -49,8 +49,8 @@ jobs:
           restore-keys: slit-profile-
       - name: 記録
         run: |
-          export FROM=${CHUNK%-*} TO=${CHUNK#*-}
-          echo "FROM=$FROM TO=$TO"
+          export DATES="$CHUNK"
+          echo "DATES=$DATES"
           python slit-data/record.py
         env: { CHUNK: '${{ matrix.chunk }}' }
       - name: 保存
