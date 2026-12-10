@@ -87,6 +87,7 @@
     }
   }
   async function pool(items, n, fn) {
+    n = window.__slitPool || n   // 自動記録（海外のサーバー）では同時に多めに取りに行く
     const q = [...items]
     await Promise.all(Array.from({ length: n }, async () => { while (q.length) await fn(q.shift()) }))
   }

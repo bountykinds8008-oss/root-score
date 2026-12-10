@@ -8,6 +8,7 @@ JS = (ROOT.parent / 'are-app' / 'web' / 'are.js').read_text(encoding='utf-8')
 JST = dt.timezone(dt.timedelta(hours=9))
 
 FAKE = """(() => {
+  window.__slitPool = 10;
   const start = %d;
   const real = Date.now.bind(Date);
   const t0 = real();
