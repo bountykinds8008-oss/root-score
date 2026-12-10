@@ -1,0 +1,39 @@
+name: SLIT 成績の記録
+on:
+  schedule:
+    - cron: '45 14 * * *'   # 毎日 23:45（日本時間）
+  workflow_dispatch:
+    inputs:
+      from: { description: '開始日 YYYYMMDD（空なら今日）', required: false, default: '' }
+      to: { description: '終了日 YYYYMMDD（空なら開始日と同じ）', required: false, default: '' }
+permissions:
+  contents: write
+concurrency: { group: slit-record, cancel-in-progress: false }
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install playwright==1.49.1 && python -m playwright install --with-deps chromium
+      - uses: actions/cache@v4
+        with:
+          path: .slit-profile
+          key: slit-profile-${{ github.run_id }}
+          restore-keys: slit-profile-
+      - name: 記録
+        env:
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+        run: python slit-data/record.py
+      - name: 保存
+        run: |
+          git config user.name "slit-recorder"
+          git config user.email "slit-recorder@users.noreply.github.com"
+          git add slit-data/summary.json slit-data/days || true
+          if git diff --cached --quiet; then echo "nothing to save"; exit 0; fi
+          git commit -m "SLIT 成績の記録 $(TZ=Asia/Tokyo date +%Y%m%d)"
+          for i in 1 2 3; do git pull --rebase origin odds-app && git push origin HEAD:odds-app && break; sleep 5; done

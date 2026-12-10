@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '6.1'
+  const VERSION = '7.0'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -17,7 +17,7 @@
   }
 
   // ---------- 設定（端末に保存） ----------
-  const DEF = { view: 'are', sort: 'score' }
+  const DEF = { view: 'are', sort: 'score', per: 'm1' }
   let S = { ...DEF }
   try { S = { ...DEF, ...JSON.parse(localStorage.getItem('are_settings') || '{}') } } catch (e) {}
   const save = () => { try { localStorage.setItem('are_settings', JSON.stringify(S)) } catch (e) {} }
@@ -815,6 +815,63 @@
     } catch (e) {}
   }
   try { const o = JSON.parse(localStorage.getItem(DAYKEY) || '{}'); if (o.d === hd) for (const [k, x] of Object.entries(o.v)) ar.races[k] = x } catch (e) {}
+  // ---------- 成績の記録（アプリと毎晩の自動記録で同じ計算を使う） ----------
+  const SUMMARY_URL = 'https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/slit-data/summary.json'
+  const BANDS_A = [[70, '70点以上'], [60, '60〜69点'], [50, '50〜59点'], [0, '50点未満']]
+  const BANDS_K = [[90, '90点以上'], [80, '80〜89点'], [70, '70〜79点'], [0, '70点未満']]
+  const bandOf = (v, B) => B.find(([t]) => v >= t)[1]
+  function dayRecords() {
+    return Object.entries(ar.races).filter(([, x]) => x.sc && !x.cancel).map(([k, x]) => ({
+      k, v: x.venue, r: x.rno, are: x.sc.are, kata: x.sc.kata, type: x.sc.type,
+      tA: x.sc.tk ? x.sc.tk.are.list.map((l) => l.k) : [], tK: x.sc.tk ? x.sc.tk.kata.list.map((l) => l.k) : [],
+      tL: (x.sc.line || []).map((l) => l.k), res: x.res || null,
+    }))
+  }
+  function aggDay(recs) {
+    const z = () => ({ n: 0, hit: 0, cost: 0, back: 0 })
+    const g = { A: { n: 0, man: 0, lose: 0, pay: 0 }, O: { n: 0, man: 0, lose: 0, pay: 0 }, K: { n: 0, win1: 0, line: 0 }, TA: z(), TK: z(), BA: {}, BK: {} }
+    const areTop = new Set([...recs].sort((a, b) => b.are - a.are).slice(0, ARE_TOP).map((x) => x.k))
+    const kataTop = new Set([...recs].sort((a, b) => b.kata - a.kata).slice(0, KATA_TOP).map((x) => x.k))
+    const tk = (o, list, res) => { if (!list.length) return; o.n++; o.cost += list.length * 100; if (list.includes(res.k)) { o.hit++; o.back += res.pay } }
+    for (const x of recs) {
+      if (!x.res) continue
+      const o = areTop.has(x.k) ? g.A : g.O
+      o.n++; o.pay += x.res.pay; if (x.res.pay >= 10000) o.man++; if (x.res.k[0] !== '1') o.lose++
+      if (areTop.has(x.k)) tk(g.TA, x.tA, x.res)
+      if (kataTop.has(x.k)) { g.K.n++; if (x.res.k[0] === '1') g.K.win1++; if (x.tL.includes(x.res.k)) g.K.line++; tk(g.TK, x.tK, x.res) }
+      const ba = bandOf(x.are, BANDS_A), bk = bandOf(x.kata, BANDS_K)
+      tk(g.BA[ba] || (g.BA[ba] = z()), x.tA, x.res)
+      tk(g.BK[bk] || (g.BK[bk] = z()), x.tK, x.res)
+    }
+    return g
+  }
+  function sumAgg(list) {
+    const t = aggDay([])
+    const addTo = (a, b) => { for (const k in b) a[k] = (a[k] || 0) + b[k] }
+    for (const g of list) {
+      for (const k of ['A', 'O', 'K', 'TA', 'TK']) addTo(t[k], g[k])
+      for (const k of ['BA', 'BK']) for (const b in g[k] || {}) addTo(t[k][b] || (t[k][b] = { n: 0, hit: 0, cost: 0, back: 0 }), g[k][b])
+    }
+    return t
+  }
+  let summary = null, summaryAt = 0
+  async function loadSummary() {
+    if (summary && Date.now() - summaryAt < 10 * 60e3) return
+    try { const r = await fetch(SUMMARY_URL + '?t=' + Math.floor(Date.now() / 300e3), { cache: 'no-store' }); if (r.ok) { summary = await r.json(); summaryAt = Date.now() } } catch (e) {}
+  }
+  // 自動記録用の入口（GitHubで毎晩この画面を動かして記録する）
+  window.__slit = {
+    status: () => ({ busy: ar.busy, at: ar.at, status: ar.status, n: Object.values(ar.races).filter((x) => x.sc).length }),
+    full: async () => {
+      await loadExHistory(1440)
+      buildTodayTilt()
+      for (const x of Object.values(ar.races)) if (x.list) { const sc = scoreRace(x); if (sc) x.sc = sc }
+      saveDay()
+    },
+    results: async () => { for (const x of Object.values(ar.races)) x.tries = 0; await loadResults(); await loadResults() },
+    export: () => { const recs = dayRecords(); return { hd, recs, agg: aggDay(recs) } },
+  }
+
   async function loadResults() {
     const now = Date.now()
     const fin = Object.values(ar.races).filter((x) => x.sc && !x.cancel && !x.res && x.dl < now - 3 * 60e3 && (x.tries || 0) < 4)
@@ -1149,6 +1206,45 @@
   }
   const yen0 = (n) => '¥' + Math.round(n).toLocaleString('ja-JP')
   const comboBn = (k) => k.split('-').map((n) => bn(+n)).join('<span class="dash">-</span>')
+  function periodHTML() {
+    const today = aggDay(dayRecords())
+    const days = (summary && summary.days) || {}
+    const per = S.per || 'm1'
+    const nDays = { d: 0, m1: 30, m6: 182, y1: 365 }[per]
+    let list = [], used = 0
+    if (per === 'd') { list = [today]; used = 1 }
+    else {
+      const from = new Date(Date.now() + 9 * 3600e3 - nDays * 86400e3).toISOString().slice(0, 10).replace(/-/g, '')
+      for (const [d, g] of Object.entries(days)) if (d >= from && d !== hd) { list.push(g); used++ }
+      if (today.TA.n || today.TK.n) { list.push(today); used++ }
+    }
+    const t = sumAgg(list)
+    const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
+    const roiC = (o) => (o.cost ? (pct(o.back, o.cost) >= 100 ? 'plus' : 'minus') : '')
+    const row = (label, o) => `<div class="pr2"><span class="pl">${label}</span><span>的中率 <b>${pct(o.hit, o.n)}%</b><i>${o.hit}/${o.n}</i></span><span>回収率 <b class="${roiC(o)}">${pct(o.back, o.cost)}%</b></span></div>`
+    const bands = (B, src) => B.map(([, lab]) => { const o = src[lab]; return o && o.n ? `<div class="bd2"><span>${lab}</span><span>${o.n}R</span><span>的中 ${pct(o.hit, o.n)}%</span><b class="${roiC(o)}">${pct(o.back, o.cost)}%</b></div>` : '' }).join('')
+    const best = (() => {
+      const c = []
+      for (const [, lab] of BANDS_A) { const o = t.BA[lab]; if (o && o.n >= 20 && o.back > o.cost) c.push(`荒れ${lab}のレースの荒れ買い目（回収率${pct(o.back, o.cost)}%）`) }
+      for (const [, lab] of BANDS_K) { const o = t.BK[lab]; if (o && o.n >= 20 && o.back > o.cost) c.push(`堅さ${lab}のレースの堅い買い目（回収率${pct(o.back, o.cost)}%）`) }
+      return c
+    })()
+    return `<div class="sum per">
+      <div class="st">的中率・回収率（100円ずつ買った場合）</div>
+      <div class="row pchips">${chip('per', 'd', '今日', per === 'd')}${chip('per', 'm1', '1ヶ月', per === 'm1')}${chip('per', 'm6', '半年', per === 'm6')}${chip('per', 'y1', '1年', per === 'y1')}</div>
+      ${t.TA.n || t.TK.n ? `
+      <div class="sm dim">${per === 'd' ? '今日' : `${used}日分`}・荒れ買い目 ${t.TA.n}レース／堅い買い目 ${t.TK.n}レース</div>
+      ${row('荒れ 20点', t.TA)}
+      ${row('堅い 8点', t.TK)}
+      <div class="sm dim">投資 ${yen0(t.TA.cost + t.TK.cost)} → 払戻 ${yen0(t.TA.back + t.TK.back)}（合計回収率 <b class="${t.TA.back + t.TK.back >= t.TA.cost + t.TK.cost ? 'plus' : 'minus'}">${pct(t.TA.back + t.TK.back, t.TA.cost + t.TK.cost)}%</b>）</div>
+      ${best.length ? `<div class="best"><b>100%超えのライン</b>${best.map((b) => `<div>・${esc(b)}</div>`).join('')}</div>` : ''}
+      <details class="bands"><summary>点数ごとの回収率を見る</summary>
+        <div class="st2">荒れ買い目（荒れ度別・全レース）</div>${bands(BANDS_A, t.BA) || '<div class="sm dim">データなし</div>'}
+        <div class="st2">堅い買い目（堅さ別・全レース）</div>${bands(BANDS_K, t.BK) || '<div class="sm dim">データなし</div>'}
+      </details>` : `<div class="sm dim">${per === 'd' ? '今日の結果はまだありません。' : 'この期間の記録はまだありません。毎晩自動で記録されていきます。'}</div>`}
+      <div class="sm dim">赤＝100%未満、緑＝100%超え（プラス）。毎晩23:45に全レースの予想と結果を自動で記録しています。</div>
+    </div>`
+  }
   function resultHTML() {
     const all = Object.values(ar.races).filter((x) => x.sc && !x.cancel)
     const areTop = new Set([...all].sort((a, b) => b.sc.are - a.sc.are).slice(0, ARE_TOP).map(keyOf))
@@ -1178,6 +1274,7 @@
     const card = (title, body) => `<div class="sum"><div class="st">${title}</div>${body}</div>`
     const cmp = (lab, a, o, unit) => `<div class="cm"><span>${lab}</span><b>${a}${unit}</b><span class="dim">ほか ${o}${unit}</span></div>`
     return `
+${periodHTML()}
 ${done.length ? `<div class="sums">
 ${card(`荒れそう TOP${ARE_TOP}（結果 ${A ? A.n : 0}レース）`, A && O ? cmp('万舟率', A.manP, O.manP, '%') + cmp('1号艇が負けた', A.loseP, O.loseP, '%') + cmp('平均配当', yen0(A.avg), yen0(O.avg), '') : '<div class="dim sm">まだ結果がありません</div>')}
 ${TA || TK ? card('予想買い目の成績（100円ずつ買った場合）', `${TA ? `<div class="cm"><span>荒れ買い目（約20点）</span><b>${TA.roi}%</b><span class="dim">的中 ${TA.hit}/${TA.n}</span></div><div class="sm dim">投資 ${yen0(TA.cost)} → 払戻 ${yen0(TA.back)}</div>` : ''}${TK ? `<div class="cm"><span>堅い買い目（8点）</span><b>${TK.roi}%</b><span class="dim">的中 ${TK.hit}/${TK.n}</span></div><div class="sm dim">投資 ${yen0(TK.cost)} → 払戻 ${yen0(TK.back)}</div>` : ''}<div class="sm dim">％は回収率（100%を超えるとプラス）</div>`) : ''}
@@ -1339,6 +1436,14 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
 .tkc{font-size:13px;font-weight:800;text-align:center;background:rgba(255,255,255,.06);border-radius:7px;padding:5px 2px;letter-spacing:.02em}.tkc b{display:block;font-size:11px;font-weight:700;color:var(--hit)}
 .tkb.kata .tkc b{color:var(--cold)}.tkc.tg8{opacity:.45}
 .tkl{font-size:12px;margin-top:5px;font-weight:700}.tkl .dim{font-weight:400;margin-left:4px;font-size:11px}
+.sum.per{margin-bottom:12px}.pchips{display:flex;gap:6px;margin:4px 0 8px;flex-wrap:wrap}
+.pr2{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);font-size:12px}
+.pr2 .pl{font-weight:800;font-size:13px}.pr2 b{font-size:18px;font-weight:900;margin-left:3px}.pr2 i{font-style:normal;color:var(--dim);font-size:10px;margin-left:3px}
+b.plus,.plus{color:#3ddc97}b.minus,.minus{color:#ff8a8a}
+.best{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(61,220,151,.08);border:1px solid rgba(61,220,151,.35);font-size:12px}.best b{display:block;color:#3ddc97;margin-bottom:2px}
+details.bands{margin-top:8px}details.bands summary{font-size:12px;color:var(--cold);font-weight:700;padding:4px 0}
+.st2{font-size:11px;color:var(--dim);font-weight:800;margin:8px 0 2px}
+.bd2{display:grid;grid-template-columns:1fr 48px 70px 56px;gap:6px;font-size:12px;padding:4px 0;border-top:1px solid var(--line)}.bd2 b{text-align:right}
 .tg.ok{background:rgba(61,220,151,.15);color:#3ddc97}
 .pc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:9px}
 .pr{margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}.pr:not(.over):not(.under){opacity:.55}
@@ -1413,7 +1518,8 @@ details.ar .more-in{padding:0 12px 4px;border-top:1px solid var(--line)}
     const el = ev.target.closest('[data-act]')
     if (!el) return
     const act = el.dataset.act
-    if (act === 'are-view') { S.view = el.dataset.v; save(); window.scrollTo(0, 0); paint(); if (S.view === 'tilt') buildTodayTilt(); if (S.view === 'res' && !ar.busy) loadResults().then(() => { ar.status = `更新 ${clock()}`; paint() }) }
+    if (act === 'are-view') { S.view = el.dataset.v; save(); window.scrollTo(0, 0); paint(); if (S.view === 'tilt') buildTodayTilt(); if (S.view === 'res') { loadSummary().then(paint); if (!ar.busy) loadResults().then(() => { ar.status = `更新 ${clock()}`; paint() }) } }
+    else if (act === 'per') { S.per = el.dataset.v; save(); paint(); loadSummary().then(paint) }
     else if (act === 'sort') { S.sort = el.dataset.v; save(); paint() }
     else if (act === 'combo') { S.combo = el.dataset.v === '1'; save(); paint() }
     else if (act === 'copy-tk') {
@@ -1427,5 +1533,6 @@ details.ar .more-in{padding:0 12px 4px;border-top:1px solid var(--line)}
 
   keepAwake()
   paint()
+  if (S.view === 'res') loadSummary().then(paint)
   areLoad(true)
 })()
