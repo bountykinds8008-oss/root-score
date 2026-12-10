@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '4.0'
+  const VERSION = '4.1'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/are-app.apk'
   const BASE = '/owpc/pc/race'
 
@@ -568,6 +568,25 @@
       }
     }
 
+    // ===== 2コースの選手のタイプ：2着キープ型か、1着を狙って攻める型か =====
+    let twoType = '', twoBoat = 0
+    {
+      const tb = co.length === 6 && L.boats.length === 6 ? co[1] : 2
+      const bb = B[tb], cs = C(bb)
+      if (bb && cs && cs.top3[2] > 0) {
+        const w2 = cs.win[2], s2 = cs.top2[2] - cs.win[2]
+        const inStrong = (C(b1) && C(b1).win[1] >= 55) || ((b1.cls === 'A1' || b1.cls === 'A2') && gap >= 0)
+        if (s2 >= 25 && s2 >= w2 * 1.3) {
+          twoType = '2着キープ型'; twoBoat = tb
+          if (inStrong && tb !== 1) add(kata, 12, `2コースの${tb}号艇が2着キープ型（2コース 1着${Math.round(w2)}%・2着${Math.round(s2)}%）→ 1-${tb}が堅い`)
+          else add(kata, 4, `2コースの${tb}号艇が2着キープ型`)
+        } else if (w2 >= 20 && w2 >= s2) {
+          twoType = '攻める型'; twoBoat = tb
+          add(head, 5, `2コースの${tb}号艇が1着を狙って攻める型（2コース 1着${Math.round(w2)}%・2着${Math.round(s2)}%）`)
+        }
+      }
+    }
+
     // 堅い側：1号艇の逃げ率が高い
     if (C(b1) && C(b1).win[1] >= 65) add(kata, 8, `1号艇の逃げ率が高い（1コース1着率${Math.round(C(b1).win[1])}%）`)
 
@@ -597,7 +616,9 @@
     }
     // 堅い時の本線（オッズがあれば人気順、なければ勝率順）
     let line = []
-    if (mk) line = mk.top.slice(0, 3).map(([k, o]) => ({ k, o }))
+    if (mk && twoType === '2着キープ型' && twoBoat !== 1) {
+      line = Object.entries(r.tri).filter(([k]) => k.startsWith(`1-${twoBoat}-`)).sort((a, b) => a[1] - b[1]).slice(0, 3).map(([k, o]) => ({ k, o }))
+    } else if (mk) line = mk.top.slice(0, 3).map(([k, o]) => ({ k, o }))
     else { const o = [...others].sort((a, b) => b.gWin - a.gWin).map((b) => b.boat); line = [`1-${o[0]}-${o[1]}`, `1-${o[1]}-${o[0]}`, `1-${o[0]}-${o[2]}`].map((k) => ({ k, o: null })) }
     // 狙い目（3連単オッズが出ていれば人気順に4点）
     let aim = []
@@ -608,7 +629,7 @@
         : tri.filter(([k]) => +k[0] === focus[0])).slice(0, 4).map(([k, o]) => ({ k, o }))
     }
     return {
-      aim, combos, pop,
+      aim, combos, pop, twoType, twoBoat,
       are: Math.round(Math.max(headS, himoS)), head: Math.round(headS), himo: Math.round(himoS), kata: Math.round(kataS),
       type: isHimo ? '紐荒れ' : '頭荒れ',
       whyAre: tidy(isHimo ? [...himo, ...head.filter(([p]) => p >= 5)] : head),
@@ -757,7 +778,7 @@
     const bi = x.before || {}
     const wx = bi.wind != null ? `風${bi.wind}m${windKind(bi.windDir) === 'head' ? '向' : windKind(bi.windDir) === 'tail' ? '追' : ''}・波${bi.wave ?? '-'}cm` : ''
     const soon = x.dl - Date.now() <= 15 * 60e3 ? '<span class="tg sn">まもなく</span>' : ''
-    const tag = (mode === 'are' ? `<span class="tg ${s.type === '紐荒れ' ? 'hm' : 'hd'}">${s.type}</span>` : `<span class="tg kt">堅い</span>`) + soon
+    const tag = (mode === 'are' ? `<span class="tg ${s.type === '紐荒れ' ? 'hm' : 'hd'}">${s.type}</span>` : `<span class="tg kt">堅い</span>${s.twoType === '2着キープ型' ? `<span class="tg ok">2コース2着キープ</span>` : ''}`) + soon
     const sub = mode === 'are'
       ? (s.focus.length ? `<div class="fc">注目 ${s.focus.slice(0, 3).map(bn).join('')}${s.type === '紐荒れ' ? '<span class="dim">　1着は1号艇、2・3着に</span>' : '<span class="dim">　1着候補</span>'}</div>` : '')
         + (s.aim && s.aim.length ? `<div class="fc">狙い目 ${s.aim.map((l) => `<span class="ln am">${l.k}<b>${f1(l.o)}</b></span>`).join('')}</div>` : '')
@@ -915,7 +936,7 @@ ${mode === 'are' || mode === 'kata' ? venueBar() : ''}
 ${mode === 'pop' ? popHTML(popRows) : mode === 'tilt' ? tiltHTML(tiltRows) : mode === 'res' ? resultHTML() : sorted.length ? sorted.map((x, i) => areRow(x, i, mode)).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>今日のレースを読み込んでいます（1〜3分）' : 'まだデータがありません。右上の「更新」を押してください。'}</div></section>`}
 ${mode !== 'are' && mode !== 'kata' ? '' : `<div class="note">${mode === 'are'
       ? '頭荒れ＝1号艇が負けそう。紐荒れ＝1号艇は残りそうだが2・3着が荒れそう（イン逃げ万舟の候補）。狙い目＝注目艇を使った3連単を人気順に4点。'
-      : '堅い＝1号艇が強く、人気どおりに決まりそうなレース。本線は3連単の人気上位（オッズ前は勝率順）。'}
+      : '堅い＝1号艇が強く、人気どおりに決まりそうなレース。本線は3連単の人気上位（オッズ前は勝率順）。2コースの選手が「2着キープ型」（2コースで1着より2着が多い）の時は、本線を1-2コースの組み合わせに絞ります。'}
 コンボ＝「1号艇F持ち×4号艇スタート巧者」など、2つの条件が重なった荒れパターン（8種類）。点数は出走表・直前情報（風・波・展示・スタート展示・チルト・部品交換・安定板）・選手のコース別成績・3連単オッズ・過去3節の成績から計算した目安です。直前情報とオッズは締切90分前から10分ごとに更新し、TOP10のレースは締切10分前に振動でお知らせします。荒れる・堅いを保証するものではありません。</div>`}`
   }
 
