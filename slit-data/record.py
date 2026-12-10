@@ -8,7 +8,7 @@ JS = (ROOT.parent / 'are-app' / 'web' / 'are.js').read_text(encoding='utf-8')
 JST = dt.timezone(dt.timedelta(hours=9))
 
 FAKE = """(() => {
-  window.__slitPool = 10;
+  window.__slitPool = 6;
   const start = %d;
   const real = Date.now.bind(Date);
   const t0 = real();
@@ -73,8 +73,6 @@ def record_day(ctx, day):
 
 def main():
     days_dir = ROOT / 'days'; days_dir.mkdir(exist_ok=True)
-    sp = ROOT / 'summary.json'
-    summary = json.loads(sp.read_text(encoding='utf-8')) if sp.exists() else {'days': {}}
     ok = 0
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(str(ROOT.parent / '.slit-profile'), headless=True,
@@ -90,10 +88,6 @@ def main():
             if not done:
                 log(hd, 'no results, skip'); continue
             (days_dir / f'{hd}.json').write_text(json.dumps(exp, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-            summary['days'][hd] = exp['agg']
-            summary['updated'] = dt.datetime.now(JST).isoformat(timespec='minutes')
-            summary['days'] = dict(sorted(summary['days'].items()))
-            sp.write_text(json.dumps(summary, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
             ok += 1
         ctx.close()
     log('done', ok, 'days')
