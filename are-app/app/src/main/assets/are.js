@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '5.1'
+  const VERSION = '6.0'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/are-app.apk'
   const BASE = '/owpc/pc/race'
 
@@ -738,7 +738,64 @@
           ? tri.filter(([k]) => k[0] === '1' && focus.some((f) => k.slice(2).includes(String(f))))
           : tri.filter(([k]) => +k[0] === focus[0])).slice(0, 4).map(([k, o]) => ({ k, o }))
     }
+    // ===== 予想買い目：3連単120通りの確率を出して上から選ぶ =====
+    let tk = null
+    {
+      const P1 = [0, 0.55, 0.14, 0.12, 0.11, 0.06, 0.02], P3 = [0, 0.75, 0.55, 0.5, 0.45, 0.35, 0.25]
+      const full = co.length === 6 && L.boats.length === 6
+      const exR = {}
+      if (exs.length >= 5) [...exs].sort((a, b) => a[1] - b[1]).forEach(([b], i) => { exR[b] = i + 1 })
+      const w = {}, sv = {}
+      for (const b of L.boats) {
+        const c = full ? co.indexOf(b.boat) + 1 : b.boat
+        const cs = C(b), has = cs && cs.top3[c] > 0
+        const cf = b.cls === 'A1' ? 1.35 : b.cls === 'A2' ? 1.1 : b.cls === 'B2' ? 0.6 : 0.85
+        let a = has ? 0.7 * (cs.win[c] / 100) + 0.3 * P1[c] : P1[c] * cf
+        let t = has ? 0.7 * (cs.top3[c] / 100) + 0.3 * P3[c] : P3[c] * Math.sqrt(cf)
+        let adj = 1
+        if (b.form) adj *= Math.exp(0.12 * clamp(b.form.delta, -3, 3))
+        if (b.m2) adj *= Math.exp(0.015 * clamp(b.m2 - 35, -20, 25))
+        if (!(b.sand && b.sand.sand)) { if (exR[b.boat] === 1) adj *= 1.12; else if (exR[b.boat] >= 6) adj *= 0.88 }
+        w[b.boat] = Math.max(a * adj, 0.003); sv[b.boat] = Math.max(t * Math.sqrt(adj), 0.03)
+      }
+      // ここまでの読み（展開）を反映
+      for (const f of focus.slice(0, 2)) if (w[f]) w[f] *= 1.3
+      if (kado) {
+        if (kado.type === 'good') w[kado.boat] *= 1.5
+        else if (kado.type === 'bad') { w[kado.boat] *= 0.6; sv[kado.boat] *= 0.7; for (const o of kadoOuter) if (w[o]) { w[o] *= 1.2; sv[o] *= 1.4 } }
+      }
+      if (twoType === '2着キープ型' && sv[twoBoat]) sv[twoBoat] *= 1.5
+      for (const a of aceL) { if (w[a.boat]) w[a.boat] *= 1.25; if (a.nb && w[a.nb]) { w[a.nb] *= 1.15; sv[a.nb] *= 1.15 } }
+      const bs = L.boats.map((b) => b.boat)
+      const W = bs.reduce((s, b) => s + w[b], 0), SV = bs.reduce((s, b) => s + sv[b], 0)
+      const P = {}
+      let tot = 0
+      for (const i of bs) for (const j of bs) for (const k of bs) {
+        if (i === j || j === k || i === k) continue
+        const v = (w[i] / W) * (sv[j] / (SV - sv[i])) * (sv[k] / (SV - sv[i] - sv[j]))
+        P[`${i}-${j}-${k}`] = v; tot += v
+      }
+      for (const k in P) P[k] /= tot
+      if (mk) {   // オッズ（みんなの読み）とも合わせる
+        let q = 0
+        for (const k in P) if (r.tri[k]) q += 1 / r.tri[k]
+        for (const k in P) P[k] = 0.55 * P[k] + 0.45 * (r.tri[k] ? 1 / r.tri[k] / q : 0)
+      }
+      const all = Object.entries(P).sort((a, b) => b[1] - a[1]).map(([k, p]) => ({ k, p, o: mk ? r.tri[k] || null : null }))
+      const pack = (arr) => {
+        const hit = arr.reduce((s, x) => s + x.p, 0)
+        const withO = arr.filter((x) => x.o)
+        const syn = withO.length === arr.length && arr.length ? 1 / arr.reduce((s, x) => s + 1 / x.o, 0) : null
+        return { list: arr, hit, syn }
+      }
+      const kataT = all.slice(0, 8)
+      // 荒れ用：当たれば20点ぶんの元が取れる20倍以上だけから確率の高い順に20点（オッズ前は人気上位4点を除く）
+      const areT = (mk ? all.filter((x) => x.o && x.o >= 20) : all.slice(4)).slice(0, 20)
+      tk = { are: pack(areT), kata: pack(kataT) }
+    }
+
     return {
+      tk,
       aim, combos, pop, twoType, twoBoat, kado, ace: aceL, sand: sandList.map((b) => ({ boat: b.boat, name: b.name, avg: b.sand.avg, n: b.sand.n })), exReady: exs.length >= 5,
       are: Math.round(Math.max(headS, himoS)), head: Math.round(headS), himo: Math.round(himoS), kata: Math.round(kataS),
       type: isHimo ? '紐荒れ' : '頭荒れ',
@@ -943,6 +1000,22 @@
       ${x.list.boats.some((b) => courseOf(b.toban)) ? `<div class="sm dim">自分の枠のコース1着率：${x.list.boats.map((b) => { const c = courseOf(b.toban); return c ? `${b.boat}号艇 ${Math.round(c.win[b.boat])}%` : '' }).filter(Boolean).join('　')}</div>` : ''}
       ${bi.course && bi.course.length >= 5 ? `<div class="sm">スタート展示の進入 ${bi.course.map(bn).join('')}${bi.labels ? `　<span class="dim">${esc(bi.labels)}</span>` : ''}</div>` : ''}`
   }
+  function ticketText(x, t, mode) {
+    return `【荒れ予報】${x.venue}${x.rno}R（締切${x.deadline}）${mode === 'are' ? '荒れ予想' : '堅い予想'} 3連単${t.list.length}点\n${t.list.map((l) => l.k).join(' / ')}`
+  }
+  function ticketBox(x, s, mode) {
+    const t = s.tk && (mode === 'are' ? s.tk.are : s.tk.kata)
+    if (!t || !t.list.length) return ''
+    const pct = Math.round(t.hit * 100)
+    return `<div class="tkb ${mode}">
+      <div class="tkh"><b>予想買い目 3連単${t.list.length}点</b><span>当たる見込み 約${pct}%${t.syn ? `・合成オッズ ${f1(t.syn)}倍` : ''}</span></div>
+      <div class="tkg">${t.list.map((l) => `<span class="tkc ${l.o && l.o < t.list.length ? 'tg8' : ''}">${l.k}${l.o ? `<b>${f1(l.o)}</b>` : ''}</span>`).join('')}</div>
+      ${mode === 'kata' && t.list.some((l) => l.o && l.o < t.list.length) ? `<div class="sm dim">グレーの目は${t.list.length}倍未満（当たっても${t.list.length}点ぶんの元が取れない）</div>` : ''}
+      ${mode === 'are' ? `<div class="sm dim">${s.hasOdds ? '20倍以上の目だけから選んでいるので、当たれば20点ぶん以上が戻ります。' : 'オッズ前のため人気上位を除いて選んでいます。'}</div>` : ''}
+      <button class="btn ghost" data-act="copy-tk" data-r="${keyOf(x)}" data-m="${mode}">買い目を送る・コピー</button>
+      <div class="sm dim">データから計算した予想です。結果を保証するものではありません。</div>
+    </div>`
+  }
   function areRow(x, i, mode) {
     const s = x.sc, k = keyOf(x)
     const score = mode === 'are' ? s.are : s.kata
@@ -963,6 +1036,7 @@
           <div class="t1"><span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span> ${tag}</div>
           <div class="t2">締切 ${x.deadline} ・ <span class="cd" data-dl="${x.dl}">--:--</span>${wx ? ' ・ ' + wx : ''}</div>
           ${sub}
+          ${s.tk ? `<div class="tkl">買い目 ${mode === 'are' ? s.tk.are.list.length : s.tk.kata.list.length}点・見込み約${Math.round((mode === 'are' ? s.tk.are.hit : s.tk.kata.hit) * 100)}%<span class="dim">（開くと表示）</span></div>` : ''}
           ${mode === 'are' && s.combos && s.combos.length ? `<div class="cbs">${s.combos.map((c) => `<div class="cb"><span class="cbt">コンボ</span>${esc(c)}</div>`).join('')}</div>` : ''}
           <div class="ws">${why.filter((w) => !w.startsWith('【コンボ】')).map((w) => `<span class="w">${esc(w)}</span>`).join('')}</div>
         </div>
@@ -973,6 +1047,7 @@
         ${boatTable(x)}
         ${s.sand && s.sand.length ? `<div class="sandn"><b>展示で見せない選手</b>${s.sand.map((q) => `<div>${bn(q.boat)} ${esc(q.name)}：本番のSTはスタート展示より平均${q.avg.toFixed(2)}速い（今節${q.n}走）→ この選手の展示は割り引いて見ています</div>`).join('')}</div>` : ''}
         <div class="sm dim">近況＝今節と過去3節の着順を勝率と同じ点数（1着10点〜6着1点）にした平均。緑＝勝率より1点以上上、赤＝1点以上下。跳＝チルトを跳ねている、交＝部品交換あり、控＝展示で見せない選手。</div>
+        ${ticketBox(x, s, mode)}
         <div class="why"><b>${mode === 'are' ? '荒れる理由' : '堅い理由'}</b>${(mode === 'are' ? s.whyAre : s.whyKata).map((w) => `<div>・${esc(w)}</div>`).join('') || '<div class="dim">特になし</div>'}</div>
         ${mode === 'kata' && s.whyAre.length ? `<div class="why"><b>ただし注意</b>${s.whyAre.slice(0, 3).map((w) => `<div>・${esc(w)}</div>`).join('')}</div>` : ''}
         ${s.mkr.length ? `<div class="sm dim">${s.mkr.map(esc).join('　')}</div>` : '<div class="sm dim">オッズはまだ出ていません</div>'}
@@ -1090,22 +1165,34 @@
     const K = done.filter((x) => kataTop.has(keyOf(x)))
     const kHit = K.filter((x) => (x.sc.line || []).some((l) => l.k === x.res.k)).length
     const kWin = K.filter((x) => x.res.k[0] === '1').length
+    // 予想買い目の成績（100円ずつ買ったとして）
+    const tkStat = (arr, m) => {
+      const xs = arr.filter((x) => x.sc.tk && x.sc.tk[m] && x.sc.tk[m].list.length)
+      if (!xs.length) return null
+      let cost = 0, back = 0, hit = 0
+      for (const x of xs) { const L_ = x.sc.tk[m].list; cost += L_.length * 100; if (L_.some((l) => l.k === x.res.k)) { hit++; back += x.res.pay } }
+      return { n: xs.length, hit, cost, back, roi: Math.round((back / cost) * 100) }
+    }
+    const TA = tkStat(done.filter((x) => areTop.has(keyOf(x))), 'are'), TK = tkStat(K, 'kata')
     const rows = done.filter((x) => areTop.has(keyOf(x)) || kataTop.has(keyOf(x))).sort((a, b) => b.dl - a.dl)
     const card = (title, body) => `<div class="sum"><div class="st">${title}</div>${body}</div>`
     const cmp = (lab, a, o, unit) => `<div class="cm"><span>${lab}</span><b>${a}${unit}</b><span class="dim">ほか ${o}${unit}</span></div>`
     return `
 ${done.length ? `<div class="sums">
 ${card(`荒れそう TOP${ARE_TOP}（結果 ${A ? A.n : 0}レース）`, A && O ? cmp('万舟率', A.manP, O.manP, '%') + cmp('1号艇が負けた', A.loseP, O.loseP, '%') + cmp('平均配当', yen0(A.avg), yen0(O.avg), '') : '<div class="dim sm">まだ結果がありません</div>')}
+${TA || TK ? card('予想買い目の成績（100円ずつ買った場合）', `${TA ? `<div class="cm"><span>荒れ買い目（約20点）</span><b>${TA.roi}%</b><span class="dim">的中 ${TA.hit}/${TA.n}</span></div><div class="sm dim">投資 ${yen0(TA.cost)} → 払戻 ${yen0(TA.back)}</div>` : ''}${TK ? `<div class="cm"><span>堅い買い目（8点）</span><b>${TK.roi}%</b><span class="dim">的中 ${TK.hit}/${TK.n}</span></div><div class="sm dim">投資 ${yen0(TK.cost)} → 払戻 ${yen0(TK.back)}</div>` : ''}<div class="sm dim">％は回収率（100%を超えるとプラス）</div>`) : ''}
 ${card(`堅そう TOP${KATA_TOP}（結果 ${K.length}レース）`, K.length ? `<div class="cm"><span>1号艇の1着</span><b>${Math.round((kWin / K.length) * 100)}%</b><span class="dim">${kWin}/${K.length}</span></div><div class="cm"><span>本線3点で的中</span><b>${Math.round((kHit / K.length) * 100)}%</b><span class="dim">${kHit}/${K.length}</span></div>` : '<div class="dim sm">まだ結果がありません</div>')}
 </div>` : ''}
 ${rows.length ? rows.map((x) => {
       const inA = areTop.has(keyOf(x)), inK = kataTop.has(keyOf(x))
       const hit = inK && (x.sc.line || []).some((l) => l.k === x.res.k)
       const aimHit = (x.sc.aim || []).some((l) => l.k === x.res.k)
+      const tkA = inA && x.sc.tk && x.sc.tk.are.list.some((l) => l.k === x.res.k)
+      const tkK = inK && x.sc.tk && x.sc.tk.kata.list.some((l) => l.k === x.res.k)
       return `<div class="rr">
         <div><div class="t1"><span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span>${inA ? `<span class="tg ${x.sc.type === '紐荒れ' ? 'hm' : 'hd'}">${x.sc.type} ${x.sc.are}</span>` : ''}${inK ? `<span class="tg kt">堅い ${x.sc.kata}</span>` : ''}</div>
         <div class="fc">${comboBn(x.res.k)} <span class="pay ${x.res.pay >= 10000 ? 'man' : ''}">${yen0(x.res.pay)}</span>${x.res.pop ? `<span class="dim">${x.res.pop}番人気</span>` : ''}</div></div>
-        <div class="bd">${x.res.pay >= 10000 ? '<span class="tg hd">万舟</span>' : ''}${hit ? '<span class="tg kt">本線的中</span>' : ''}${aimHit ? '<span class="tg hm">狙い目的中</span>' : ''}</div>
+        <div class="bd">${x.res.pay >= 10000 ? '<span class="tg hd">万舟</span>' : ''}${hit ? '<span class="tg kt">本線的中</span>' : ''}${aimHit ? '<span class="tg hm">狙い目的中</span>' : ''}${tkA ? '<span class="tg hd">荒れ買い目的中</span>' : ''}${tkK ? '<span class="tg kt">堅い買い目的中</span>' : ''}</div>
       </div>` }).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>結果を確認しています' : 'TOPに入ったレースの結果が出ると、ここで答え合わせができます。'}</div></section>`}
 <div class="note">今日、このアプリが「荒れそう」「堅そう」と出したレースが実際どうだったかを表示します。「ほか」はTOPに入らなかったレースの数字です。荒れそうTOPの万舟率が「ほか」より高ければ、予想が当たっていることになります。</div>`
   }
@@ -1246,6 +1333,12 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
 .sc.kata .dx.up{color:#7aa7ff}.sc.kata .dx.dn{color:#ff8a8a}
 .tg.ex{background:rgba(255,255,255,.08);color:#c9d2dc}.tg.sb,.tl.sb{background:rgba(180,140,255,.15);color:#c4a8ff;border-color:rgba(180,140,255,.5)}
 .sandn{font-size:12px;margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(180,140,255,.08);border:1px solid rgba(180,140,255,.3)}.sandn b{display:block;color:#c4a8ff;margin-bottom:3px}.sandn div{margin-top:3px;display:flex;gap:6px;align-items:flex-start}
+.tkb{margin:10px 0;padding:10px;border-radius:12px;background:rgba(255,122,89,.07);border:1px solid rgba(255,122,89,.3)}.tkb.kata{background:rgba(122,167,255,.07);border-color:rgba(122,167,255,.35)}
+.tkh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13px}.tkh span{font-size:12px;color:var(--dim)}
+.tkg{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:8px 0 4px}
+.tkc{font-size:13px;font-weight:800;text-align:center;background:rgba(255,255,255,.06);border-radius:7px;padding:5px 2px;letter-spacing:.02em}.tkc b{display:block;font-size:11px;font-weight:700;color:var(--hit)}
+.tkb.kata .tkc b{color:var(--cold)}.tkc.tg8{opacity:.45}
+.tkl{font-size:12px;margin-top:5px;font-weight:700}.tkl .dim{font-weight:400;margin-left:4px;font-size:11px}
 .tg.ok{background:rgba(61,220,151,.15);color:#3ddc97}
 .pc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:9px}
 .pr{margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}.pr:not(.over):not(.under){opacity:.55}
@@ -1323,6 +1416,11 @@ details.ar .more-in{padding:0 12px 4px;border-top:1px solid var(--line)}
     if (act === 'are-view') { S.view = el.dataset.v; save(); window.scrollTo(0, 0); paint(); if (S.view === 'tilt') buildTodayTilt(); if (S.view === 'res' && !ar.busy) loadResults().then(() => { ar.status = `更新 ${clock()}`; paint() }) }
     else if (act === 'sort') { S.sort = el.dataset.v; save(); paint() }
     else if (act === 'combo') { S.combo = el.dataset.v === '1'; save(); paint() }
+    else if (act === 'copy-tk') {
+      const x = ar.races[el.dataset.r], m = el.dataset.m
+      const t = x && x.sc && x.sc.tk && (m === 'are' ? x.sc.tk.are : x.sc.tk.kata)
+      if (t) share(ticketText(x, t, m))
+    }
     else if (act === 'refresh') areLoad(true)
     else if (act === 'share-app') share(`ボートレースの「荒れそうなレース」と「堅そうなレース」を毎日ランキングで出すアプリです（Android用）。\n風・波・展示・進入・選手の調子・オッズから点数をつけます。\nダウンロード：${SHARE_URL}`)
   })
