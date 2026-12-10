@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '4.2'
+  const VERSION = '4.3'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/are-app.apk'
   const BASE = '/owpc/pc/race'
 
@@ -615,15 +615,23 @@
     let headR = sum(head), himoR = sum(himo), kataR = clamp(sum(kata) - headR * 0.3)
     // 1号艇が弱い時は「紐荒れ」ではなく「頭荒れ」
     if (b1.cls === 'B1' || b1.cls === 'B2' || gap < -0.3) himoR *= 0.4
-    let headS = headR, himoS = himoR, kataS = kataR
+    // 堅さは100点満点：3連単1番人気が5〜10倍なら満点級、15倍で約80点、20倍で約65点、40倍で25点
+    const favPts = (o) => {
+      const x = Math.log(o), pts = [[Math.log(7), 100], [Math.log(10), 97], [Math.log(15), 82], [Math.log(20), 66], [Math.log(40), 25], [Math.log(80), 0]]
+      if (x <= pts[0][0]) return 100
+      for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0) }
+      return 0
+    }
+    const kataRule = clamp(kataR * 1.4)
+    let headS = headR, himoS = himoR, kataS = Math.min(85, kataRule)
     const mkr = []
     if (mk) {
       const mHead = lin(0.75 - mk.p1, 0, 0.55) * 0.7 + lin(Math.log(mk.fav[1]), Math.log(4), Math.log(40)) * 0.3
       const mHimo = mk.fav1 ? lin(Math.log(mk.fav1[1]), Math.log(5), Math.log(30)) : 0
-      const mKata = lin(mk.p1, 0.45, 0.8) * 0.6 + lin(Math.log(30) - Math.log(mk.fav[1]), 0, Math.log(30) - Math.log(3)) * 0.4
+      const mKata = favPts(mk.fav[1]) * 0.75 + lin(mk.p1, 0.45, 0.78) * 0.25
       headS = headR * 0.55 + mHead * 0.45
       himoS = himoR * 0.55 + mHimo * 0.45 * (mk.p1 >= 0.45 ? 1 : 0.4)
-      kataS = kataR * 0.5 + mKata * 0.5
+      kataS = mKata * 0.75 + kataRule * 0.25
       mkr.push(`1号艇の1着人気 ${Math.round(mk.p1 * 100)}%`, `3連単1番人気 ${mk.fav[0]} ${f1(mk.fav[1])}倍`)
     }
     const tidy = (arr) => arr.filter(([, w]) => w).sort((a, b) => b[0] - a[0]).map(([, w]) => w)
@@ -970,7 +978,7 @@ ${mode === 'are' || mode === 'kata' ? venueBar() : ''}
 ${mode === 'pop' ? popHTML(popRows) : mode === 'tilt' ? tiltHTML(tiltRows) : mode === 'res' ? resultHTML() : sorted.length ? sorted.map((x, i) => areRow(x, i, mode)).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>今日のレースを読み込んでいます（1〜3分）' : 'まだデータがありません。右上の「更新」を押してください。'}</div></section>`}
 ${mode !== 'are' && mode !== 'kata' ? '' : `<div class="note">${mode === 'are'
       ? '頭荒れ＝1号艇が負けそう。紐荒れ＝1号艇は残りそうだが2・3着が荒れそう（イン逃げ万舟の候補）。狙い目＝注目艇を使った3連単を人気順に4点。'
-      : '堅い＝1号艇が強く、人気どおりに決まりそうなレース。本線は3連単の人気上位（オッズ前は勝率順）。2コースの選手が「2着キープ型」（2コースで1着より2着が多い）の時は、本線を1-2コースの組み合わせに絞ります。'}
+      : '堅い＝100点満点。3連単の1番人気が5〜10倍で、1号艇が強い条件がそろうと100点近くになります（15倍で約80点、20倍で約65点の目安）。オッズが出る前は最高85点。本線は3連単の人気上位（オッズ前は勝率順）。2コースの選手が「2着キープ型」（2コースで1着より2着が多い）の時は、本線を1-2コースの組み合わせに絞ります。'}
 コンボ＝「1号艇F持ち×4号艇スタート巧者」など、2つの条件が重なった荒れパターン（9種類。4カドのまくり屋は調子で展開を2通りに分けます）。点数は出走表・直前情報（風・波・展示・スタート展示・チルト・部品交換・安定板）・選手のコース別成績・3連単オッズ・過去3節の成績から計算した目安です。直前情報とオッズは締切90分前から10分ごとに更新し、TOP10のレースは締切10分前に振動でお知らせします。荒れる・堅いを保証するものではありません。</div>`}`
   }
 
