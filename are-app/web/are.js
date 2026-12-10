@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '7.0'
+  const VERSION = '7.1'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -72,14 +72,19 @@
 
 
   // ---------- 通信 ----------
-  async function get(url) {
-    const ctrl = new AbortController()
-    const tm = setTimeout(() => ctrl.abort(), 15000)
-    try {
-      const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: ctrl.signal })
-      if (!r.ok) throw new Error('HTTP ' + r.status)
-      return await r.text()
-    } finally { clearTimeout(tm) }
+  async function get(url, tries = 3) {
+    for (let i = 0; ; i++) {
+      const ctrl = new AbortController()
+      const tm = setTimeout(() => ctrl.abort(), 20000)
+      try {
+        const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: ctrl.signal })
+        if (!r.ok) throw new Error('HTTP ' + r.status)
+        return await r.text()
+      } catch (e) {
+        if (i + 1 >= tries) throw e
+        await new Promise((ok) => setTimeout(ok, 1500 * (i + 1)))
+      } finally { clearTimeout(tm) }
+    }
   }
   async function pool(items, n, fn) {
     const q = [...items]
@@ -868,6 +873,8 @@
       for (const x of Object.values(ar.races)) if (x.list) { const sc = scoreRace(x); if (sc) x.sc = sc }
       saveDay()
     },
+    missing: () => ({ sched: st.schedule.length, list: Object.values(ar.races).filter((x) => x.list).length, venues: new Set(st.schedule.map((r) => r.jcd)).size }),
+    repair: async () => { st.schedAt = 0; await areLoad(false) },
     results: async () => { for (const x of Object.values(ar.races)) x.tries = 0; await loadResults(); await loadResults() },
     export: () => { const recs = dayRecords(); return { hd, recs, agg: aggDay(recs) } },
   }

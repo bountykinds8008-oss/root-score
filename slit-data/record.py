@@ -53,6 +53,14 @@ def record_day(ctx, day):
         if time.time() - t0 > 100 * 60:
             raise RuntimeError('timeout while loading')
         page.wait_for_timeout(5000)
+    # 取りこぼし（通信の遅れ）があれば2回まで読み直す
+    for i in range(2):
+        m = page.evaluate('window.__slit.missing()')
+        log(hd, f"venues {m['venues']}, races {m['sched']}, loaded {m['list']}")
+        if m['sched'] and m['list'] >= m['sched']:
+            break
+        log(hd, 'repair', i + 1)
+        page.evaluate('window.__slit.repair()')
     log(hd, 'full rescore')
     page.evaluate('window.__slit.full()')
     page.evaluate('window.__shift(18 * 3600e3)')   # 翌2時ごろ：全レースの結果が出ている
