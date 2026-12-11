@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '2.1'
+  const VERSION = '2.2'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -253,7 +253,8 @@
   const yen = (n) => Math.round(n).toLocaleString('ja-JP')
   const pct = (r) => Math.round((r - 1) * 100)
   const typeOk = (g) => S.type === 'all' || g.type === S.type
-  const hotOf = (res) => res.gaps.filter((g) => typeOk(g) && g.ratio >= S.th && g.odds <= MAX_ODDS).sort((a, b) => b.ratio - a.ratio)
+  // 得な方（1点買い）は倍率の上限なし（青天井）。逆のオッズの差だけ150倍までにしぼる
+  const hotOf = (res) => res.gaps.filter((g) => typeOk(g) && g.ratio >= S.th).sort((a, b) => b.ratio - a.ratio)
   const coldOf = (res) => res.gaps.filter((g) => typeOk(g) && g.type !== '3連単' && g.ratio <= 1 / S.th && g.syn <= MAX_ODDS).sort((a, b) => a.ratio - b.ratio).slice(0, 5)
 
   function shareText(r, g) {
