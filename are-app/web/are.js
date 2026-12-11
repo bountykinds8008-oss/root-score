@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '7.2'
+  const VERSION = '8.0'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -142,6 +142,8 @@
   // 出走表・直前情報・3連単オッズ・過去3節成績から点数をつける
   // =====================================================================
   const ARE_TOP = 50, KATA_TOP = 30
+  // 「荒れ」は倍率で決める：3連単の払戻が50倍以上＝荒れ、100倍以上＝万舟（約3,500レースの実績では50倍以上29%、100倍以上17%）
+  const ARE_ODDS = 50, MAN_ODDS = 100
   const ARE_REFRESH_MIN = 10
   const YOUNG_AGE = 27, VET_AGE = 50
   // 1コース1着率による場の分類（公式「ボートレース戸田『4』の研究」2018/9〜2019/2 の順位表をもとに分類。
@@ -794,17 +796,29 @@
         const syn = withO.length === arr.length && arr.length ? 1 / arr.reduce((s, x) => s + 1 / x.o, 0) : null
         return { list: arr, hit, syn }
       }
+      // 各目の倍率（オッズが出ていれば実際のオッズ、なければ確率からの目安）
+      for (const x of all) x.oe = x.o || (x.p > 0 ? 0.75 / x.p : 9999)
+      const pAre = all.filter((x) => x.oe >= ARE_ODDS).reduce((s, x) => s + x.p, 0)
+      const pMan = all.filter((x) => x.oe >= MAN_ODDS).reduce((s, x) => s + x.p, 0)
+      const pAreHead1 = all.filter((x) => x.oe >= ARE_ODDS && x.k[0] === '1').reduce((s, x) => s + x.p, 0)
+      // オッズだけから見た50倍以上の見込み（比べる用）
+      let pMk = null
+      if (mk) { let q = 0, a = 0; for (const [k, o] of Object.entries(r.tri)) { q += 1 / o; if (o >= ARE_ODDS) a += 1 / o } pMk = q ? a / q : null }
       const kataT = all.slice(0, 8)
-      // 荒れ用：当たれば20点ぶんの元が取れる20倍以上だけから確率の高い順に20点（オッズ前は人気上位4点を除く）
-      const areT = (mk ? all.filter((x) => x.o && x.o >= 20) : all.slice(4)).slice(0, 20)
-      tk = { are: pack(areT), kata: pack(kataT) }
+      // 荒れ用：50倍以上（＝荒れの目）だけから確率の高い順に20点
+      const areT = all.filter((x) => x.oe >= ARE_ODDS).slice(0, 20)
+      tk = { are: pack(areT), kata: pack(kataT), pAre, pMan, pAreHead1, pMk }
     }
 
     return {
       tk,
       aim, combos, pop, twoType, twoBoat, kado, ace: aceL, sand: sandList.map((b) => ({ boat: b.boat, name: b.name, avg: b.sand.avg, n: b.sand.n })), exReady: exs.length >= 5,
-      are: Math.round(Math.max(headS, himoS)), head: Math.round(headS), himo: Math.round(himoS), kata: Math.round(kataS),
-      type: isHimo ? '紐荒れ' : '頭荒れ',
+      // 荒れ度＝「3連単が50倍以上で決まる見込み」が中心（4分の3）。残り4分の1は荒れる要素の点数
+      are: Math.round(tk ? lin(tk.pAre, 0.12, 0.62) * 0.75 + Math.max(headS, himoS) * 0.25 : Math.max(headS, himoS)),
+      pAre: tk ? tk.pAre : null, pMan: tk ? tk.pMan : null, pMk: tk ? tk.pMk : null,
+      head: Math.round(headS), himo: Math.round(himoS), kata: Math.round(kataS),
+      // 荒れの形：50倍以上の目のうち、1号艇1着の目の割合が多ければ紐荒れ、少なければ頭荒れ
+      type: tk && tk.pAre > 0 ? (tk.pAreHead1 / tk.pAre >= 0.5 ? '紐荒れ' : '頭荒れ') : isHimo ? '紐荒れ' : '頭荒れ',
       whyAre: tidy(isHimo ? [...himo, ...head.filter(([p]) => p >= 5)] : head),
       whyKata: tidy(kata), mkr, focus, line, hasOdds: !!mk, hasBefore: exs.length >= 5 || bi.wind != null,
     }
@@ -828,21 +842,21 @@
   const bandOf = (v, B) => B.find(([t]) => v >= t)[1]
   function dayRecords() {
     return Object.entries(ar.races).filter(([, x]) => x.sc && !x.cancel).map(([k, x]) => ({
-      k, v: x.venue, r: x.rno, are: x.sc.are, kata: x.sc.kata, type: x.sc.type,
+      k, v: x.venue, r: x.rno, are: x.sc.are, kata: x.sc.kata, type: x.sc.type, pa: x.sc.pAre != null ? Math.round(x.sc.pAre * 1000) / 1000 : null, pm: x.sc.pMk != null ? Math.round(x.sc.pMk * 1000) / 1000 : null,
       tA: x.sc.tk ? x.sc.tk.are.list.map((l) => l.k) : [], tK: x.sc.tk ? x.sc.tk.kata.list.map((l) => l.k) : [],
       tL: (x.sc.line || []).map((l) => l.k), res: x.res || null,
     }))
   }
   function aggDay(recs) {
     const z = () => ({ n: 0, hit: 0, cost: 0, back: 0 })
-    const g = { A: { n: 0, man: 0, lose: 0, pay: 0 }, O: { n: 0, man: 0, lose: 0, pay: 0 }, K: { n: 0, win1: 0, line: 0 }, TA: z(), TK: z(), BA: {}, BK: {} }
+    const g = { A: { n: 0, man: 0, a50: 0, lose: 0, pay: 0 }, O: { n: 0, man: 0, a50: 0, lose: 0, pay: 0 }, K: { n: 0, win1: 0, line: 0 }, TA: z(), TK: z(), BA: {}, BK: {} }
     const areTop = new Set([...recs].sort((a, b) => b.are - a.are).slice(0, ARE_TOP).map((x) => x.k))
     const kataTop = new Set([...recs].sort((a, b) => b.kata - a.kata).slice(0, KATA_TOP).map((x) => x.k))
     const tk = (o, list, res) => { if (!list.length) return; o.n++; o.cost += list.length * 100; if (list.includes(res.k)) { o.hit++; o.back += res.pay } }
     for (const x of recs) {
       if (!x.res) continue
       const o = areTop.has(x.k) ? g.A : g.O
-      o.n++; o.pay += x.res.pay; if (x.res.pay >= 10000) o.man++; if (x.res.k[0] !== '1') o.lose++
+      o.n++; o.pay += x.res.pay; if (x.res.pay >= MAN_ODDS * 100) o.man++; if (x.res.pay >= ARE_ODDS * 100) o.a50++; if (x.res.k[0] !== '1') o.lose++
       if (areTop.has(x.k)) tk(g.TA, x.tA, x.res)
       if (kataTop.has(x.k)) { g.K.n++; if (x.res.k[0] === '1') g.K.win1++; if (x.tL.includes(x.res.k)) g.K.line++; tk(g.TK, x.tK, x.res) }
       const ba = bandOf(x.are, BANDS_A), bk = bandOf(x.kata, BANDS_K)
@@ -1079,7 +1093,7 @@
       <div class="tkh"><b>予想買い目 3連単${t.list.length}点</b><span>当たる見込み 約${pct}%${t.syn ? `・合成オッズ ${f1(t.syn)}倍` : ''}</span></div>
       <div class="tkg">${t.list.map((l) => `<span class="tkc ${l.o && l.o < t.list.length ? 'tg8' : ''}">${l.k}${l.o ? `<b>${f1(l.o)}</b>` : ''}</span>`).join('')}</div>
       ${mode === 'kata' && t.list.some((l) => l.o && l.o < t.list.length) ? `<div class="sm dim">グレーの目は${t.list.length}倍未満（当たっても${t.list.length}点ぶんの元が取れない）</div>` : ''}
-      ${mode === 'are' ? `<div class="sm dim">${s.hasOdds ? '20倍以上の目だけから選んでいるので、当たれば20点ぶん以上が戻ります。' : 'オッズ前のため人気上位を除いて選んでいます。'}</div>` : ''}
+      ${mode === 'are' ? `<div class="sm dim">${s.hasOdds ? '50倍以上の目（＝荒れの目）だけから選んでいるので、当たれば20点ぶんの2.5倍以上が戻ります。' : 'オッズ前のため、確率から見て50倍以上になりそうな目から選んでいます。'}</div>` : ''}
       <button class="btn ghost" data-act="copy-tk" data-r="${keyOf(x)}" data-m="${mode}">買い目を送る・コピー</button>
       <div class="sm dim">データから計算した予想です。結果を保証するものではありません。</div>
     </div>`
@@ -1104,6 +1118,7 @@
           <div class="t1"><span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span> ${tag}</div>
           <div class="t2">締切 ${x.deadline} ・ <span class="cd" data-dl="${x.dl}">--:--</span>${wx ? ' ・ ' + wx : ''}</div>
           ${sub}
+          ${mode === 'are' && s.pAre != null ? `<div class="pa">50倍以上の見込み <b>${Math.round(s.pAre * 100)}%</b><span>万舟 ${Math.round(s.pMan * 100)}%</span><span class="dim">（平均は29%・17%）</span></div>` : ''}
           ${s.tk ? `<div class="tkl">買い目 ${mode === 'are' ? s.tk.are.list.length : s.tk.kata.list.length}点・見込み約${Math.round((mode === 'are' ? s.tk.are.hit : s.tk.kata.hit) * 100)}%<span class="dim">（開くと表示）</span></div>` : ''}
           ${mode === 'are' && s.combos && s.combos.length ? `<div class="cbs">${s.combos.map((c) => `<div class="cb"><span class="cbt">コンボ</span>${esc(c)}</div>`).join('')}</div>` : ''}
           <div class="ws">${why.filter((w) => !w.startsWith('【コンボ】')).map((w) => `<span class="w">${esc(w)}</span>`).join('')}</div>
@@ -1264,9 +1279,9 @@
     const st_ = (arr) => {
       const n = arr.length
       if (!n) return null
-      const man = arr.filter((x) => x.res.pay >= 10000).length
-      const lose = arr.filter((x) => x.res.k[0] !== '1').length
-      return { n, man, lose, manP: Math.round((man / n) * 100), loseP: Math.round((lose / n) * 100), avg: arr.reduce((s, x) => s + x.res.pay, 0) / n }
+      const man = arr.filter((x) => x.res.pay >= MAN_ODDS * 100).length
+      const a50 = arr.filter((x) => x.res.pay >= ARE_ODDS * 100).length
+      return { n, man, a50, manP: Math.round((man / n) * 100), a50P: Math.round((a50 / n) * 100), avg: arr.reduce((s, x) => s + x.res.pay, 0) / n }
     }
     const A = st_(done.filter((x) => areTop.has(keyOf(x)))), O = st_(done.filter((x) => !areTop.has(keyOf(x))))
     const K = done.filter((x) => kataTop.has(keyOf(x)))
@@ -1287,7 +1302,7 @@
     return `
 ${periodHTML()}
 ${done.length ? `<div class="sums">
-${card(`荒れそう TOP${ARE_TOP}（結果 ${A ? A.n : 0}レース）`, A && O ? cmp('万舟率', A.manP, O.manP, '%') + cmp('1号艇が負けた', A.loseP, O.loseP, '%') + cmp('平均配当', yen0(A.avg), yen0(O.avg), '') : '<div class="dim sm">まだ結果がありません</div>')}
+${card(`荒れそう TOP${ARE_TOP}（結果 ${A ? A.n : 0}レース）`, A && O ? cmp('荒れた（50倍以上）', A.a50P, O.a50P, '%') + cmp('万舟（100倍以上）', A.manP, O.manP, '%') + cmp('平均配当', yen0(A.avg), yen0(O.avg), '') : '<div class="dim sm">まだ結果がありません</div>')}
 ${TA || TK ? card('予想買い目の成績（100円ずつ買った場合）', `${TA ? `<div class="cm"><span>荒れ買い目（約20点）</span><b>${TA.roi}%</b><span class="dim">的中 ${TA.hit}/${TA.n}</span></div><div class="sm dim">投資 ${yen0(TA.cost)} → 払戻 ${yen0(TA.back)}</div>` : ''}${TK ? `<div class="cm"><span>堅い買い目（8点）</span><b>${TK.roi}%</b><span class="dim">的中 ${TK.hit}/${TK.n}</span></div><div class="sm dim">投資 ${yen0(TK.cost)} → 払戻 ${yen0(TK.back)}</div>` : ''}<div class="sm dim">％は回収率（100%を超えるとプラス）</div>`) : ''}
 ${card(`堅そう TOP${KATA_TOP}（結果 ${K.length}レース）`, K.length ? `<div class="cm"><span>1号艇の1着</span><b>${Math.round((kWin / K.length) * 100)}%</b><span class="dim">${kWin}/${K.length}</span></div><div class="cm"><span>本線3点で的中</span><b>${Math.round((kHit / K.length) * 100)}%</b><span class="dim">${kHit}/${K.length}</span></div>` : '<div class="dim sm">まだ結果がありません</div>')}
 </div>` : ''}
@@ -1299,10 +1314,10 @@ ${rows.length ? rows.map((x) => {
       const tkK = inK && x.sc.tk && x.sc.tk.kata.list.some((l) => l.k === x.res.k)
       return `<div class="rr">
         <div><div class="t1"><span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span>${inA ? `<span class="tg ${x.sc.type === '紐荒れ' ? 'hm' : 'hd'}">${x.sc.type} ${x.sc.are}</span>` : ''}${inK ? `<span class="tg kt">堅い ${x.sc.kata}</span>` : ''}</div>
-        <div class="fc">${comboBn(x.res.k)} <span class="pay ${x.res.pay >= 10000 ? 'man' : ''}">${yen0(x.res.pay)}</span>${x.res.pop ? `<span class="dim">${x.res.pop}番人気</span>` : ''}</div></div>
-        <div class="bd">${x.res.pay >= 10000 ? '<span class="tg hd">万舟</span>' : ''}${hit ? '<span class="tg kt">本線的中</span>' : ''}${aimHit ? '<span class="tg hm">狙い目的中</span>' : ''}${tkA ? '<span class="tg hd">荒れ買い目的中</span>' : ''}${tkK ? '<span class="tg kt">堅い買い目的中</span>' : ''}</div>
+        <div class="fc">${comboBn(x.res.k)} <span class="pay ${x.res.pay >= ARE_ODDS * 100 ? 'man' : ''}">${yen0(x.res.pay)}</span>${x.res.pop ? `<span class="dim">${x.res.pop}番人気</span>` : ''}</div></div>
+        <div class="bd">${x.res.pay >= MAN_ODDS * 100 ? '<span class="tg hd">万舟</span>' : x.res.pay >= ARE_ODDS * 100 ? '<span class="tg hm">荒れ（50倍以上）</span>' : ''}${hit ? '<span class="tg kt">本線的中</span>' : ''}${aimHit ? '<span class="tg hm">狙い目的中</span>' : ''}${tkA ? '<span class="tg hd">荒れ買い目的中</span>' : ''}${tkK ? '<span class="tg kt">堅い買い目的中</span>' : ''}</div>
       </div>` }).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>結果を確認しています' : 'TOPに入ったレースの結果が出ると、ここで答え合わせができます。'}</div></section>`}
-<div class="note">今日、このアプリが「荒れそう」「堅そう」と出したレースが実際どうだったかを表示します。「ほか」はTOPに入らなかったレースの数字です。荒れそうTOPの万舟率が「ほか」より高ければ、予想が当たっていることになります。</div>`
+<div class="note">今日、このアプリが「荒れそう」「堅そう」と出したレースが実際どうだったかを表示します。「ほか」はTOPに入らなかったレースの数字です。「荒れた」は3連単の払戻が50倍以上、「万舟」は100倍以上のことです（1号艇が負けても低い配当なら荒れとは数えません）。荒れそうTOPの数字が「ほか」より高ければ、予想が当たっていることになります。</div>`
   }
   function areHTML() {
     const now = Date.now()
@@ -1328,7 +1343,7 @@ ${rows.length ? rows.map((x) => {
 ${mode === 'are' || mode === 'kata' ? venueBar() : ''}
 ${mode === 'ace' ? aceHTML(aceRows) : mode === 'pop' ? popHTML(popRows) : mode === 'tilt' ? tiltHTML(tiltRows) : mode === 'res' ? resultHTML() : sorted.length ? sorted.map((x, i) => areRow(x, i, mode)).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>今日のレースを読み込んでいます。読み込んだレースから順にここに並びます' : 'まだデータがありません。右上の「更新」を押してください。'}</div></section>`}
 ${mode !== 'are' && mode !== 'kata' ? '' : `<div class="note">${mode === 'are'
-      ? '頭荒れ＝1号艇が負けそう。紐荒れ＝1号艇は残りそうだが2・3着が荒れそう（イン逃げ万舟の候補）。狙い目＝注目艇を使った3連単を人気順に4点。'
+      ? '荒れ＝3連単の払戻が50倍以上、万舟＝100倍以上。荒れ度は「50倍以上で決まる見込み」を中心に計算しています。頭荒れ＝1号艇以外の1着で荒れそう。紐荒れ＝1号艇1着でも2・3着で50倍以上になりそう（イン逃げ万舟の候補）。狙い目＝注目艇を使った3連単を人気順に4点。'
       : '堅い＝100点満点。3連単の1番人気が5〜10倍で、1号艇が強い条件がそろうと100点近くになります（15倍で約80点、20倍で約65点の目安）。オッズが出る前は最高85点。本線は3連単の人気上位（オッズ前は勝率順）。2コースの選手が「2着キープ型」（2コースで1着より2着が多い）の時は、本線を1-2コースの組み合わせに絞ります。'}
 コンボ＝「1号艇F持ち×4号艇スタート巧者」など、2つの条件が重なった荒れパターン（9種類。4カドのまくり屋は調子で展開を2通りに分けます）。点数は出走表・直前情報（風・波・展示・スタート展示・チルト・部品交換・安定板）・選手のコース別成績・3連単オッズ・過去3節の成績から計算した目安です。直前情報とオッズは締切90分前から10分ごと、締切25分前からは2分半ごとに更新し（展示が出ると点数を出し直して「展示後▲▼」を表示）、TOP10のレースは締切10分前に振動でお知らせします。荒れる・堅いを保証するものではありません。</div>`}`
   }
@@ -1455,6 +1470,7 @@ b.plus,.plus{color:#3ddc97}b.minus,.minus{color:#ff8a8a}
 details.bands{margin-top:8px}details.bands summary{font-size:12px;color:var(--cold);font-weight:700;padding:4px 0}
 .st2{font-size:11px;color:var(--dim);font-weight:800;margin:8px 0 2px}
 .bd2{display:grid;grid-template-columns:1fr 48px 70px 56px;gap:6px;font-size:12px;padding:4px 0;border-top:1px solid var(--line)}.bd2 b{text-align:right}
+.pa{font-size:12px;margin-top:5px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.pa b{font-size:15px;color:var(--hit);font-weight:900}.pa .dim{font-size:10px}
 .tg.ok{background:rgba(61,220,151,.15);color:#3ddc97}
 .pc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:9px}
 .pr{margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}.pr:not(.over):not(.under){opacity:.55}
