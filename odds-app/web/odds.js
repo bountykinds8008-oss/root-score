@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '5.1'
+  const VERSION = '5.2'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -249,7 +249,55 @@
     status: '読み込み中…', busy: false, nextAt: 0, checking: new Set(),
   }
   const notified = new Set()
+  // ---------- 1日の記録（買った・見送った）と結果 ----------
+  // LOG = { 'YYYYMMDD': [ { id, jcd, rno, venue, dl, type, combo, odds, stake, buy, part, res } ] }
+  let LOG = {}
+  try { LOG = JSON.parse(localStorage.getItem('ogr_log') || '{}') } catch (e) {}
+  const saveLog = () => {
+    try {
+      const keep = Object.keys(LOG).sort().slice(-120)   // 4ヶ月ぶん残す
+      for (const k of Object.keys(LOG)) if (!keep.includes(k)) delete LOG[k]
+      localStorage.setItem('ogr_log', JSON.stringify(LOG))
+    } catch (e) {}
+  }
+  function logAlert(a, bought) {
+    const { r, g } = a
+    const day = LOG[hd] || (LOG[hd] = [])
+    const base = { jcd: r.jcd, rno: r.rno, venue: r.venue, dl: r.dl }
+    const add = (o) => { const id = `${r.jcd}-${r.rno}|${o.type}|${o.combo}`; if (!day.some((x) => x.id === id)) day.push({ id, ...base, ...o }) }
+    add({ type: '2連単', combo: g.combo, odds: g.odds, stake: g.stake || 100, buy: bought, part: '基本' })
+    if (g.himo) add({ type: '3連単', combo: g.himo.combo, odds: g.himo.odds, stake: 100, buy: bought && st.himoBuy !== false, part: '上乗せ（試験中）' })
+    saveLog()
+  }
+  // 結果ページ：3連単・2連単の当たり目と払戻（100円あたり）
+  function parseResult(html) {
+    const out = {}
+    for (const [t, n] of [['3連単', 3], ['2連単', 2]]) {
+      const i = html.indexOf('>' + t + '</td>'); if (i < 0) continue
+      const seg = html.slice(i, i + 1500)
+      const nums = [...seg.matchAll(/numberSet1_number[^>]*>(\d)</g)].slice(0, n).map((m) => m[1])
+      const pay = seg.match(/is-payout1">&yen;([\d,]+)/)
+      if (nums.length === n && pay) out[t] = { combo: nums.join('-'), pay: +pay[1].replace(/,/g, '') }
+    }
+    return Object.keys(out).length ? out : null
+  }
+  async function fillResults(day, dhd) {
+    const need = [...new Set(day.filter((x) => !x.res && x.dl < Date.now() - 8 * 60e3).map((x) => `${x.jcd}|${x.rno}`))]
+    if (!need.length) return false
+    await pool(need, 2, async (k) => {
+      const [jcd, rno] = k.split('|')
+      try {
+        const html = await get(`${BASE}/raceresult?rno=${rno}&jcd=${jcd}&hd=${dhd}`)
+        const res = parseResult(html)
+        const stop = /レース中止|返還/.test(html) && !res
+        if (res || stop) day.filter((x) => `${x.jcd}|${x.rno}` === k).forEach((x) => { x.res = res || { stop: 1 } })
+      } catch (e) {}
+    })
+    saveLog(); return true
+  }
+  const payOf = (x) => (x.res && x.res[x.type] && x.res[x.type].combo === x.combo ? x.res[x.type].pay * x.stake / 100 : x.res && x.res.stop ? x.stake : 0)
   st.alerts = []  // 大きく出す買い目（1つずつ）
+  st.view = 'main'; st.dayKey = null; st.himoBuy = true
 
   // ---------- 共有・通知 ----------
   function toast(msg) {
@@ -396,7 +444,7 @@
       <div class="ovstk ${g.stake > 100 ? 'up' : ''}">${g.stake}円</div>
       ${g.badA && g.badA.length ? `<div class="ovA">人気先行のA級：${g.badA.map((x) => `${x}号艇（${esc((a.boats && a.boats[x] || {}).c || 'A')}・モーター${f1((a.boats && a.boats[x] || {}).m2 || 0)}%）`).join('、')}${g.stake > 100 ? ' を外した目なので増やしています' : ''}</div>` : ''}
       <div class="ovm">${g.himo ? '' : '1点だけ'}</div>
-      ${g.himo ? `<div class="ovh"><span class="tst">試験中</span> 上乗せ：3連単 <b>${esc(g.himo.combo.replace(/-/g, '→'))}</b>　${f1(g.himo.odds)}倍　<b>100円</b><div class="dim" style="font-size:11px">3着の4艇の力が近いのに、この紐だけ他の${f1(g.himo.r)}倍売れていません</div></div>` : ''}
+      ${g.himo ? `<div class="ovh"><span class="tst">試験中</span> 上乗せ：3連単 <b>${esc(g.himo.combo.replace(/-/g, '→'))}</b>　${f1(g.himo.odds)}倍　<b>100円</b><div class="dim" style="font-size:11px">3着の4艇の力が近いのに、この紐だけ他の${f1(g.himo.r)}倍売れていません</div><button class="chip ${st.himoBuy ? 'on' : ''}" data-act="al-himo" style="margin-top:6px">${st.himoBuy ? '✓ 上乗せも買う' : '上乗せは買わない'}</button></div>` : ''}
       ${hasTB() ? `<button class="btn tbb big" data-act="al-tb">テレボートを開く（買い目の吹き出し付き）</button>` : ''}
       <button class="btn primary big" data-act="al-done">買った</button>
       <button class="btn ghost big" data-act="al-skip">見送る</button>
@@ -405,7 +453,44 @@
 
   const chip = (act, val, label, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${val}">${label}</button>`
 
+  function sumOf(xs) {
+    const done = xs.filter((x) => x.res)
+    const cost = done.reduce((t, x) => t + x.stake, 0), back = done.reduce((t, x) => t + payOf(x), 0)
+    return { n: xs.length, done: done.length, hit: done.filter((x) => payOf(x) > 0 && !(x.res && x.res.stop)).length, cost, back, wait: xs.length - done.length }
+  }
+  function sumCard(title, xs, strong) {
+    const s = sumOf(xs)
+    if (!s.n) return `<div class="sc"><div class="sct">${title}</div><div class="muted">まだありません</div></div>`
+    const roi = s.cost ? Math.round(s.back / s.cost * 1000) / 10 : 0, pl = s.back - s.cost
+    return `<div class="sc ${strong ? 'big' : ''}"><div class="sct">${title}</div>
+      <div class="scg"><div><b>${s.done}</b><span>点</span></div><div><b>${s.hit}</b><span>的中</span></div><div><b class="${roi >= 100 ? 'pos' : 'neg'}">${s.cost ? roi : '-'}</b><span>%回収</span></div></div>
+      <div class="scm">使った ${yen(s.cost)}円 → 払戻 ${yen(s.back)}円　<b class="${pl >= 0 ? 'pos' : 'neg'}">${pl >= 0 ? '+' : ''}${yen(pl)}円</b>${s.wait ? `<br><span class="dim">結果待ち ${s.wait}点</span>` : ''}</div></div>`
+  }
+  function dayHTML() {
+    const k = st.dayKey || hd, day = LOG[k] || []
+    const bought = day.filter((x) => x.buy)
+    const days = Object.keys(LOG).sort().reverse()
+    const lbl = (d) => `${+d.slice(4, 6)}/${+d.slice(6, 8)}`
+    const rows = day.slice().sort((a, b) => a.dl - b.dl).map((x) => {
+      const p = payOf(x), st_ = !x.res ? '<span class="dim">結果待ち</span>' : x.res.stop ? '<span class="dim">返還</span>' : p > 0 ? `<b class="pos">的中 ${yen(p)}円</b>` : `<span class="neg">はずれ</span><span class="dim">（${esc((x.res[x.type] || {}).combo || '')}）</span>`
+      return `<div class="lr ${x.buy ? '' : 'skip'}"><div><b>${esc(x.venue)} ${x.rno}R</b> <span class="dim">${x.part === '基本' ? '' : '上乗せ '}</span>${x.type} ${esc(x.combo)} <span class="dim">${f1(x.odds)}倍・${x.stake}円</span></div>
+        <div class="lr2">${st_}<button class="chip ${x.buy ? 'on' : ''}" data-act="flip" data-id="${esc(x.id)}">${x.buy ? '買った' : '見送り'}</button></div></div>`
+    }).join('')
+    const totalAll = Object.values(LOG).flat().filter((x) => x.buy)
+    return `
+<header><div><h1>${k === hd ? '今日' : lbl(k)}の結果</h1><div class="brand">DAILY REPORT</div></div><div><button class="btn primary" data-act="main">◀ 戻る</button></div></header>
+<div class="row">${days.slice(0, 14).map((d) => `<button class="chip ${d === k ? 'on' : ''}" data-act="day" data-d="${d}">${d === hd ? '今日' : lbl(d)}</button>`).join('') || ''}</div>
+${sumCard('買った分（基本＋上乗せ）', bought, true)}
+<div class="two">${sumCard('基本（2連単）', bought.filter((x) => x.part === '基本'))}${sumCard('上乗せ（試験中）', bought.filter((x) => x.part !== '基本'))}</div>
+${sumCard('参考：見送った分も全部買っていたら', day)}
+${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
+<h2>買い目ごと <span class="dim">「買った／見送り」は押すと直せます</span></h2>
+<div class="list">${rows || '<div class="muted pad">この日の記録はまだありません。通知で「買った」「見送る」を押すと、ここに残ります。</div>'}</div>
+<div class="note">払戻は100円あたりの配当×金額で計算しています。結果はレース終了の約8分後から取りに行きます。記録はこのスマホの中にだけ残ります。<br>v${VERSION}</div>
+<div id="ogr-toast" class="toast"></div>${alertHTML()}`
+  }
   function bodyHTML() {
+    if (st.view === 'day') return dayHTML()
     const now = Date.now()
     const manual = st.manual.filter((r) => !st.targets.some((t) => keyOf(t) === keyOf(r)))
     const cards = [
@@ -422,7 +507,7 @@
     return `
 <header>
   <div><h1>オッズの差</h1><div class="brand">ODDS GAP RADAR</div></div>
-  <div>${hasTB() ? '<button class="btn tbh" data-act="tb">テレボート</button>' : ''}<button class="btn primary" data-act="refresh"${st.busy ? ' disabled' : ''}>${st.busy ? '<span class="spin"></span>更新中' : '更新'}</button></div>
+  <div><button class="btn tbh" data-act="day">結果</button>${hasTB() ? '<button class="btn tbh" data-act="tb">テレボート</button>' : ''}<button class="btn primary" data-act="refresh"${st.busy ? ' disabled' : ''}>${st.busy ? '<span class="spin"></span>更新中' : '更新'}</button></div>
 </header>
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${left}秒`}</span></div>
 <div class="bar">
@@ -517,6 +602,14 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
 .outx{margin-left:6px;font-size:11px;color:var(--dim);border:1px solid var(--line,#2a3440);border-radius:6px;padding:1px 5px}
 .ovh{margin:2px 4px 12px;padding:8px;border:1px dashed var(--warn);border-radius:12px;font-size:14px}
 .tst{background:#19212b;color:var(--warn);font-size:11px;font-weight:800;border:1px solid var(--warn);border-radius:6px;padding:1px 6px;margin-right:4px}
+.sc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:10px 0}
+.sc.big{border-color:rgba(61,220,151,.55)}
+.sct{font-size:12px;color:var(--dim);font-weight:700}
+.scg{display:flex;gap:14px;margin:4px 0}.scg div{display:flex;align-items:baseline;gap:3px}.scg b{font-size:24px}.sc.big .scg b{font-size:32px}.scg span{font-size:12px;color:var(--dim)}
+.scm{font-size:13px}.pos{color:var(--hit)}.neg{color:#ff6b6b}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two .sc{margin:0}.two .scg{gap:8px}.two .scg b{font-size:18px}
+.lr{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin:0 0 6px;font-size:13px}.lr.skip{opacity:.55}
+.lr2{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
 .btn.big{display:block;width:100%;font-size:18px;padding:14px;margin:8px 0 0}`
 
   // ---------- 画面を描く ----------
@@ -560,7 +653,11 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     else if (act === 'tb') openTB()
     else if (act === 'al-tb') { const a = st.alerts[0]; if (a) openTB(a.r, a.g) }
     else if (act === 'win') { S.win = !S.win; save(); paint() }
-    else if (act === 'al-done' || act === 'al-skip') { st.alerts.shift(); paint(); if (st.alerts.length) ring() }
+    else if (act === 'al-done' || act === 'al-skip') { const a = st.alerts.shift(); if (a) logAlert(a, act === 'al-done'); st.himoBuy = true; paint(); if (st.alerts.length) ring() }
+    else if (act === 'al-himo') { st.himoBuy = !st.himoBuy; paint() }
+    else if (act === 'day') { st.view = 'day'; st.dayKey = el.dataset.d || hd; window.scrollTo(0, 0); paint(); const d = LOG[st.dayKey]; if (d && await fillResults(d, st.dayKey)) paint() }
+    else if (act === 'main') { st.view = 'main'; paint() }
+    else if (act === 'flip') { const d = LOG[st.dayKey] || []; const x = d.find((y) => y.id === el.dataset.id); if (x) { x.buy = !x.buy; saveLog(); paint() } }
     else if (act === 'refresh') { run(true) }
     else if (act === 'share-app') {
       share(`ボートレースの「オッズの差」を自動で見つけるアプリです（Android用）。\n2連単・2連複・3連複が、細かく分けて買うより得な買い目を締切前に知らせてくれます。\nダウンロード：${SHARE_URL}`)
