@@ -86,11 +86,35 @@ def gaps(ex, qu, tri, trio):
         a, b, c = map(int, k.split('='))
         legs = [tri.get('-'.join(map(str, p))) for p in [(a, b, c), (a, c, b), (b, a, c), (b, c, a), (c, a, b), (c, b, a)]]
         if all(legs): g.append(('3連複', k, o, o / syn(legs)))
+    # 逆パターン：3連単の1点が、2連単・3連複から見て割安
+    fair = fair_tri(ex, trio, tri)
+    if fair:
+        for k, o in tri.items():
+            if fair.get(k): g.append(('3連単', k, o, fair[k]))
     return g
+
+def fair_tri(ex, trio, tri):
+    keys = list(tri)
+    if len(keys) < 100 or len(ex) < 25 or len(trio) < 18: return None
+    def norm(o):
+        t = sum(1 / v for v in o.values()); return {k: 1 / v / t for k, v in o.items()}
+    q, e2, t3 = norm(tri), norm(ex), norm(trio)
+    p = {k: 1.0 for k in keys}
+    pair = lambda k: k[:3]
+    trk = lambda k: '='.join(map(str, sorted(map(int, k.split('-')))))
+    for _ in range(40):
+        for targ, key in ((e2, pair), (t3, trk)):
+            sm = {}
+            for k in keys: sm[key(k)] = sm.get(key(k), 0) + p[k]
+            for k in keys:
+                gk = key(k)
+                if targ.get(gk) and sm.get(gk): p[k] *= targ[gk] / sm[gk]
+    tot = sum(p.values())
+    return {k: p[k] / tot / q[k] for k in keys}
 
 def results(html):
     res = {}
-    for t, n, sep in [('3連複', 3, '='), ('2連単', 2, '-'), ('2連複', 2, '=')]:
+    for t, n, sep in [('3連単', 3, '-'), ('3連複', 3, '='), ('2連単', 2, '-'), ('2連複', 2, '=')]:
         i = html.find('>' + t + '</td>')
         if i < 0: continue
         seg = html[i:i + 1500]

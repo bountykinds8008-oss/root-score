@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '2.0'
+  const VERSION = '2.1'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -126,7 +126,37 @@
       const s = syn(legs.map((l) => l.odds))
       gaps.push({ type: '3連複', combo: k, odds: o, syn: s, ratio: o / s, legType: '3連単', legs })
     }
+    // 逆パターン：3連単の1点だけが、2連単・3連複のオッズから見て高すぎる（＝その1点を買う方が得）
+    const fair = fairTrifecta(exacta, trio, trifecta)
+    if (fair) for (const [k, o] of Object.entries(trifecta)) {
+      const r = fair[k]
+      if (r) gaps.push({ type: '3連単', combo: k, odds: o, syn: o / r, ratio: r, legType: '2連単・3連複から見た適正', legs: [] })
+    }
     return gaps
+  }
+  // 3連単120通りの確率を、2連単（1・2着の組）と3連複（3艇の組）のオッズの両方に合うように割り振り直す。
+  // その結果と実際の3連単オッズの比が「その1点がどれだけ得か」
+  function fairTrifecta(exacta, trio, trifecta) {
+    const keys = Object.keys(trifecta)
+    if (keys.length < 100 || Object.keys(exacta).length < 25 || Object.keys(trio).length < 18) return null
+    const norm = (o) => { let t = 0; for (const k in o) t += 1 / o[k]; const r = {}; for (const k in o) r[k] = 1 / o[k] / t; return r }
+    const q = norm(trifecta), e2 = norm(exacta), t3 = norm(trio)
+    const p = {}
+    for (const k of keys) p[k] = 1   // 3連単のオッズは使わずに、2連単と3連複だけから組み立てる
+    const pairOf = (k) => k.slice(0, 3)
+    const trioOf = (k) => k.split('-').map(Number).sort((a, b) => a - b).join('=')
+    for (let it = 0; it < 40; it++) {
+      for (const [targ, key] of [[e2, pairOf], [t3, trioOf]]) {
+        const sum = {}
+        for (const k of keys) { const g = key(k); sum[g] = (sum[g] || 0) + p[k] }
+        for (const k of keys) { const g = key(k); if (targ[g] && sum[g]) p[k] *= targ[g] / sum[g] }
+      }
+    }
+    let tot = 0
+    for (const k of keys) tot += p[k]
+    const out = {}
+    for (const k of keys) out[k] = p[k] / tot / q[k]
+    return out
   }
 
   // ---------- 通信 ----------
@@ -224,9 +254,10 @@
   const pct = (r) => Math.round((r - 1) * 100)
   const typeOk = (g) => S.type === 'all' || g.type === S.type
   const hotOf = (res) => res.gaps.filter((g) => typeOk(g) && g.ratio >= S.th && g.odds <= MAX_ODDS).sort((a, b) => b.ratio - a.ratio)
-  const coldOf = (res) => res.gaps.filter((g) => typeOk(g) && g.ratio <= 1 / S.th && g.syn <= MAX_ODDS).sort((a, b) => a.ratio - b.ratio).slice(0, 5)
+  const coldOf = (res) => res.gaps.filter((g) => typeOk(g) && g.type !== '3連単' && g.ratio <= 1 / S.th && g.syn <= MAX_ODDS).sort((a, b) => a.ratio - b.ratio).slice(0, 5)
 
   function shareText(r, g) {
+    if (g.type === '3連単') return `【オッズの差】${r.venue}${r.rno}R（締切${r.deadline}）\n3連単 ${g.combo}：${f1(g.odds)}倍\n2連単・3連複から見た適正は${f1(g.syn)}倍（${pct(g.ratio) >= 0 ? '+' : ''}${pct(g.ratio)}%）→ この1点が割安`
     return `【オッズの差】${r.venue}${r.rno}R（締切${r.deadline}）\n${g.type} ${g.combo}：${f1(g.odds)}倍\n${g.legType}${g.legs.length}点に分けると${f1(g.syn)}倍相当（${pct(g.ratio) >= 0 ? '+' : ''}${pct(g.ratio)}%）\n100円あたりの払戻：1点${yen(g.odds * 100)}円／分けて${yen(g.syn * 100)}円`
   }
 
@@ -241,7 +272,7 @@
       <summary>
         <div class="gl">
           <div class="tt"><span class="type">${g.type}</span><span class="combo">${esc(g.combo)}</span></div>
-          <div class="sub">${g.legType}${g.legs.length}点に分けると ${f1(g.syn)}倍相当</div>
+          <div class="sub">${g.type === '3連単' ? `2連単・3連複から見ると ${f1(g.syn)}倍が適正` : `${g.legType}${g.legs.length}点に分けると ${f1(g.syn)}倍相当`}</div>
         </div>
         <div class="gr">
           <div class="odds">${f1(g.odds)}<small>倍</small></div>
@@ -249,7 +280,8 @@
         </div>
       </summary>
       <div class="more-in">
-        <div class="per">100円あたりの払戻　<b>1点 ${yen(g.odds * 100)}円</b>　／　分けて ${yen(g.syn * 100)}円</div>
+        <div class="per">100円あたりの払戻　<b>1点 ${yen(g.odds * 100)}円</b>　／　${g.type === '3連単' ? '適正なら' : '分けて'} ${yen(g.syn * 100)}円</div>
+        ${g.type === '3連単' ? '<div class="per" style="font-size:12px;color:var(--dim)">2連単（1・2着の組）と3連複（3艇の組）のオッズの両方に合わせて計算した、この1点の適正オッズとの差です。</div>' : ''}
         <div class="legs">${legs}</div>
         <button class="btn ghost" data-act="share-gap" data-r="${esc(keyOf(r))}" data-g="${esc(g.type + '|' + g.combo)}">この買い目を送る</button>
       </div>
@@ -298,7 +330,7 @@
 </header>
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${left}秒`}</span></div>
 <div class="bar">
-  <div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}<button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
+  <div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
   <div class="row"><span class="lbl">基準</span>${[1.1, 1.15, 1.2, 1.3].map((v) => chip('th', v, `+${pct(v)}%`, Math.abs(S.th - v) < 1e-9)).join('')}</div>
 </div>
 ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}分前のレースはありません。締切${SCAN_TO_MIN}分前になると自動でチェックが始まります。下のレースを押すと、今すぐチェックできます。</div></section>`}

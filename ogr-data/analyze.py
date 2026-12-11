@@ -22,12 +22,12 @@ print(f'期間 {days[0].stem}〜{days[-1].stem} {len(days)}日 {nr}レース')
 for th in [1.15, 1.2, 1.3, 1.5, 2.0]:
     print(line(f'+{round((th-1)*100)}%以上・150倍以下', [b for b in bets if b['r'] >= th and b['o'] <= 150]))
 print('--- +50%以上 券種別（150倍以下）')
-for t in ['2連単', '2連複', '3連複']:
+for t in ['2連単', '2連複', '3連複', '3連単']:
     print(line(t, [b for b in bets if b['r'] >= 1.5 and b['o'] <= 150 and b['t'] == t]))
 print('--- +50%以上 オッズ帯別')
 for lo, hi in [(0, 10), (10, 30), (30, 60), (60, 150), (150, 1e9)]:
     print(line(f'{lo}〜{hi if hi < 1e9 else ""}倍', [b for b in bets if b['r'] >= 1.5 and lo <= b['o'] < hi]))
 print('--- 券種×基準（150倍以下）')
-for t in ['2連単', '2連複', '3連複']:
+for t in ['2連単', '2連複', '3連複', '3連単']:
     for th in [1.15, 1.3, 1.5, 2.0]:
         print(line(f'{t} +{round((th-1)*100)}%', [b for b in bets if b['r'] >= th and b['o'] <= 150 and b['t'] == t]))
