@@ -1,0 +1,79 @@
+name: SLIT 成績の記録
+on:
+  schedule:
+    - cron: '45 14 * * *'   # 毎日 23:45（日本時間）
+  workflow_dispatch:
+    inputs:
+      from: { description: '開始日 YYYYMMDD（空なら今日）', required: false, default: '' }
+      to: { description: '終了日 YYYYMMDD（空なら開始日と同じ）', required: false, default: '' }
+      parts: { description: '並列数', required: false, default: '1' }
+permissions:
+  contents: write
+concurrency: { group: slit-record, cancel-in-progress: false }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      chunks: ${{ steps.p.outputs.chunks }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - id: p
+        env: { FROM: '${{ inputs.from }}', TO: '${{ inputs.to }}', PARTS: '${{ inputs.parts }}', EVENT: '${{ github.event_name }}' }
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ -f slit-data/request.txt ]; then
+            read FROM TO PARTS < slit-data/request.txt; export FROM TO PARTS
+          fi
+          python slit-data/plan.py
+  record:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: ${{ fromJson(needs.plan.outputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install playwright==1.49.1 && python -m playwright install --with-deps chromium
+      - uses: actions/cache@v4
+        with:
+          path: .slit-profile
+          key: slit-profile-${{ github.run_id }}-${{ strategy.job-index }}
+          restore-keys: slit-profile-
+      - name: 記録
+        run: |
+          export DATES="$CHUNK"
+          echo "DATES=$DATES"
+          python slit-data/record.py
+        env: { CHUNK: '${{ matrix.chunk }}' }
+      - name: 保存
+        run: |
+          git config user.name "slit-recorder"
+          git config user.email "slit-recorder@users.noreply.github.com"
+          git add slit-data/days || true
+          if git diff --cached --quiet; then echo "nothing to save"; exit 0; fi
+          git commit -m "SLIT 成績の記録 ${{ matrix.chunk }}"
+          for i in 1 2 3 4 5; do git pull --rebase origin odds-app && git push origin HEAD:odds-app && break; sleep $((i*7)); done
+  summarize:
+    needs: record
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: 集計
+        run: |
+          git pull --rebase origin odds-app
+          python slit-data/summarize.py
+          git config user.name "slit-recorder"
+          git config user.email "slit-recorder@users.noreply.github.com"
+          git add slit-data/summary.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "SLIT 成績の集計"
+          for i in 1 2 3; do git pull --rebase origin odds-app && git push origin HEAD:odds-app && break; sleep 5; done
