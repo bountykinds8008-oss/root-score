@@ -6,8 +6,17 @@ android {
         applicationId 'jp.root.oddsgap'
         minSdk 24
         targetSdk 34
-        versionCode 3
-        versionName '3.0'
+        versionCode 4
+        versionName '4.0'
     }
+    signingConfigs {
+        debug {
+            storeFile file('odds.keystore')
+            storePassword 'oddsodds'
+            keyAlias 'odds'
+            keyPassword 'oddsodds'
+        }
+    }
+    buildTypes { debug { signingConfig signingConfigs.debug } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '3.1'
+  const VERSION = '4.0'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -312,6 +312,13 @@
     </section>`
   }
 
+  const hasTB = () => { try { return !!(window.Android && window.Android.hasTeleboat && window.Android.hasTeleboat()) } catch (e) { return false } }
+  function openTB(r, g) {
+    try {
+      if (r && g) window.Android.setBet(JSON.stringify({ jcd: r.jcd, venue: r.venue, rno: r.rno, deadline: r.deadline, type: g.type, combo: g.combo, odds: g.odds, amount: 100 }))
+      window.Android.showTeleboat()
+    } catch (e) {}
+  }
   function alertHTML() {
     const a = st.alerts[0]; if (!a) return ''
     const { r, g } = a
@@ -324,6 +331,7 @@
       <div class="ovb"><span class="bt b${esc(f)}">${esc(f)}</span><span class="ar">→</span><span class="bt b${esc(s2)}">${esc(s2)}</span></div>
       <div class="ovo">${f1(g.odds)}倍 <span class="dim">（+${pct(g.ratio)}%）</span></div>
       <div class="ovm">100円 ・ 1点だけ</div>
+      ${hasTB() ? `<button class="btn tbb big" data-act="al-tb">テレボートを開く（買い目を表示）</button>` : ''}
       <button class="btn primary big" data-act="al-done">買った</button>
       <button class="btn ghost big" data-act="al-skip">見送る</button>
     </div></div>`
@@ -348,7 +356,7 @@
     return `
 <header>
   <div><h1>オッズの差</h1><div class="brand">ODDS GAP RADAR</div></div>
-  <button class="btn primary" data-act="refresh"${st.busy ? ' disabled' : ''}>${st.busy ? '<span class="spin"></span>更新中' : '今すぐ更新'}</button>
+  <div>${hasTB() ? '<button class="btn tbh" data-act="tb">テレボート</button>' : ''}<button class="btn primary" data-act="refresh"${st.busy ? ' disabled' : ''}>${st.busy ? '<span class="spin"></span>更新中' : '今すぐ更新'}</button></div>
 </header>
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${left}秒`}</span></div>
 <div class="bar">
@@ -434,6 +442,8 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
 .b1{background:#fff;color:#000}.b2{background:#111;color:#fff;border-color:#888!important}.b3{background:#e53935;color:#fff}.b4{background:#1e66d6;color:#fff}.b5{background:#ffd400;color:#000}.b6{background:#2e9e44;color:#fff}
 .ovo{font-size:26px;font-weight:900;color:var(--hit)}
 .ovm{font-size:13px;color:var(--dim);margin:4px 0 14px}
+.btn.tbb{background:#1e66d6;color:#fff}
+.btn.tbh{border:1px solid #1e66d6;color:#7aa7ff;margin-right:6px;padding:9px 12px}
 .btn.big{display:block;width:100%;font-size:18px;padding:14px;margin:8px 0 0}`
 
   // ---------- 画面を描く ----------
@@ -474,6 +484,8 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     else if (act === 'th') { S.th = +el.dataset.v; save(); paint() }
     else if (act === 'sound') { S.sound = !S.sound; save(); paint(); if (S.sound) beep() }
     else if (act === 'cap') { S.cap = !S.cap; save(); paint() }
+    else if (act === 'tb') openTB()
+    else if (act === 'al-tb') { const a = st.alerts[0]; if (a) openTB(a.r, a.g) }
     else if (act === 'win') { S.win = !S.win; save(); paint() }
     else if (act === 'al-done' || act === 'al-skip') { st.alerts.shift(); paint(); if (st.alerts.length) ring() }
     else if (act === 'refresh') { run(true) }
