@@ -1,0 +1,19 @@
+name: SLIT 動作確認
+on:
+  push:
+    branches: [odds-app]
+    paths: ['slit-data/diag.txt']
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install playwright==1.49.1 && python -m playwright install --with-deps chromium
+      - run: python slit-data/diag.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: diag, path: 'diag*.png' }
