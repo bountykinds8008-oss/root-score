@@ -1,0 +1,17 @@
+name: 公式ページを取ってくる（動作確認用）
+on:
+  push:
+    branches: [odds-app]
+    paths: ['ogr-data/fetch.txt']
+permissions: { contents: write }
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - run: |
+          mkdir -p ogr-data/pages
+          i=0; grep -v '^#' ogr-data/fetch.txt | while read u; do [ -z "$u" ] && continue; i=$((i+1)); curl -sL -A "Mozilla/5.0" "$u" -o "ogr-data/pages/p$i.html"; echo "$i $u $(wc -c < ogr-data/pages/p$i.html)"; done
+          git config user.name ogr-fetch; git config user.email ogr-fetch@users.noreply.github.com
+          git add ogr-data/pages && git commit -qm "動作確認用ページ" && for i in 1 2 3; do git pull -q --rebase origin odds-app && git push -q origin HEAD:odds-app && break; sleep 5; done
