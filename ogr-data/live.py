@@ -8,7 +8,8 @@ import sim
 
 JST = dt.timezone(dt.timedelta(hours=9))
 ROOT = Path(__file__).resolve().parent
-LEAD = int(os.environ.get('LEAD', '80'))   # 締切の何秒前に取りに行くか（取り終わりが約1分前になるように）
+# 締切の約3分前と約1分前の2回、オッズを取る（3分前に買っても通用するかを比べるため）
+SNAPS = [('3', 200, 140), ('1', 80, 20)]   # (名前, 何秒前から, 何秒前まで)
 
 def now(): return dt.datetime.now(JST)
 
@@ -50,8 +51,7 @@ def main():
     print(hd, 'races', len(races), 'until', os.environ.get('END'), flush=True)
     lock = threading.Lock()
     pool = ThreadPoolExecutor(4)
-    def job(rc):
-        key = f"{rc['jcd']}-{rc['r']}"
+    def job(rc, key):
         try:
             s = snap(hd, rc)
             if s:
@@ -60,20 +60,22 @@ def main():
         except Exception as e:
             print('snap fail', key, e, flush=True)
     started = set(data['races'])
+    keys = lambda rc: [f"{rc['jcd']}-{rc['r']}@{n}" for n, _, _ in SNAPS]
     while time.time() < end:
         t = time.time()
         for rc in races:
-            key = f"{rc['jcd']}-{rc['r']}"
-            if key in started: continue
-            if rc['dl'] - LEAD <= t < rc['dl'] - 20:
-                started.add(key); pool.submit(job, rc)
-            elif t >= rc['dl'] - 20:
-                started.add(key)   # 間に合わなかった（区間の切れ目など）
-        if all(f"{rc['jcd']}-{rc['r']}" in started for rc in races): break
+            for n, a, b in SNAPS:
+                key = f"{rc['jcd']}-{rc['r']}@{n}"
+                if key in started: continue
+                if rc['dl'] - a <= t < rc['dl'] - b:
+                    started.add(key); pool.submit(job, rc, key)
+                elif t >= rc['dl'] - b:
+                    started.add(key)   # 間に合わなかった（区間の切れ目など）
+        if all(k in started for rc in races for k in keys(rc)): break
         time.sleep(3)
     pool.shutdown(wait=True)
     # 最後のレースまで見張り終えたら、結果が出るまで待つ（区間の終わりまで）
-    if races and all(f"{rc['jcd']}-{rc['r']}" in started for rc in races):
+    if races and all(k in started for rc in races for k in keys(rc)):
         wait_to = min(end, max(rc['dl'] for rc in races) + 720)
         while time.time() < wait_to: time.sleep(20)
     # 結果（締切から10分以上たったレース）
