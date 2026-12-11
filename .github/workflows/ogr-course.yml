@@ -1,0 +1,26 @@
+name: 選手のコース別成績
+on:
+  push:
+    branches: [odds-app]
+    paths: ['ogr-data/course-request.txt']
+concurrency: { group: ogr-course, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  course:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: 集める
+        run: python ogr-data/course.py
+      - name: 保存
+        if: always()
+        run: |
+          git config user.name "ogr-course"
+          git config user.email "ogr-course@users.noreply.github.com"
+          git add ogr-data/raw ogr-data/racers || true
+          git commit -q -m "選手のコース別成績と登録番号" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin odds-app && git push -q origin HEAD:odds-app && break; sleep $((i*10)); done
