@@ -146,7 +146,10 @@ public class MainActivity extends Activity {
             TextView t4 = tv("", 15, "#FFB547");
             t4.setTypeface(Typeface.DEFAULT_BOLD);
             TextView t5 = tv("押すと消えます・上下に動かせます", 10, "#8A97A6");
-            box.addView(t1); box.addView(t2); box.addView(t3); box.addView(t4); box.addView(t5);
+            box.addView(t1); box.addView(t2); box.addView(t3);
+            String extra = b.optString("extra", "");
+            if (extra.length() > 0) box.addView(tv(extra, 13, "#FFB547"));
+            box.addView(t4); box.addView(t5);
             int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
             final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, type,
