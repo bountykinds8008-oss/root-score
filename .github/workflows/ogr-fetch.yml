@@ -12,6 +12,11 @@ jobs:
         with: { ref: odds-app }
       - run: |
           mkdir -p ogr-data/pages
-          i=0; grep -v '^#' ogr-data/fetch.txt | while read u; do [ -z "$u" ] && continue; i=$((i+1)); curl -sL -A "Mozilla/5.0" "$u" -o "ogr-data/pages/p$i.html"; echo "$i $u $(wc -c < ogr-data/pages/p$i.html)"; done
+          python -c "
+          import sys; sys.path.insert(0,'ogr-data'); from sim import get
+          us=[u.strip() for u in open('ogr-data/fetch.txt') if u.strip() and not u.startswith('#')]
+          for i,u in enumerate(us,1):
+              h=get(u); open(f'ogr-data/pages/p{i}.html','w').write(h); print(i,u,len(h))
+          "
           git config user.name ogr-fetch; git config user.email ogr-fetch@users.noreply.github.com
           git add ogr-data/pages && git commit -qm "動作確認用ページ" && for i in 1 2 3; do git pull -q --rebase origin odds-app && git push -q origin HEAD:odds-app && break; sleep 5; done
