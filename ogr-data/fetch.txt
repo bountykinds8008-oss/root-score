@@ -1,4 +1,2 @@
-https://www.boatrace.jp/owpc/pc/race/odds1tf?rno=1&jcd=02&hd=20261210
-https://www.boatrace.jp/owpc/pc/race/oddsk?rno=1&jcd=02&hd=20261210
-https://www.boatrace.jp/owpc/pc/race/raceresult?rno=1&jcd=02&hd=20261210
-# 5
+https://www.boatrace.jp/owpc/pc/race/oddstf?rno=1&jcd=02&hd=20261210
+# 6
