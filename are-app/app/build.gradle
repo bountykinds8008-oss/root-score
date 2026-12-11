@@ -6,8 +6,8 @@ android {
         applicationId 'jp.root.areyoho'
         minSdk 24
         targetSdk 34
-        versionCode 14
-        versionName '7.1'
+        versionCode 15
+        versionName '7.2'
     }
     // 毎回同じ鍵で署名する（次からは上書きで更新できる）
     signingConfigs {

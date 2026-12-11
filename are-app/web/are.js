@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '7.1'
+  const VERSION = '7.2'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -902,10 +902,10 @@
     for (const x of Object.values(ar.races)) if (x.before) putEx(`rno=${x.rno}&jcd=${x.jcd}&hd=${hd}`, x.before)
     if (!qs.size) return
     let n = 0
-    ar.status = `展示の当てになり具合を確認中… 0/${qs.size}`; paint()
+    ar.status = `精度アップ中：展示の当てになり具合を確認中… 0/${qs.size}`; paint()
     await pool([...qs], 3, async (q) => {
       try { const bi = parseBefore(await get(`${BASE}/beforeinfo?${q}`)); putEx(q, bi); if (!exCache[q]) exCache[q] = {} } catch (e) {}
-      n++; if (n % 10 === 0) { ar.status = `展示の当てになり具合を確認中… ${n}/${qs.size}`; paint() }
+      n++; if (n % 10 === 0) { ar.status = `精度アップ中：展示の当てになり具合を確認中… ${n}/${qs.size}`; paint() }
     })
     saveEx()
   }
@@ -965,7 +965,7 @@
       const need = races.filter((r) => { const x = ar.races[keyOf(r)]; return full || !x || !x.list || (r.dl - now < 90 * 60e3) })
       ar.total = need.length; ar.done = 0
       ar.status = `${need.length}レースを読み込み中…`; paint()
-      await pool(need, 3, async (r) => {
+      await pool(need, 4, async (r) => {
         const k = keyOf(r)
         const x = ar.races[k] || (ar.races[k] = { ...r })
         const q = `rno=${r.rno}&jcd=${r.jcd}&hd=${hd}`
@@ -976,9 +976,12 @@
           if (ht && !ht.includes('該当レースは中止')) { const t = parse3(ht, true); if (Object.keys(t).length) x.tri = t }
           if (ht && ht.includes('該当レースは中止')) x.cancel = true
         } catch (e) {}
+        // 読み込んだレースから順にすぐ点数を出す（選手の細かいデータは後から足して出し直す）
+        if (x.list && !x.cancel) { try { const sc = scoreRace(x); if (sc) x.sc = sc } catch (e) {} }
         ar.done++
-        if (ar.done % 6 === 0) { ar.status = `読み込み中… ${ar.done}/${ar.total}`; paint() }
+        if (ar.done % 6 === 0 || ar.done === ar.total) { ar.status = `レースを読み込み中… ${ar.done}/${ar.total}（読んだ順に表示中）`; paint() }
       })
+      saveDay()
       await loadExHistory(90)
       // 若手・ベテランだけ過去3節を見て「上り調子／下り坂」を判定
       const want = new Set()
@@ -987,10 +990,10 @@
       }
       if (want.size) {
         let n = 0
-        ar.status = `若手・ベテランの近況を確認中… 0/${want.size}`; paint()
+        ar.status = `精度アップ中：若手・ベテランの近況を確認中… 0/${want.size}`; paint()
         await pool([...want], 3, async (t) => {
           try { back3Cache.v[t] = parseBack3(await get(`/owpc/pc/data/racersearch/back3?toban=${t}`)) } catch (e) {}
-          n++; if (n % 10 === 0) { ar.status = `若手・ベテランの近況を確認中… ${n}/${want.size}`; paint() }
+          n++; if (n % 10 === 0) { ar.status = `精度アップ中：若手・ベテランの近況を確認中… ${n}/${want.size}`; paint() }
         })
         saveB3()
       }
@@ -1012,14 +1015,14 @@
           for (const l of linksOf(b).slice(0, 18)) if (!(l.q in c)) jobs.push([t, l.q])
         }
         let n = 0
-        ar.status = `チルトの実績を確認中… 0/${jobs.length}`; paint()
+        ar.status = `精度アップ中：チルトの実績を確認中… 0/${jobs.length}`; paint()
         await pool(jobs, 3, async ([t, q]) => {
           try {
             const bi = parseBefore(await get(`${BASE}/beforeinfo?${q}`))
             const boat = Object.keys(bi.toban || {}).find((k) => bi.toban[k] === t)
             tiltCache[t][q] = boat && bi.tilt[boat] != null ? bi.tilt[boat] : null
           } catch (e) {}
-          n++; if (n % 10 === 0) { ar.status = `チルトの実績を確認中… ${n}/${jobs.length}`; paint() }
+          n++; if (n % 10 === 0) { ar.status = `精度アップ中：チルトの実績を確認中… ${n}/${jobs.length}`; paint() }
         })
         saveB3(); saveTilt()
       }
@@ -1031,16 +1034,16 @@
       }
       if (cw.size) {
         let n = 0
-        ar.status = `選手のコース別成績を確認中… 0/${cw.size}`; paint()
+        ar.status = `精度アップ中：選手のコース別成績を確認中… 0/${cw.size}`; paint()
         await pool([...cw], 3, async (t) => {
           try { courseCache[t] = { d: Date.now(), v: parseCourse(await get(`/owpc/pc/data/racersearch/course?toban=${t}`)) } } catch (e) {}
-          n++; if (n % 10 === 0) { ar.status = `選手のコース別成績を確認中… ${n}/${cw.size}`; paint() }
+          n++; if (n % 10 === 0) { ar.status = `精度アップ中：選手のコース別成績を確認中… ${n}/${cw.size}`; paint() }
           if (n % 40 === 0) saveCourse()
         })
         saveCourse()
       }
       buildTodayTilt()
-      for (const x of Object.values(ar.races)) if (x.list && x.dl > Date.now()) { const sc = scoreRace(x); if (sc) x.sc = sc }
+      for (const x of Object.values(ar.races)) if (x.list && x.dl > Date.now()) { try { const sc = scoreRace(x); if (sc) x.sc = sc } catch (e) {} }
       saveDay()
       await loadResults()
       ar.at = Date.now()
@@ -1323,7 +1326,7 @@ ${rows.length ? rows.map((x) => {
 </div>
 <div class="stat"><span>${esc(ar.status || '')}</span><span>${mode !== 'res' && list.length ? `残り ${list.length}レース` : ''}</span></div>${prog}
 ${mode === 'are' || mode === 'kata' ? venueBar() : ''}
-${mode === 'ace' ? aceHTML(aceRows) : mode === 'pop' ? popHTML(popRows) : mode === 'tilt' ? tiltHTML(tiltRows) : mode === 'res' ? resultHTML() : sorted.length ? sorted.map((x, i) => areRow(x, i, mode)).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>今日のレースを読み込んでいます（1〜3分）' : 'まだデータがありません。右上の「更新」を押してください。'}</div></section>`}
+${mode === 'ace' ? aceHTML(aceRows) : mode === 'pop' ? popHTML(popRows) : mode === 'tilt' ? tiltHTML(tiltRows) : mode === 'res' ? resultHTML() : sorted.length ? sorted.map((x, i) => areRow(x, i, mode)).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>今日のレースを読み込んでいます。読み込んだレースから順にここに並びます' : 'まだデータがありません。右上の「更新」を押してください。'}</div></section>`}
 ${mode !== 'are' && mode !== 'kata' ? '' : `<div class="note">${mode === 'are'
       ? '頭荒れ＝1号艇が負けそう。紐荒れ＝1号艇は残りそうだが2・3着が荒れそう（イン逃げ万舟の候補）。狙い目＝注目艇を使った3連単を人気順に4点。'
       : '堅い＝100点満点。3連単の1番人気が5〜10倍で、1号艇が強い条件がそろうと100点近くになります（15倍で約80点、20倍で約65点の目安）。オッズが出る前は最高85点。本線は3連単の人気上位（オッズ前は勝率順）。2コースの選手が「2着キープ型」（2コースで1着より2着が多い）の時は、本線を1-2コースの組み合わせに絞ります。'}

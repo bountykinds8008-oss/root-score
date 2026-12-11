@@ -17,7 +17,7 @@ with sync_playwright() as p:
     for i in range(48):
         pg.wait_for_timeout(10000)
         st = pg.evaluate('window.__slit ? window.__slit.status() : null')
-        print(i * 10, 's', json.dumps(st, ensure_ascii=False), flush=True)
+        print(i * 10, 's', 'rows', pg.evaluate("document.querySelectorAll('details.ar').length"), json.dumps(st, ensure_ascii=False), flush=True)
         if st and st['at'] and not st['busy']: break
     pg.screenshot(path='diag.png')
     print('---- TEXT ----'); print(pg.evaluate('document.body.innerText')[:2500])
