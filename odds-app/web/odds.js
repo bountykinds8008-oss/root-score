@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '4.0'
+  const VERSION = '4.1'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -315,8 +315,7 @@
   const hasTB = () => { try { return !!(window.Android && window.Android.hasTeleboat && window.Android.hasTeleboat()) } catch (e) { return false } }
   function openTB(r, g) {
     try {
-      if (r && g) window.Android.setBet(JSON.stringify({ jcd: r.jcd, venue: r.venue, rno: r.rno, deadline: r.deadline, type: g.type, combo: g.combo, odds: g.odds, amount: 100 }))
-      window.Android.showTeleboat()
+      window.Android.openTeleboat(r && g ? JSON.stringify({ jcd: r.jcd, venue: r.venue, rno: r.rno, dl: r.dl, type: g.type, combo: g.combo, odds: f1(g.odds), amount: 100 }) : '')
     } catch (e) {}
   }
   function alertHTML() {
@@ -331,7 +330,7 @@
       <div class="ovb"><span class="bt b${esc(f)}">${esc(f)}</span><span class="ar">→</span><span class="bt b${esc(s2)}">${esc(s2)}</span></div>
       <div class="ovo">${f1(g.odds)}倍 <span class="dim">（+${pct(g.ratio)}%）</span></div>
       <div class="ovm">100円 ・ 1点だけ</div>
-      ${hasTB() ? `<button class="btn tbb big" data-act="al-tb">テレボートを開く（買い目を表示）</button>` : ''}
+      ${hasTB() ? `<button class="btn tbb big" data-act="al-tb">テレボートを開く（買い目の吹き出し付き）</button>` : ''}
       <button class="btn primary big" data-act="al-done">買った</button>
       <button class="btn ghost big" data-act="al-skip">見送る</button>
     </div></div>`

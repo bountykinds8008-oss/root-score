@@ -4,9 +4,20 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.view.View;
-import android.widget.FrameLayout;
 import android.widget.Toast;
-import java.util.ArrayList;
+import android.graphics.PixelFormat;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import org.json.JSONObject;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -28,13 +39,10 @@ public class MainActivity extends Activity {
     // 画面の中身はここから毎回最新版を読み込む（アプリを入れ直さなくても改良が反映される）
     private static final String REMOTE = "https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/odds-app/web/odds.js";
     // テレボート（スマホ版）。ログインと最後の「投票」はTakuさんが自分で押す
+    // テレボートはChromeで開く（アプリ内の画面からはログインできないため）
     private static final String TB_START = "https://spweb.brtb.jp/";
-    private static final String TB_REMOTE = "https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/odds-app/web/tb.js";
-    private WebView tb;
-    private boolean tbLoaded = false;
-    private volatile String tbScript = null;
-    private volatile String bet = "";
-    private final ArrayList<String> snaps = new ArrayList<>();
+    private View bubble;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private WebView web;
     private volatile String script = null;
     private volatile boolean pageReady = false;
@@ -63,28 +71,7 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        tb = new WebView(this);
-        WebSettings t = tb.getSettings();
-        t.setJavaScriptEnabled(true);
-        t.setDomStorageEnabled(true);
-        tb.addJavascriptInterface(new Bridge(), "Android");
-        tb.setWebChromeClient(new WebChromeClient());
-        tb.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                if (tbScript != null) tb.evaluateJavascript(tbScript, null);
-            }
-        });
-        tb.setVisibility(View.GONE);
-        FrameLayout root = new FrameLayout(this);
-        root.addView(web);
-        root.addView(tb);
-        setContentView(root);
-        new Thread(() -> {
-            String js = fetch(TB_REMOTE, "__tbx");
-            if (js == null) js = readAsset("tb.js");
-            tbScript = js;
-        }).start();
+        setContentView(web);
 
         new Thread(() -> {
             String js = fetchRemote();
@@ -101,38 +88,113 @@ public class MainActivity extends Activity {
         if (pageReady && script != null && web != null) web.evaluateJavascript(script, null);
     }
 
-    private String fetch(String u, String mark) {
+    private boolean canOverlay() {
+        return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
+    }
+
+    private void openChrome() {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(TB_START));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { i.setPackage("com.android.chrome"); startActivity(i); }
+        catch (Exception e) { i.setPackage(null); try { startActivity(i); } catch (Exception ignored) {} }
+    }
+
+    private void openTeleboat(String json) {
+        if (json != null && json.length() > 2) {
+            if (!canOverlay()) {
+                Toast.makeText(this, "最初の1回だけ：「オッズの差」をオンにして戻ってください（買い目の吹き出しを出すため）", Toast.LENGTH_LONG).show();
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+                    return;
+                } catch (Exception ignored) {}
+            } else {
+                showBubble(json);
+            }
+        }
+        openChrome();
+    }
+
+    private void removeBubble() {
+        if (bubble != null) {
+            try { ((WindowManager) getSystemService(WINDOW_SERVICE)).removeView(bubble); } catch (Exception ignored) {}
+            bubble = null;
+        }
+        handler.removeCallbacksAndMessages(null);
+    }
+
+    // テレボートの上に重ねる買い目の吹き出し（押すと消える・上下に動かせる）
+    private void showBubble(String json) {
+        removeBubble();
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(u + "?t=" + (System.currentTimeMillis() / 60000)).openConnection();
-            c.setConnectTimeout(5000);
-            c.setReadTimeout(6000);
-            c.setUseCaches(false);
-            if (c.getResponseCode() != 200) return null;
-            String js = readAll(c.getInputStream());
-            return js.contains(mark) ? js : null;
+            JSONObject b = new JSONObject(json);
+            final String head = b.optString("venue") + " " + b.optInt("rno") + "R　" + b.optString("type");
+            final String combo = b.optString("combo").replace("-", " → ");
+            final String sub = b.optInt("amount", 100) + "円 ・ " + b.optString("odds") + "倍";
+            final long dl = b.optLong("dl", 0);
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(dp(14), dp(8), dp(14), dp(8));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.parseColor("#EE0B0F14"));
+            bg.setStroke(dp(2), Color.parseColor("#3DDC97"));
+            bg.setCornerRadius(dp(14));
+            box.setBackground(bg);
+            TextView t1 = tv(head, 14, "#E8EDF2");
+            TextView t2 = tv(combo, 30, "#3DDC97");
+            t2.setTypeface(Typeface.DEFAULT_BOLD);
+            TextView t3 = tv(sub, 13, "#8A97A6");
+            TextView t4 = tv("", 15, "#FFB547");
+            t4.setTypeface(Typeface.DEFAULT_BOLD);
+            TextView t5 = tv("押すと消えます・上下に動かせます", 10, "#8A97A6");
+            box.addView(t1); box.addView(t2); box.addView(t3); box.addView(t4); box.addView(t5);
+            int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
+            final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.END;
+            lp.x = dp(8); lp.y = dp(90);
+            final WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+            box.setOnTouchListener(new View.OnTouchListener() {
+                float sy; int oy; boolean moved;
+                @Override public boolean onTouch(View v, MotionEvent e) {
+                    switch (e.getAction()) {
+                        case MotionEvent.ACTION_DOWN: sy = e.getRawY(); oy = lp.y; moved = false; return true;
+                        case MotionEvent.ACTION_MOVE:
+                            int dy = (int) (e.getRawY() - sy);
+                            if (Math.abs(dy) > dp(6)) moved = true;
+                            lp.y = Math.max(0, oy + dy);
+                            try { wm.updateViewLayout(v, lp); } catch (Exception ignored) {}
+                            return true;
+                        case MotionEvent.ACTION_UP: if (!moved) removeBubble(); return true;
+                    }
+                    return false;
+                }
+            });
+            wm.addView(box, lp);
+            bubble = box;
+            handler.post(new Runnable() {
+                @Override public void run() {
+                    if (bubble == null) return;
+                    if (dl > 0) {
+                        long left = (dl - System.currentTimeMillis()) / 1000;
+                        if (left < -60) { removeBubble(); return; }
+                        t4.setText(left > 0 ? String.format("締切まで %d:%02d", left / 60, left % 60) : "締切");
+                    }
+                    handler.postDelayed(this, 1000);
+                }
+            });
         } catch (Exception e) {
-            return null;
+            Toast.makeText(this, "吹き出しを出せませんでした", Toast.LENGTH_SHORT).show();
         }
     }
 
-    private void showTb(boolean on) {
-        if (on) {
-            if (!tbLoaded) { tbLoaded = true; tb.loadUrl(TB_START); }
-            else if (tbScript != null) tb.evaluateJavascript(tbScript, null);
-            tb.setVisibility(View.VISIBLE);
-        } else {
-            tb.setVisibility(View.GONE);
-        }
+    private TextView tv(String text, int sp, String color) {
+        TextView t = new TextView(this);
+        t.setText(text); t.setTextSize(sp); t.setTextColor(Color.parseColor(color));
+        return t;
     }
 
-    @Override
-    public void onBackPressed() {
-        if (tb != null && tb.getVisibility() == View.VISIBLE) {
-            if (tb.canGoBack()) tb.goBack(); else showTb(false);
-            return;
-        }
-        super.onBackPressed();
-    }
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     private String fetchRemote() {
         try {
@@ -177,25 +239,9 @@ public class MainActivity extends Activity {
     }
 
     class Bridge {
-        @JavascriptInterface public void showTeleboat() { runOnUiThread(() -> showTb(true)); }
-        @JavascriptInterface public void showApp() { runOnUiThread(() -> showTb(false)); }
         @JavascriptInterface public boolean hasTeleboat() { return true; }
-        @JavascriptInterface public void setBet(String json) { bet = json == null ? "" : json; }
-        @JavascriptInterface public String getBet() { return bet; }
-        @JavascriptInterface public void copy(String text) {
-            runOnUiThread(() -> {
-                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                cm.setPrimaryClip(ClipData.newPlainText("tb", text));
-                Toast.makeText(MainActivity.this, "コピーしました。Claudeのチャットに貼り付けてください", Toast.LENGTH_LONG).show();
-            });
-        }
-        @JavascriptInterface public int addSnap(String text) {
-            synchronized (snaps) { if (snaps.size() < 60) snaps.add(text); return snaps.size(); }
-        }
-        @JavascriptInterface public int snapCount() { synchronized (snaps) { return snaps.size(); } }
-        @JavascriptInterface public String allSnaps() { synchronized (snaps) { return String.join("\n\n=====\n\n", snaps); } }
-        @JavascriptInterface public void clearSnaps() { synchronized (snaps) { snaps.clear(); } }
-
+        @JavascriptInterface public void openTeleboat(String json) { runOnUiThread(() -> openTeleboat(json)); }
+        @JavascriptInterface public void closeBubble() { runOnUiThread(() -> removeBubble()); }
         @JavascriptInterface
         public void share(String text) {
             runOnUiThread(() -> {
@@ -210,7 +256,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (web != null) web.destroy();
-        if (tb != null) tb.destroy();
+        removeBubble();
         super.onDestroy();
     }
 }
