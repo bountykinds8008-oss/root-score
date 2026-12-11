@@ -31,8 +31,11 @@ jobs:
         with: { ref: odds-app }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: python ogr-data/sim.py
-        env: { DATES: '${{ matrix.chunk }}' }
+      - run: |
+          git config user.name "ogr-sim"
+          git config user.email "ogr-sim@users.noreply.github.com"
+          python ogr-data/sim.py
+        env: { DATES: '${{ matrix.chunk }}', SAVE_EACH: '1' }
       - name: 保存
         run: |
           git config user.name "ogr-sim"

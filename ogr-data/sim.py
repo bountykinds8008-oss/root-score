@@ -13,7 +13,7 @@ def get(url, tries=4):
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ja'})
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with urllib.request.urlopen(req, timeout=20) as r:
                 return r.read().decode('utf-8', 'replace')
         except Exception:
             if i + 1 == tries: raise
@@ -122,8 +122,15 @@ def day(hd):
     idx = get(f'{BASE}/index?hd={hd}')
     jcds = sorted(set(re.findall(r'raceindex\?jcd=(\d{2})&amp;hd=\d{8}', idx)))
     jobs = [(j, r) for j in jcds for r in range(1, 13)]
-    with ThreadPoolExecutor(6) as ex:
-        races = [x for x in ex.map(lambda a: race(a[0], a[1], hd), jobs) if x]
+    print(hd, 'venues', len(jcds), flush=True)
+    t0 = time.time(); done = [0]
+    def one(a):
+        x = race(a[0], a[1], hd)
+        done[0] += 1
+        if done[0] % 24 == 0: print(hd, f'{done[0]}/{len(jobs)}', f'{time.time() - t0:.0f}s', flush=True)
+        return x
+    with ThreadPoolExecutor(8) as ex:
+        races = [x for x in ex.map(one, jobs) if x]
     return {'hd': hd, 'races': races}
 
 if __name__ == '__main__':
@@ -138,3 +145,6 @@ if __name__ == '__main__':
         print(hd, 'races', len(d['races']), 'bets(+15%~)', nb, f'{time.time() - t0:.0f}s', flush=True)
         if d['races']:
             (out / f'{hd}.json').write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+            if os.environ.get('SAVE_EACH'):   # 1日ごとに保存（途中で止まっても残る）
+                os.system(f'git add ogr-data/days/{hd}.json && git commit -q -m "オッズの差 シミュレーション {hd}" && '
+                          'for i in 1 2 3 4 5; do git pull -q --rebase origin odds-app && git push -q origin HEAD:odds-app && break; sleep $((i*5)); done')
