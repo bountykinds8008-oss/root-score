@@ -5,13 +5,15 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '2.3'
+  const VERSION = '3.0'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
   const SCAN_TO_MIN = 6
   const INTERVAL_SEC = 60
   const MAX_ODDS = 150
+  // 勝ちパターン（1ヶ月のシミュレーションで回収率127.6%）：2連単・+50%以上・150倍まで
+  const WIN = { type: '2連単', th: 1.5, max: 150, alertMin: 3.5 }
   const VENUES = {
     '01': '桐生', '02': '戸田', '03': '江戸川', '04': '平和島', '05': '多摩川', '06': '浜名湖',
     '07': '蒲郡', '08': '常滑', '09': '津', '10': '三国', '11': 'びわこ', '12': '住之江',
@@ -20,7 +22,7 @@
   }
 
   // ---------- 設定（端末に保存） ----------
-  const DEF = { th: 1.5, type: 'all', sound: true, cap: true }
+  const DEF = { th: 1.5, type: 'all', sound: true, cap: true, win: true }
   let S = { ...DEF }
   try { S = { ...DEF, ...JSON.parse(localStorage.getItem('ogr_settings') || '{}') } } catch (e) {}
   const save = () => { try { localStorage.setItem('ogr_settings', JSON.stringify(S)) } catch (e) {} }
@@ -215,6 +217,7 @@
     status: '読み込み中…', busy: false, nextAt: 0, checking: new Set(),
   }
   const notified = new Set()
+  st.alerts = []  // 大きく出す買い目（1つずつ）
 
   // ---------- 共有・通知 ----------
   function toast(msg) {
@@ -230,14 +233,14 @@
   }
   let audio = null
   try { audio = new (window.AudioContext || window.webkitAudioContext)() } catch (e) {}
-  function beep() {
+  function beep(big) {
     if (!S.sound || !audio) return
     try {
       if (audio.state === 'suspended') audio.resume()
       const t = audio.currentTime
-      ;[0, 0.18].forEach((d) => {
+      ;(big ? [0, 0.18, 0.5, 0.68, 1.0, 1.18] : [0, 0.18]).forEach((d) => {
         const o = audio.createOscillator(), g = audio.createGain()
-        o.frequency.value = 1320; o.connect(g); g.connect(audio.destination)
+        o.frequency.value = 1320; if (big) o.type = 'square'; o.connect(g); g.connect(audio.destination)
         g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.3, t + d + 0.02)
         g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.14)
         o.start(t + d); o.stop(t + d + 0.16)
@@ -252,10 +255,11 @@
   const f1 = (n) => (n >= 100 ? n.toFixed(0) : n.toFixed(1))
   const yen = (n) => Math.round(n).toLocaleString('ja-JP')
   const pct = (r) => Math.round((r - 1) * 100)
-  const typeOk = (g) => S.type === 'all' || g.type === S.type
+  const typeOk = (g) => S.win ? g.type === WIN.type : (S.type === 'all' || g.type === S.type)
+  const isWin = (g) => g.type === WIN.type && g.ratio >= WIN.th && g.odds <= WIN.max
   // 1ヶ月のシミュレーションでは150倍を超える目は回収率78%だったので、ふだんは150倍までにしぼる（切り替え可）
-  const hotOf = (res) => res.gaps.filter((g) => typeOk(g) && g.ratio >= S.th && (!S.cap || g.odds <= MAX_ODDS)).sort((a, b) => b.ratio - a.ratio)
-  const coldOf = (res) => res.gaps.filter((g) => typeOk(g) && g.type !== '3連単' && g.ratio <= 1 / S.th && g.syn <= MAX_ODDS).sort((a, b) => a.ratio - b.ratio).slice(0, 5)
+  const hotOf = (res) => res.gaps.filter((g) => S.win ? isWin(g) : (typeOk(g) && g.ratio >= S.th && (!S.cap || g.odds <= MAX_ODDS))).sort((a, b) => b.ratio - a.ratio)
+  const coldOf = (res) => S.win ? [] : res.gaps.filter((g) => typeOk(g) && g.type !== '3連単' && g.ratio <= 1 / S.th && g.syn <= MAX_ODDS).sort((a, b) => a.ratio - b.ratio).slice(0, 5)
 
   function shareText(r, g) {
     if (g.type === '3連単') return `【オッズの差】${r.venue}${r.rno}R（締切${r.deadline}）\n3連単 ${g.combo}：${f1(g.odds)}倍\n2連単・3連複から見た適正は${f1(g.syn)}倍（${pct(g.ratio) >= 0 ? '+' : ''}${pct(g.ratio)}%）→ この1点が割安`
@@ -303,9 +307,26 @@
     return `<section class="card ${hot.length ? 'has' : ''}" data-r="${keyOf(r)}">${head}
       ${hot.length
         ? `<div class="label">オッズの差あり ・ 1点で買う方が得 ${hot.length}件</div>${hot.slice(0, 12).map((g) => gapRow(r, g, true)).join('')}`
-        : `<div class="muted">+${pct(S.th)}%以上のオッズの差なし${best ? `（いちばん大きいのは ${best.type} ${esc(best.combo)} ${pct(best.ratio) >= 0 ? '+' : ''}${pct(best.ratio)}%）` : ''}</div>`}
+        : `<div class="muted">+${pct(S.win ? WIN.th : S.th)}%以上のオッズの差なし${best ? `（いちばん大きいのは ${best.type} ${esc(best.combo)} ${pct(best.ratio) >= 0 ? '+' : ''}${pct(best.ratio)}%）` : ''}</div>`}
       ${cold.length ? `<details class="morebox" data-k="${keyOf(r)}|cold"><summary>逆のオッズの差（分けて買う方が得）${cold.length}件</summary>${cold.map((g) => gapRow(r, g, false)).join('')}</details>` : ''}
     </section>`
+  }
+
+  function alertHTML() {
+    const a = st.alerts[0]; if (!a) return ''
+    const { r, g } = a
+    const [f, s2] = g.combo.split('-')
+    return `<div class="ov"><div class="ovc">
+      <div class="ovt">買い目 ${st.alerts.length > 1 ? `<span class="dim">（ほかに${st.alerts.length - 1}件）</span>` : ''}</div>
+      <div class="ovv">${esc(r.venue)} ${r.rno}R</div>
+      <div class="ovcd">締切まで <span class="cd" data-dl="${r.dl}">--:--</span></div>
+      <div class="ovk">2連単</div>
+      <div class="ovb"><span class="bt b${esc(f)}">${esc(f)}</span><span class="ar">→</span><span class="bt b${esc(s2)}">${esc(s2)}</span></div>
+      <div class="ovo">${f1(g.odds)}倍 <span class="dim">（+${pct(g.ratio)}%）</span></div>
+      <div class="ovm">100円 ・ 1点だけ</div>
+      <button class="btn primary big" data-act="al-done">買った</button>
+      <button class="btn ghost big" data-act="al-skip">見送る</button>
+    </div></div>`
   }
 
   const chip = (act, val, label, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${val}">${label}</button>`
@@ -331,15 +352,16 @@
 </header>
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${left}秒`}</span></div>
 <div class="bar">
-  <div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip ${S.cap ? 'on' : ''}" data-act="cap">${S.cap ? '150倍まで' : '上限なし'}</button><button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
-  <div class="row"><span class="lbl">基準</span>${[1.15, 1.3, 1.5, 2].map((v) => chip('th', v, `+${pct(v)}%`, Math.abs(S.th - v) < 1e-9)).join('')}</div>
+  <div class="row"><button class="chip win ${S.win ? 'on' : ''}" data-act="win">${S.win ? '★ 勝ちパターンだけ' : '☆ 勝ちパターンだけ'}</button>${S.win ? `<button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button>` : ''}</div>
+  ${S.win ? `<div class="winline">2連単 ・ +50%以上 ・ 150倍まで ・ 締切3分前ごろに大きく知らせます</div>` : `<div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip ${S.cap ? 'on' : ''}" data-act="cap">${S.cap ? '150倍まで' : '上限なし'}</button><button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
+  <div class="row"><span class="lbl">基準</span>${[1.15, 1.3, 1.5, 2].map((v) => chip('th', v, `+${pct(v)}%`, Math.abs(S.th - v) < 1e-9)).join('')}</div>`}
 </div>
 ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}分前のレースはありません。締切${SCAN_TO_MIN}分前になると自動でチェックが始まります。下のレースを押すと、今すぐチェックできます。</div></section>`}
 <h2>次のレース <span class="dim">押すと今すぐチェック</span></h2>
 <div class="list">${next || '<div class="muted pad">本日の残りレースはありません</div>'}</div>
 <button class="btn share" data-act="share-app">このアプリを人に教える</button>
 <div class="note">緑の買い目＝1点で買う方が、同じ範囲を細かく分けて買うより倍率が高い買い目です。％はその差、▲▼は前回の更新からの変化です。オッズは締切まで動き、締切時オッズも確定オッズではありません。払戻率は75％なので、オッズの差を拾っても利益は保証されません。<br>v${VERSION}</div>
-<div id="ogr-toast" class="toast"></div>`
+<div id="ogr-toast" class="toast"></div>${alertHTML()}`
   }
 
   const CSS = `
@@ -396,7 +418,22 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
 .spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px;margin-right:4px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#e8edf2;color:#0b0f14;font-size:13px;font-weight:700;padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;max-width:90%;text-align:center}
-.toast.show{opacity:1;transform:translate(-50%,0)}`
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.chip.win.on{background:var(--warn);border-color:var(--warn);color:#2a1a00}
+.winline{font-size:12px;color:var(--warn);padding:2px 2px 6px;font-weight:700}
+.ov{position:fixed;inset:0;background:rgba(5,8,12,.92);z-index:50;display:flex;align-items:center;justify-content:center;padding:18px}
+.ovc{background:var(--card);border:2px solid var(--hit);border-radius:22px;padding:22px 18px;width:100%;max-width:420px;text-align:center}
+.ovt{font-size:14px;color:var(--hit);font-weight:800;letter-spacing:.1em}
+.ovv{font-size:34px;font-weight:900;margin-top:6px}
+.ovcd{font-size:15px;color:var(--warn);font-weight:800;margin-top:2px}.ovcd .cd{font-size:22px}
+.ovk{font-size:16px;color:var(--dim);margin-top:14px;font-weight:700}
+.ovb{display:flex;align-items:center;justify-content:center;gap:14px;margin:6px 0}
+.ovb .bt{width:78px;height:78px;border-radius:14px;font-size:52px;font-weight:900;display:flex;align-items:center;justify-content:center;border:2px solid #000}
+.ovb .ar{font-size:36px;color:var(--dim)}
+.b1{background:#fff;color:#000}.b2{background:#111;color:#fff;border-color:#888!important}.b3{background:#e53935;color:#fff}.b4{background:#1e66d6;color:#fff}.b5{background:#ffd400;color:#000}.b6{background:#2e9e44;color:#fff}
+.ovo{font-size:26px;font-weight:900;color:var(--hit)}
+.ovm{font-size:13px;color:var(--dim);margin:4px 0 14px}
+.btn.big{display:block;width:100%;font-size:18px;padding:14px;margin:8px 0 0}`
 
   // ---------- 画面を描く ----------
   let mounted = false
@@ -436,6 +473,8 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     else if (act === 'th') { S.th = +el.dataset.v; save(); paint() }
     else if (act === 'sound') { S.sound = !S.sound; save(); paint(); if (S.sound) beep() }
     else if (act === 'cap') { S.cap = !S.cap; save(); paint() }
+    else if (act === 'win') { S.win = !S.win; save(); paint() }
+    else if (act === 'al-done' || act === 'al-skip') { st.alerts.shift(); paint(); if (st.alerts.length) ring() }
     else if (act === 'refresh') { run(true) }
     else if (act === 'share-app') {
       share(`ボートレースの「オッズの差」を自動で見つけるアプリです（Android用）。\n2連単・2連複・3連複が、細かく分けて買うより得な買い目を締切前に知らせてくれます。\nダウンロード：${SHARE_URL}`)
@@ -490,9 +529,12 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
         await pool(list, 2, async (r) => {
           const res = await checkOne(r)
           if (res && res.gaps) {
+            const mins = (r.dl - Date.now()) / 60e3
             for (const g of hotOf(res)) {
               const nk = `${keyOf(r)}|${g.type}|${g.combo}`
-              if (!notified.has(nk)) { notified.add(nk); found.push({ r, g }) }
+              if (notified.has(nk)) continue
+              if (S.win && mins > WIN.alertMin) continue  // 勝ちパターンは締切3分前ごろまで待つ
+              notified.add(nk); found.push({ r, g })
             }
           }
         })
@@ -504,7 +546,13 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     st.busy = false
     st.nextAt = Date.now() + INTERVAL_SEC * 1000
     paint()
-    if (found.length) {
+    st.alerts = st.alerts.filter((a) => a.r.dl > Date.now())
+    if (found.length && S.win) {
+      const had = st.alerts.length
+      found.sort((a, b) => a.r.dl - b.r.dl || b.g.ratio - a.g.ratio).forEach((x) => st.alerts.push(x))
+      paint()
+      if (!had) ring()
+    } else if (found.length) {
       beep()
       try { navigator.vibrate && navigator.vibrate([300, 120, 300]) } catch (e) {}
       const top = found.sort((a, b) => b.g.ratio - a.g.ratio)[0]
@@ -513,6 +561,12 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     timer = setTimeout(() => run(false), INTERVAL_SEC * 1000)
   }
 
+  function ring() {
+    beep(true)
+    try { navigator.vibrate && navigator.vibrate([600, 150, 600, 150, 600, 150, 900]) } catch (e) {}
+  }
+
+  window.__ogr = { st, paint, ring }
   keepAwake()
   paint()
   run(false)
