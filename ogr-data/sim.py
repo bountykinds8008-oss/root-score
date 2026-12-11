@@ -125,6 +125,32 @@ def results(html):
             res[t] = (sep.join(nums), int(pay.group(1).replace(',', '')))
     return res
 
+RAW = os.environ.get('RAW')
+def lines(h):
+    t = re.sub(r'<br\s*/?>|</(?:div|p|span|li)>', '\n', h)
+    t = re.sub(r'<[^>]+>', '', t).replace('&nbsp;', ' ')
+    return [x.strip() for x in t.split('\n') if x.strip()]
+def racelist(html):
+    # 出走表：艇ごとの級・全国勝率・全国2連率・当地勝率・モーター2連率
+    i = html.find('is-tableFixed__3rdadd')
+    if i < 0: return None
+    end = html.find('</table>', i); block = html[i:end if end > 0 else None]
+    boats = {}
+    for tb in re.findall(r'<tbody[^>]*>([\s\S]*?)</tbody>', block):
+        tr = re.findall(r'<tr[^>]*>([\s\S]*?)</tr>', tb)
+        if not tr: continue
+        c = re.findall(r'<td[^>]*>([\s\S]*?)</td>', tr[0])
+        if len(c) < 7: continue
+        try: b = int(lines(c[0])[0].translate(str.maketrans('１２３４５６', '123456')))
+        except Exception: continue
+        if not 1 <= b <= 6: continue
+        cls = (re.search(r'>\s*(A1|A2|B1|B2)\s*<', c[2]) or [None, ''])[1]
+        f = lambda k: [num(x) or 0 for x in lines(c[k])]
+        g, l, m = f(4), f(5), f(6)
+        boats[str(b)] = {'c': cls, 'gw': g[0] if g else 0, 'g2': g[1] if len(g) > 1 else 0, 'g3': g[2] if len(g) > 2 else 0,
+                         'lw': l[0] if l else 0, 'm2': m[1] if len(m) > 1 else 0}
+    return boats if len(boats) >= 5 else None
+
 def race(jcd, rno, hd):
     q = f'rno={rno}&jcd={jcd}&hd={hd}'
     try:
@@ -140,7 +166,12 @@ def race(jcd, rno, hd):
         if r < 1.15: continue
         hit = res.get(typ, ('', 0))
         bets.append({'t': typ, 'k': k, 'o': o, 'r': round(r, 3), 'pay': hit[1] if hit[0] == k else 0})
-    return {'v': VEN.get(jcd, jcd), 'r': rno, 'bets': bets}
+    out = {'v': VEN.get(jcd, jcd), 'r': rno, 'bets': bets}
+    if RAW:   # あとで色々な買い方を試せるように、オッズ全部と選手の力を保存
+        try: rl = racelist(get(f'{BASE}/racelist?{q}'))
+        except Exception: rl = None
+        out['raw'] = {'j': jcd, 'ex': ex, 'qu': qu, 'tri': tri, 'trio': trio, 'res': {k: list(v) for k, v in res.items()}, 'b': rl}
+    return out
 
 def day(hd):
     idx = get(f'{BASE}/index?hd={hd}')
@@ -167,6 +198,14 @@ if __name__ == '__main__':
             print(hd, 'FAILED', e, flush=True); continue
         nb = sum(len(r['bets']) for r in d['races'])
         print(hd, 'races', len(d['races']), 'bets(+15%~)', nb, f'{time.time() - t0:.0f}s', flush=True)
+        if d['races'] and RAW:
+            rawd = ROOT / 'raw'; rawd.mkdir(exist_ok=True)
+            (rawd / f'{hd}.json').write_text(json.dumps({'hd': hd, 'races': [dict(r['raw'], r=r['r']) for r in d['races']]}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+            for r in d['races']: r.pop('raw', None)
+            if os.environ.get('SAVE_EACH'):
+                os.system(f'git add ogr-data/raw/{hd}.json && git commit -q -m "オッズの差 生データ {hd}" && '
+                          'for i in 1 2 3 4 5; do git pull -q --rebase origin odds-app && git push -q origin HEAD:odds-app && break; sleep $((i*5)); done')
+            continue
         if d['races']:
             (out / f'{hd}.json').write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
             if os.environ.get('SAVE_EACH'):   # 1日ごとに保存（途中で止まっても残る）
