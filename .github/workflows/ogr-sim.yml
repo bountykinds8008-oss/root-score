@@ -16,7 +16,7 @@ jobs:
         with: { ref: odds-app }
       - id: p
         run: |
-          read FROM TO PARTS < ogr-data/request.txt; export FROM TO PARTS
+          read FROM TO PARTS MODE < ogr-data/request.txt; export FROM TO PARTS
           python slit-data/plan.py
   sim:
     needs: plan
