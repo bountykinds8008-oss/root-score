@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '8.0'
+  const VERSION = '8.1'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -801,21 +801,28 @@
       const pAre = all.filter((x) => x.oe >= ARE_ODDS).reduce((s, x) => s + x.p, 0)
       const pMan = all.filter((x) => x.oe >= MAN_ODDS).reduce((s, x) => s + x.p, 0)
       const pAreHead1 = all.filter((x) => x.oe >= ARE_ODDS && x.k[0] === '1').reduce((s, x) => s + x.p, 0)
-      // オッズだけから見た50倍以上の見込み（比べる用）
-      let pMk = null
-      if (mk) { let q = 0, a = 0; for (const [k, o] of Object.entries(r.tri)) { q += 1 / o; if (o >= ARE_ODDS) a += 1 / o } pMk = q ? a / q : null }
+      // オッズだけから見た見込み。実際のレースで確かめると、オッズだけの方が当たりに近かった（12/10の144レース）
+      let pMk = null, pMkMan = null
+      if (mk) {
+        let q = 0, a = 0, m = 0
+        for (const [k, o] of Object.entries(r.tri)) { q += 1 / o; if (o >= ARE_ODDS) a += 1 / o; if (o >= MAN_ODDS) m += 1 / o }
+        if (q) { pMk = a / q; pMkMan = m / q }
+      }
+      // 表示・点数に使う見込み：オッズがあればオッズ8割＋予想2割、なければ予想を実績に合わせて縮める（予想は高めに出るため×0.66）
+      const pAreF = pMk != null ? 0.8 * pMk + 0.2 * pAre * 0.66 : pAre * 0.66
+      const pManF = pMkMan != null ? 0.8 * pMkMan + 0.2 * pMan * 0.66 : pMan * 0.66
       const kataT = all.slice(0, 8)
       // 荒れ用：50倍以上（＝荒れの目）だけから確率の高い順に20点
       const areT = all.filter((x) => x.oe >= ARE_ODDS).slice(0, 20)
-      tk = { are: pack(areT), kata: pack(kataT), pAre, pMan, pAreHead1, pMk }
+      tk = { are: pack(areT), kata: pack(kataT), pAre: pAreF, pMan: pManF, pAreHead1: pAreHead1 * (pAreF / (pAre || 1)), pMk, pModel: pAre }
     }
 
     return {
       tk,
       aim, combos, pop, twoType, twoBoat, kado, ace: aceL, sand: sandList.map((b) => ({ boat: b.boat, name: b.name, avg: b.sand.avg, n: b.sand.n })), exReady: exs.length >= 5,
       // 荒れ度＝「3連単が50倍以上で決まる見込み」が中心（4分の3）。残り4分の1は荒れる要素の点数
-      are: Math.round(tk ? lin(tk.pAre, 0.12, 0.62) * 0.75 + Math.max(headS, himoS) * 0.25 : Math.max(headS, himoS)),
-      pAre: tk ? tk.pAre : null, pMan: tk ? tk.pMan : null, pMk: tk ? tk.pMk : null,
+      are: Math.round(tk ? lin(tk.pAre, 0.12, 0.5) * 0.75 + Math.max(headS, himoS) * 0.25 : Math.max(headS, himoS)),
+      pAre: tk ? tk.pAre : null, pMan: tk ? tk.pMan : null, pMk: tk ? tk.pMk : null, pModel: tk ? tk.pModel : null,
       head: Math.round(headS), himo: Math.round(himoS), kata: Math.round(kataS),
       // 荒れの形：50倍以上の目のうち、1号艇1着の目の割合が多ければ紐荒れ、少なければ頭荒れ
       type: tk && tk.pAre > 0 ? (tk.pAreHead1 / tk.pAre >= 0.5 ? '紐荒れ' : '頭荒れ') : isHimo ? '紐荒れ' : '頭荒れ',
@@ -842,7 +849,7 @@
   const bandOf = (v, B) => B.find(([t]) => v >= t)[1]
   function dayRecords() {
     return Object.entries(ar.races).filter(([, x]) => x.sc && !x.cancel).map(([k, x]) => ({
-      k, v: x.venue, r: x.rno, are: x.sc.are, kata: x.sc.kata, type: x.sc.type, pa: x.sc.pAre != null ? Math.round(x.sc.pAre * 1000) / 1000 : null, pm: x.sc.pMk != null ? Math.round(x.sc.pMk * 1000) / 1000 : null,
+      k, v: x.venue, r: x.rno, are: x.sc.are, kata: x.sc.kata, type: x.sc.type, pa: x.sc.pAre != null ? Math.round(x.sc.pAre * 1000) / 1000 : null, pm: x.sc.pMk != null ? Math.round(x.sc.pMk * 1000) / 1000 : null, pmod: x.sc.pModel != null ? Math.round(x.sc.pModel * 1000) / 1000 : null,
       tA: x.sc.tk ? x.sc.tk.are.list.map((l) => l.k) : [], tK: x.sc.tk ? x.sc.tk.kata.list.map((l) => l.k) : [],
       tL: (x.sc.line || []).map((l) => l.k), res: x.res || null,
     }))
