@@ -1,0 +1,96 @@
+# オッズの差：締切の約1分前のオッズを実際に記録して、あとで結果と答え合わせする
+# 使い方：END=13:15 python ogr-data/live.py（その時刻まで見張る。最後の区間は END=23:00）
+import json, os, re, sys, time, datetime as dt, threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sim
+
+JST = dt.timezone(dt.timedelta(hours=9))
+ROOT = Path(__file__).resolve().parent
+LEAD = int(os.environ.get('LEAD', '80'))   # 締切の何秒前に取りに行くか（取り終わりが約1分前になるように）
+
+def now(): return dt.datetime.now(JST)
+
+def schedule(hd):
+    idx = sim.get(f'{sim.BASE}/index?hd={hd}')
+    jcds = sorted(set(re.findall(r'raceindex\?jcd=(\d{2})&amp;hd=\d{8}', idx)))
+    races = []
+    for j in jcds:
+        try:
+            h = sim.get(f'{sim.BASE}/raceindex?jcd={j}&hd={hd}')
+            for m in re.finditer(r'racelist\?rno=(\d+)&amp;jcd=\d+&amp;hd=\d+">\d+R</a>\s*</td>\s*<td[^>]*>([\d:]+)</td>', h):
+                hh, mm = map(int, m.group(2).split(':'))
+                d = now().replace(hour=hh, minute=mm, second=0, microsecond=0)
+                races.append({'jcd': j, 'v': sim.VEN.get(j, j), 'r': int(m.group(1)), 'dl': d.timestamp()})
+        except Exception as e:
+            print('raceindex fail', j, e, flush=True)
+    return sorted(races, key=lambda x: x['dl'])
+
+def snap(hd, rc):
+    q = f"rno={rc['r']}&jcd={rc['jcd']}&hd={hd}"
+    t0 = time.time()
+    with ThreadPoolExecutor(3) as ex:
+        h2, h3t, h3f = ex.map(lambda p: sim.get(f'{sim.BASE}/{p}?{q}'), ['odds2tf', 'odds3t', 'odds3f'])
+    if '該当レースは中止' in h2: return None
+    exa, qu = sim.parse2(h2); tri = sim.parse3(h3t, True); trio = sim.parse3(h3f, False)
+    if not exa or not tri: return None
+    bets = [{'t': t, 'k': k, 'o': o, 'r': round(r, 3)} for t, k, o, r in sim.gaps(exa, qu, tri, trio) if r >= 1.15]
+    m = re.search(r'tab4_refreshText[^>]*>([\s\S]*?)</p>', h3t)
+    return {'v': rc['v'], 'r': rc['r'], 'jcd': rc['jcd'], 'dl': rc['dl'], 'at': round(t0), 'before': round(rc['dl'] - time.time()),
+            'upd': re.sub(r'<[^>]+>|\s', '', m.group(1)) if m else '', 'bets': bets}
+
+def main():
+    hd = now().strftime('%Y%m%d')
+    path = ROOT / 'live' / f'{hd}.json'
+    data = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {'hd': hd, 'races': {}}
+    hh, mm = map(int, os.environ.get('END', '23:00').split(':'))
+    end = now().replace(hour=hh, minute=mm, second=0, microsecond=0).timestamp()
+    races = schedule(hd)
+    print(hd, 'races', len(races), 'until', os.environ.get('END'), flush=True)
+    lock = threading.Lock()
+    pool = ThreadPoolExecutor(4)
+    def job(rc):
+        key = f"{rc['jcd']}-{rc['r']}"
+        try:
+            s = snap(hd, rc)
+            if s:
+                with lock: data['races'][key] = s
+                print(now().strftime('%H:%M:%S'), key, s['v'], s['r'], 'R', f"{s['before']}s前", 'bets', len(s['bets']), flush=True)
+        except Exception as e:
+            print('snap fail', key, e, flush=True)
+    started = set(data['races'])
+    while time.time() < end:
+        t = time.time()
+        for rc in races:
+            key = f"{rc['jcd']}-{rc['r']}"
+            if key in started: continue
+            if rc['dl'] - LEAD <= t < rc['dl'] - 20:
+                started.add(key); pool.submit(job, rc)
+            elif t >= rc['dl'] - 20:
+                started.add(key)   # 間に合わなかった（区間の切れ目など）
+        if all(f"{rc['jcd']}-{rc['r']}" in started for rc in races): break
+        time.sleep(3)
+    pool.shutdown(wait=True)
+    # 最後のレースまで見張り終えたら、結果が出るまで待つ（区間の終わりまで）
+    if races and all(f"{rc['jcd']}-{rc['r']}" in started for rc in races):
+        wait_to = min(end, max(rc['dl'] for rc in races) + 720)
+        while time.time() < wait_to: time.sleep(20)
+    # 結果（締切から10分以上たったレース）
+    for key, s in data['races'].items():
+        if s.get('res') or time.time() < s['dl'] + 600: continue
+        try:
+            res = sim.results(sim.get(f"{sim.BASE}/raceresult?rno={s['r']}&jcd={s['jcd']}&hd={hd}"))
+            if res:
+                s['res'] = {t: list(v) for t, v in res.items()}
+                for b in s['bets']:
+                    hit = res.get(b['t'], ('', 0)); b['pay'] = hit[1] if hit[0] == b['k'] else 0
+        except Exception as e:
+            print('result fail', key, e, flush=True)
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    done = sum(1 for s in data['races'].values() if s.get('res'))
+    print('saved', len(data['races']), 'races, with results', done, flush=True)
+
+if __name__ == '__main__':
+    main()

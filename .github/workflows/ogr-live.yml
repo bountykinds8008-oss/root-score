@@ -1,0 +1,76 @@
+name: オッズの差 1分前の記録
+on:
+  push:
+    branches: [odds-app]
+    paths: ['ogr-data/live-request.txt']   # 保存すると、その日の最終レースまで見張る（朝・昼・夜の3区間）
+permissions:
+  contents: write
+concurrency: { group: ogr-live, cancel-in-progress: false }
+jobs:
+  morning:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: 見張る
+        run: python -u ogr-data/live.py
+        env: { END: '13:20' }
+      - name: 保存
+        if: always()
+        run: |
+          git config user.name "ogr-live"
+          git config user.email "ogr-live@users.noreply.github.com"
+          git pull --rebase origin odds-app || true
+          git add ogr-data/live || true
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "オッズの差 1分前の記録 morning"
+          for i in 1 2 3 4 5; do git pull --rebase origin odds-app && git push origin HEAD:odds-app && break; sleep $((i*7)); done
+  afternoon:
+    needs: morning
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: 見張る
+        run: python -u ogr-data/live.py
+        env: { END: '18:00' }
+      - name: 保存
+        if: always()
+        run: |
+          git config user.name "ogr-live"
+          git config user.email "ogr-live@users.noreply.github.com"
+          git pull --rebase origin odds-app || true
+          git add ogr-data/live || true
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "オッズの差 1分前の記録 afternoon"
+          for i in 1 2 3 4 5; do git pull --rebase origin odds-app && git push origin HEAD:odds-app && break; sleep $((i*7)); done
+  night:
+    needs: afternoon
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: 見張る
+        run: python -u ogr-data/live.py
+        env: { END: '22:30' }
+      - name: 保存
+        if: always()
+        run: |
+          git config user.name "ogr-live"
+          git config user.email "ogr-live@users.noreply.github.com"
+          git pull --rebase origin odds-app || true
+          git add ogr-data/live || true
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "オッズの差 1分前の記録 night"
+          for i in 1 2 3 4 5; do git pull --rebase origin odds-app && git push origin HEAD:odds-app && break; sleep $((i*7)); done
