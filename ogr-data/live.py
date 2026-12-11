@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sim
+import ext   # 単勝・複勝・拡連複の読み取り
 
 JST = dt.timezone(dt.timedelta(hours=9))
 ROOT = Path(__file__).resolve().parent
@@ -31,15 +32,17 @@ def schedule(hd):
 def snap(hd, rc):
     q = f"rno={rc['r']}&jcd={rc['jcd']}&hd={hd}"
     t0 = time.time()
-    with ThreadPoolExecutor(3) as ex:
-        h2, h3t, h3f = ex.map(lambda p: sim.get(f'{sim.BASE}/{p}?{q}'), ['odds2tf', 'odds3t', 'odds3f'])
+    with ThreadPoolExecutor(5) as ex:
+        h2, h3t, h3f, htf, hk = ex.map(lambda p: sim.get(f'{sim.BASE}/{p}?{q}'), ['odds2tf', 'odds3t', 'odds3f', 'oddstf', 'oddsk'])
     if '該当レースは中止' in h2: return None
     exa, qu = sim.parse2(h2); tri = sim.parse3(h3t, True); trio = sim.parse3(h3f, False)
     if not exa or not tri: return None
     bets = [{'t': t, 'k': k, 'o': o, 'r': round(r, 3)} for t, k, o, r in sim.gaps(exa, qu, tri, trio) if r >= 1.15]
     m = re.search(r'tab4_refreshText[^>]*>([\s\S]*?)</p>', h3t)
     return {'v': rc['v'], 'r': rc['r'], 'jcd': rc['jcd'], 'dl': rc['dl'], 'at': round(t0), 'before': round(rc['dl'] - time.time()),
-            'upd': re.sub(r'<[^>]+>|\s', '', m.group(1)) if m else '', 'bets': bets}
+            'upd': re.sub(r'<[^>]+>|\s', '', m.group(1)) if m else '', 'bets': bets,
+            # 3分前・1分前のオッズを全部残す（単勝・複勝・拡連複のズレを、買う時点のオッズで確かめるため）
+            'odds': {'ex': exa, 'tri': tri, 'tan': ext.parse_tf(htf)[0], 'fuku': ext.parse_tf(htf)[1], 'wide': ext.parse_wide(hk)}}
 
 def main():
     hd = now().strftime('%Y%m%d')
@@ -82,9 +85,11 @@ def main():
     for key, s in data['races'].items():
         if s.get('res') or time.time() < s['dl'] + 600: continue
         try:
-            res = sim.results(sim.get(f"{sim.BASE}/raceresult?rno={s['r']}&jcd={s['jcd']}&hd={hd}"))
+            html = sim.get(f"{sim.BASE}/raceresult?rno={s['r']}&jcd={s['jcd']}&hd={hd}")
+            res = sim.results(html)
             if res:
                 s['res'] = {t: list(v) for t, v in res.items()}
+                s['pay'] = ext.parse_pay(html)
                 for b in s['bets']:
                     hit = res.get(b['t'], ('', 0)); b['pay'] = hit[1] if hit[0] == b['k'] else 0
         except Exception as e:
