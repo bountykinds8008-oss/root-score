@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '4.2'
+  const VERSION = '5.0'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -199,15 +199,46 @@
     })
     return races.sort((a, b) => a.dl - b.dl)
   }
+  // 出走表：艇ごとの級とモーター2連率（レース中は変わらないので1回だけ取る）
+  const boatsCache = {}
+  function cellLines(h) {
+    return h.replace(/<br\s*\/?>|<\/(?:div|p|span|li)>/g, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ')
+      .split('\n').map((x) => x.trim()).filter(Boolean)
+  }
+  function parseRacelist(html) {
+    const i = html.indexOf('is-tableFixed__3rdadd'); if (i < 0) return null
+    const end = html.indexOf('</table>', i); const block = html.slice(i, end > 0 ? end : undefined)
+    const boats = {}
+    for (const tb of block.match(/<tbody[^>]*>[\s\S]*?<\/tbody>/g) || []) {
+      const tr = (tb.match(/<tr[^>]*>[\s\S]*?<\/tr>/) || [])[0]; if (!tr) continue
+      const c = [...tr.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1]); if (c.length < 7) continue
+      const b = (cellLines(c[0])[0] || '').replace(/[１-６]/g, (x) => String.fromCharCode(x.charCodeAt(0) - 0xFEE0))
+      if (!/^[1-6]$/.test(b)) continue
+      const cls = ((c[2].match(/>\s*(A1|A2|B1|B2)\s*</) || [])[1]) || ''
+      const m = cellLines(c[6]).map((x) => parseFloat(x)).filter((x) => !isNaN(x))
+      boats[b] = { c: cls, m2: m.length > 1 ? m[1] : 0 }
+    }
+    return Object.keys(boats).length >= 5 ? boats : null
+  }
+  async function boatsOf(r, q) {
+    const k = keyOf(r)
+    if (boatsCache[k] === undefined) {
+      try { boatsCache[k] = parseRacelist(await get(`${BASE}/racelist?${q}`)) } catch (e) { return null }
+    }
+    return boatsCache[k]
+  }
   async function scanRace(r) {
     const q = `rno=${r.rno}&jcd=${r.jcd}&hd=${hd}`
+    const boats = await boatsOf(r, q)
     const [h2, h3t, h3f] = await Promise.all([get(`${BASE}/odds2tf?${q}`), get(`${BASE}/odds3t?${q}`), get(`${BASE}/odds3f?${q}`)])
     if (h2.includes('該当レースは中止')) return { error: 'レース中止' }
     const { exacta, quinella } = parse2(h2)
     const trifecta = parse3(h3t, true)
     const trio = parse3(h3f, false)
     if (!Object.keys(exacta).length || !Object.keys(trifecta).length) return { error: 'オッズ未発表' }
-    return { update: updateTime(h3t) || updateTime(h2), gaps: computeGaps(exacta, quinella, trifecta, trio), at: Date.now() }
+    const gaps = computeGaps(exacta, quinella, trifecta, trio)
+    gaps.forEach((g) => judge(g, boats))
+    return { update: updateTime(h3t) || updateTime(h2), gaps, boats, at: Date.now() }
   }
 
   // ---------- 状態 ----------
@@ -256,7 +287,23 @@
   const yen = (n) => Math.round(n).toLocaleString('ja-JP')
   const pct = (r) => Math.round((r - 1) * 100)
   const typeOk = (g) => S.win ? g.type === WIN.type : (S.type === 'all' || g.type === S.type)
-  const isWin = (g) => g.type === WIN.type && g.ratio >= WIN.th && g.odds <= WIN.max
+  // 人気先行のA級：2〜6号艇で、A1・A2なのにモーター2連率30%未満（2ヶ月とも見立てより1〜2割勝っていない）
+  const badA = (boats, b) => !!(boats && b !== '1' && boats[b] && /^A/.test(boats[b].c) && boats[b].m2 > 0 && boats[b].m2 < 30)
+  // 2連単の勝ちパターンの中身を判定する
+  //   外す：頭が6号艇／ズレ+200%以上／頭がB2／2着が1号艇（2ヶ月とも負けていた形）
+  //   金額：人気先行のA級がいて、その艇を1・2着に入れない目は200円、さらにズレ+100%以上なら300円
+  function judge(g, boats) {
+    g.stake = 100; g.out = ''; g.badA = []
+    if (g.type !== '2連単') return
+    const [a, b] = g.combo.split('-')
+    if (a === '6') g.out = '頭が6号艇'
+    else if (g.ratio >= 3) g.out = 'ズレが大きすぎる（+200%以上）'
+    else if (boats && boats[a] && boats[a].c === 'B2') g.out = '頭がB2'
+    else if (b === '1') g.out = '2着が1号艇'
+    g.badA = boats ? Object.keys(boats).filter((x) => badA(boats, x)) : []
+    if (g.badA.length && !badA(boats, a) && !badA(boats, b)) g.stake = g.ratio >= 2 ? 300 : 200
+  }
+  const isWin = (g) => g.type === WIN.type && g.ratio >= WIN.th && g.odds <= WIN.max && !g.out
   // 1ヶ月のシミュレーションでは150倍を超える目は回収率78%だったので、ふだんは150倍までにしぼる（切り替え可）
   const hotOf = (res) => res.gaps.filter((g) => S.win ? isWin(g) : (typeOk(g) && g.ratio >= S.th && (!S.cap || g.odds <= MAX_ODDS))).sort((a, b) => b.ratio - a.ratio)
   const coldOf = (res) => S.win ? [] : res.gaps.filter((g) => typeOk(g) && g.type !== '3連単' && g.ratio <= 1 / S.th && g.syn <= MAX_ODDS).sort((a, b) => a.ratio - b.ratio).slice(0, 5)
@@ -276,7 +323,7 @@
     <details class="gap ${hot ? 'hot' : 'cold'}" data-k="${esc(k)}">
       <summary>
         <div class="gl">
-          <div class="tt"><span class="type">${g.type}</span><span class="combo">${esc(g.combo)}</span></div>
+          <div class="tt"><span class="type">${g.type}</span><span class="combo">${esc(g.combo)}</span>${g.type === '2連単' && hot && g.stake > 100 ? `<span class="stk">${g.stake}円</span>` : ''}${g.out ? `<span class="outx">外す：${esc(g.out)}</span>` : ''}</div>
           <div class="sub">${g.type === '3連単' ? `2連単・3連複から見ると ${f1(g.syn)}倍が適正` : `${g.legType}${g.legs.length}点に分けると ${f1(g.syn)}倍相当`}</div>
         </div>
         <div class="gr">
@@ -315,7 +362,7 @@
   const hasTB = () => { try { return !!(window.Android && window.Android.hasTeleboat && window.Android.hasTeleboat()) } catch (e) { return false } }
   function openTB(r, g) {
     try {
-      window.Android.openTeleboat(r && g ? JSON.stringify({ jcd: r.jcd, venue: r.venue, rno: r.rno, dl: r.dl, type: g.type, combo: g.combo, odds: f1(g.odds), amount: 100 }) : '')
+      window.Android.openTeleboat(r && g ? JSON.stringify({ jcd: r.jcd, venue: r.venue, rno: r.rno, dl: r.dl, type: g.type, combo: g.combo, odds: f1(g.odds), amount: g.stake || 100 }) : '')
     } catch (e) {}
   }
   function alertHTML() {
@@ -329,7 +376,9 @@
       <div class="ovk">2連単</div>
       <div class="ovb"><span class="bt b${esc(f)}">${esc(f)}</span><span class="ar">→</span><span class="bt b${esc(s2)}">${esc(s2)}</span></div>
       <div class="ovo">${f1(g.odds)}倍 <span class="dim">（+${pct(g.ratio)}%）</span></div>
-      <div class="ovm">100円 ・ 1点だけ</div>
+      <div class="ovstk ${g.stake > 100 ? 'up' : ''}">${g.stake}円</div>
+      ${g.badA && g.badA.length ? `<div class="ovA">人気先行のA級：${g.badA.map((x) => `${x}号艇（${esc((a.boats && a.boats[x] || {}).c || 'A')}・モーター${f1((a.boats && a.boats[x] || {}).m2 || 0)}%）`).join('、')}${g.stake > 100 ? ' を外した目なので増やしています' : ''}</div>` : ''}
+      <div class="ovm">1点だけ</div>
       ${hasTB() ? `<button class="btn tbb big" data-act="al-tb">テレボートを開く（買い目の吹き出し付き）</button>` : ''}
       <button class="btn primary big" data-act="al-done">買った</button>
       <button class="btn ghost big" data-act="al-skip">見送る</button>
@@ -360,7 +409,7 @@
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${left}秒`}</span></div>
 <div class="bar">
   <div class="row"><button class="chip win ${S.win ? 'on' : ''}" data-act="win">${S.win ? '★ 勝ちパターンだけ' : '☆ 勝ちパターンだけ'}</button>${S.win ? `<button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button>` : ''}</div>
-  ${S.win ? `<div class="winline">2連単 ・ +50%以上 ・ 150倍まで ・ 締切3分前ごろに大きく知らせます</div>` : `<div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip ${S.cap ? 'on' : ''}" data-act="cap">${S.cap ? '150倍まで' : '上限なし'}</button><button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
+  ${S.win ? `<div class="winline">2連単 ・ +50%以上 ・ 150倍まで ・ 締切3分前ごろに大きく知らせます<br><span style="font-weight:400;color:var(--dim)">外す目：頭6号艇・頭B2・2着1号艇・ズレ+200%以上　／　人気先行のA級を外した目は200円（大ズレは300円）</span></div>` : `<div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip ${S.cap ? 'on' : ''}" data-act="cap">${S.cap ? '150倍まで' : '上限なし'}</button><button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
   <div class="row"><span class="lbl">基準</span>${[1.15, 1.3, 1.5, 2].map((v) => chip('th', v, `+${pct(v)}%`, Math.abs(S.th - v) < 1e-9)).join('')}</div>`}
 </div>
 ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}分前のレースはありません。締切${SCAN_TO_MIN}分前になると自動でチェックが始まります。下のレースを押すと、今すぐチェックできます。</div></section>`}
@@ -444,6 +493,10 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
 .ovm{font-size:13px;color:var(--dim);margin:4px 0 14px}
 .btn.tbb{background:#1e66d6;color:#fff}
 .btn.tbh{border:1px solid #1e66d6;color:#7aa7ff;padding:9px 11px}
+.ovstk{font-size:30px;font-weight:900;margin-top:6px}.ovstk.up{color:var(--warn)}
+.ovA{font-size:12px;color:var(--warn);margin:4px 6px 0;line-height:1.5}
+.stk{margin-left:6px;font-size:12px;font-weight:800;color:#2a1a00;background:var(--warn);border-radius:6px;padding:1px 6px}
+.outx{margin-left:6px;font-size:11px;color:var(--dim);border:1px solid var(--line,#2a3440);border-radius:6px;padding:1px 5px}
 .btn.big{display:block;width:100%;font-size:18px;padding:14px;margin:8px 0 0}`
 
   // ---------- 画面を描く ----------
@@ -547,7 +600,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
               const nk = `${keyOf(r)}|${g.type}|${g.combo}`
               if (notified.has(nk)) continue
               if (S.win && mins > WIN.alertMin) continue  // 勝ちパターンは締切3分前ごろまで待つ
-              notified.add(nk); found.push({ r, g })
+              notified.add(nk); found.push({ r, g, boats: res.boats })
             }
           }
         })
