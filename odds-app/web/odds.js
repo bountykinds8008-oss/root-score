@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '3.0'
+  const VERSION = '3.1'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -317,7 +317,7 @@
     const { r, g } = a
     const [f, s2] = g.combo.split('-')
     return `<div class="ov"><div class="ovc">
-      <div class="ovt">買い目 ${st.alerts.length > 1 ? `<span class="dim">（ほかに${st.alerts.length - 1}件）</span>` : ''}</div>
+      ${g.ratio >= 2 ? '<div class="ovbig">大ズレ</div>' : ''}<div class="ovt">買い目 ${st.alerts.length > 1 ? `<span class="dim">（ほかに${st.alerts.length - 1}件）</span>` : ''}</div>
       <div class="ovv">${esc(r.venue)} ${r.rno}R</div>
       <div class="ovcd">締切まで <span class="cd" data-dl="${r.dl}">--:--</span></div>
       <div class="ovk">2連単</div>
@@ -423,6 +423,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
 .winline{font-size:12px;color:var(--warn);padding:2px 2px 6px;font-weight:700}
 .ov{position:fixed;inset:0;background:rgba(5,8,12,.92);z-index:50;display:flex;align-items:center;justify-content:center;padding:18px}
 .ovc{background:var(--card);border:2px solid var(--hit);border-radius:22px;padding:22px 18px;width:100%;max-width:420px;text-align:center}
+.ovbig{display:inline-block;background:#e53935;color:#fff;font-weight:900;font-size:16px;padding:4px 14px;border-radius:999px;margin-bottom:8px;letter-spacing:.1em}
 .ovt{font-size:14px;color:var(--hit);font-weight:800;letter-spacing:.1em}
 .ovv{font-size:34px;font-weight:900;margin-top:6px}
 .ovcd{font-size:15px;color:var(--warn);font-weight:800;margin-top:2px}.ovcd .cd{font-size:22px}
