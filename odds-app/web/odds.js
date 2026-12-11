@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '2.2'
+  const VERSION = '2.3'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -20,7 +20,7 @@
   }
 
   // ---------- 設定（端末に保存） ----------
-  const DEF = { th: 1.15, type: 'all', sound: true }
+  const DEF = { th: 1.5, type: 'all', sound: true, cap: true }
   let S = { ...DEF }
   try { S = { ...DEF, ...JSON.parse(localStorage.getItem('ogr_settings') || '{}') } } catch (e) {}
   const save = () => { try { localStorage.setItem('ogr_settings', JSON.stringify(S)) } catch (e) {} }
@@ -253,8 +253,8 @@
   const yen = (n) => Math.round(n).toLocaleString('ja-JP')
   const pct = (r) => Math.round((r - 1) * 100)
   const typeOk = (g) => S.type === 'all' || g.type === S.type
-  // 得な方（1点買い）は倍率の上限なし（青天井）。逆のオッズの差だけ150倍までにしぼる
-  const hotOf = (res) => res.gaps.filter((g) => typeOk(g) && g.ratio >= S.th).sort((a, b) => b.ratio - a.ratio)
+  // 1ヶ月のシミュレーションでは150倍を超える目は回収率78%だったので、ふだんは150倍までにしぼる（切り替え可）
+  const hotOf = (res) => res.gaps.filter((g) => typeOk(g) && g.ratio >= S.th && (!S.cap || g.odds <= MAX_ODDS)).sort((a, b) => b.ratio - a.ratio)
   const coldOf = (res) => res.gaps.filter((g) => typeOk(g) && g.type !== '3連単' && g.ratio <= 1 / S.th && g.syn <= MAX_ODDS).sort((a, b) => a.ratio - b.ratio).slice(0, 5)
 
   function shareText(r, g) {
@@ -331,8 +331,8 @@
 </header>
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${left}秒`}</span></div>
 <div class="bar">
-  <div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
-  <div class="row"><span class="lbl">基準</span>${[1.1, 1.15, 1.2, 1.3].map((v) => chip('th', v, `+${pct(v)}%`, Math.abs(S.th - v) < 1e-9)).join('')}</div>
+  <div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip ${S.cap ? 'on' : ''}" data-act="cap">${S.cap ? '150倍まで' : '上限なし'}</button><button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
+  <div class="row"><span class="lbl">基準</span>${[1.15, 1.3, 1.5, 2].map((v) => chip('th', v, `+${pct(v)}%`, Math.abs(S.th - v) < 1e-9)).join('')}</div>
 </div>
 ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}分前のレースはありません。締切${SCAN_TO_MIN}分前になると自動でチェックが始まります。下のレースを押すと、今すぐチェックできます。</div></section>`}
 <h2>次のレース <span class="dim">押すと今すぐチェック</span></h2>
@@ -435,6 +435,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     if (act === 'type') { S.type = el.dataset.v; save(); paint() }
     else if (act === 'th') { S.th = +el.dataset.v; save(); paint() }
     else if (act === 'sound') { S.sound = !S.sound; save(); paint(); if (S.sound) beep() }
+    else if (act === 'cap') { S.cap = !S.cap; save(); paint() }
     else if (act === 'refresh') { run(true) }
     else if (act === 'share-app') {
       share(`ボートレースの「オッズの差」を自動で見つけるアプリです（Android用）。\n2連単・2連複・3連複が、細かく分けて買うより得な買い目を締切前に知らせてくれます。\nダウンロード：${SHARE_URL}`)
