@@ -240,7 +240,7 @@ public class MainActivity extends Activity {
 
     class Bridge {
         @JavascriptInterface public boolean hasTeleboat() { return true; }
-        @JavascriptInterface public void openTeleboat(String json) { runOnUiThread(() -> openTeleboat(json)); }
+        @JavascriptInterface public void openTeleboat(String json) { runOnUiThread(() -> MainActivity.this.openTeleboat(json)); }
         @JavascriptInterface public void closeBubble() { runOnUiThread(() -> removeBubble()); }
         @JavascriptInterface
         public void share(String text) {

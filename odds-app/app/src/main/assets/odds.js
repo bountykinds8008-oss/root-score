@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '4.1'
+  const VERSION = '4.2'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -355,7 +355,7 @@
     return `
 <header>
   <div><h1>オッズの差</h1><div class="brand">ODDS GAP RADAR</div></div>
-  <div>${hasTB() ? '<button class="btn tbh" data-act="tb">テレボート</button>' : ''}<button class="btn primary" data-act="refresh"${st.busy ? ' disabled' : ''}>${st.busy ? '<span class="spin"></span>更新中' : '今すぐ更新'}</button></div>
+  <div>${hasTB() ? '<button class="btn tbh" data-act="tb">テレボート</button>' : ''}<button class="btn primary" data-act="refresh"${st.busy ? ' disabled' : ''}>${st.busy ? '<span class="spin"></span>更新中' : '更新'}</button></div>
 </header>
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${left}秒`}</span></div>
 <div class="bar">
@@ -378,8 +378,9 @@ html,body{margin:0;background:var(--bg)!important;color:var(--ink);font:15px/1.5
 body{padding:max(14px,env(safe-area-inset-top)) 14px 40px;max-width:640px;margin:0 auto}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 header{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 6px}
-h1{font-size:24px;margin:0;font-weight:800;letter-spacing:.02em}
-.brand{font-size:10px;letter-spacing:.22em;color:var(--hit);font-weight:700}
+h1{font-size:24px;margin:0;font-weight:800;letter-spacing:.02em;white-space:nowrap}
+header>div:last-child{display:flex;gap:6px;flex-shrink:0}
+.brand{font-size:10px;letter-spacing:.22em;white-space:nowrap;color:var(--hit);font-weight:700}
 .btn{border-radius:999px;padding:9px 16px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:6px}
 .btn.primary{background:var(--hit);color:#05271a}.btn.primary[disabled]{background:var(--line);color:var(--dim)}
 .btn.ghost{border:1px solid rgba(61,220,151,.45);color:var(--hit);padding:7px 14px;font-size:13px;margin:2px 12px 12px}
@@ -442,7 +443,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
 .ovo{font-size:26px;font-weight:900;color:var(--hit)}
 .ovm{font-size:13px;color:var(--dim);margin:4px 0 14px}
 .btn.tbb{background:#1e66d6;color:#fff}
-.btn.tbh{border:1px solid #1e66d6;color:#7aa7ff;margin-right:6px;padding:9px 12px}
+.btn.tbh{border:1px solid #1e66d6;color:#7aa7ff;padding:9px 11px}
 .btn.big{display:block;width:100%;font-size:18px;padding:14px;margin:8px 0 0}`
 
   // ---------- 画面を描く ----------
