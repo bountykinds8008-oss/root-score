@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '10.1'
+  const VERSION = '10.2'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -94,7 +94,14 @@
         const byG = g >= 2 ? 300 : g >= 1.7 ? 200 : 100
         stake = eo <= 50 ? Math.min(300, Math.max(byA, byG) + 100) : 100
       }
-      out.push({ type: '2連単', k: pair, o: eo, g, stake })
+      out.push({ type: '2連単', k: pair, o: eo, g, stake, huge: g >= 3 })
+      // 紐の上乗せ（試験中）：3着4艇の力（全国2連率＋モーター2連率の半分）の差が35以内なのに、1艇だけ兄弟の真ん中の2倍以上ついている3連単を100円
+      const lg = ['1', '2', '3', '4', '5', '6'].filter((y) => y !== a && y !== b).map((y) => ({ y, o: tri[`${a}-${b}-${y}`], p: B[y] ? (B[y].g2 || 0) + (B[y].m2 || 0) * 0.5 : null }))
+      if (lg.every((l) => l.o && l.p != null) && Math.max(...lg.map((l) => l.p)) - Math.min(...lg.map((l) => l.p)) <= 35) {
+        const os = lg.map((l) => l.o).sort((p, q) => p - q), med = (os[1] + os[2]) / 2
+        const top = lg.reduce((m, l) => (l.o > m.o ? l : m))
+        if (top.o / med >= 2 && top.o <= 300) out.push({ type: '3連単', k: `${a}-${b}-${top.y}`, o: top.o, g, stake: 100, himo: true })
+      }
     }
     for (const [k2, qo] of Object.entries(qu)) {
       const [a, b] = k2.split('=')
@@ -104,7 +111,8 @@
       best = Math.max(best, Math.min(g, 3))
       if (g >= 1.5) out.push({ type: '2連複', k: k2, o: qo, g, stake: 100 })
     }
-    out.sort((p, q) => q.g - p.g)
+    const ord = { '2連単': 0, '3連単': 1, '2連複': 2 }
+    out.sort((p, q) => (ord[p.type] - ord[q.type]) || q.g - p.g)
     return { score: Math.max(0, Math.min(100, Math.round((best - 1) * 140))), list: out, total: out.reduce((t, y) => t + y.stake, 0) }
   }
   function parse3(html, ordered) {
@@ -1407,7 +1415,7 @@ ${rows.length ? rows.map((x) => {
         <div class="byh"><div><div class="t1"><span class="dim">${i + 1}.</span> <span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span> ${on ? '<span class="tg kt">買い</span>' : b.score >= 50 ? '<span class="tg sn">もう少し</span>' : ''}</div>
           <div class="t2">締切 ${x.deadline} ・ <span class="cd" data-dl="${x.dl}">--:--</span>${x.sc ? ` ・ 荒れ${x.sc.are}・堅い${x.sc.kata}` : ''}</div></div>
           <div class="bys ${on ? 'on' : ''}">${b.score}<small>点</small></div></div>
-        ${b.list.length ? `<div class="byl">${b.list.map((t) => `<div class="byt"><span class="dim">${t.type}</span> ${bt(t.k)} <span>${f1(t.o)}倍</span> <span class="dim">+${Math.round((t.g - 1) * 100)}%</span> <b>${t.stake}円</b></div>`).join('')}<div class="dim sm">合計 ${b.total}円</div></div>` : '<div class="dim sm">+50%以上のズレはまだありません</div>'}
+        ${b.list.length ? `<div class="byl">${b.list.map((t) => `<div class="byt"><span class="dim">${t.type}${t.himo ? '（上乗せ・試験中）' : t.huge ? '（大口ズレ・試験中）' : ''}</span> ${bt(t.k)} <span>${f1(t.o)}倍</span> <span class="dim">+${Math.round((t.g - 1) * 100)}%</span> <b>${t.stake}円</b></div>`).join('')}<div class="dim sm">合計 ${b.total}円</div></div>` : '<div class="dim sm">+50%以上のズレはまだありません</div>'}
       </section>`
     }).join('') + `<div class="note">買い度＝このレースのオッズの差（ズレ）の大きさ。70点以上が「買い」で、オッズの差アプリの勝ちパターン（2連単・2連複（1号艇入り）、+50%以上、150倍まで）に当たる目があるレースです。50〜69点は「もう少し」で、締切までにズレが広がれば買いになります。荒れ・堅いの点数は「レースの性格」で、もうかるかどうかとは別です。オッズは締切90分前から10分ごと、25分前から2分半ごとに更新します。</div>`
   }
