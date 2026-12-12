@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '9.0'
+  const VERSION = '10.0'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -17,7 +17,7 @@
   }
 
   // ---------- 設定（端末に保存） ----------
-  const DEF = { view: 'are', sort: 'score', per: 'm1' }
+  const DEF = { view: 'buy', sort: 'score', per: 'm1' }
   let S = { ...DEF }
   try { S = { ...DEF, ...JSON.parse(localStorage.getItem('are_settings') || '{}') } } catch (e) {}
   const save = () => { try { localStorage.setItem('are_settings', JSON.stringify(S)) } catch (e) {} }
@@ -48,6 +48,64 @@
       out.push(rows)
     }
     return out
+  }
+  function parse2(html) {
+    const t = tables(html)
+    const exacta = {}, quinella = {}
+    if (t.length < 2) return { exacta, quinella }
+    const fill = (rows, isQ) => {
+      for (const row of rows) {
+        if (row.length < 12) continue
+        for (let c = 0; c < 6; c++) {
+          const b2 = num(row[2 * c]), o = num(row[2 * c + 1])
+          if (!b2 || !o) continue
+          if (isQ) { if (c + 1 < b2) quinella[`${c + 1}=${b2}`] = o }
+          else exacta[`${c + 1}-${b2}`] = o
+        }
+      }
+    }
+    fill(t[t.length - 2], false)
+    fill(t[t.length - 1], true)
+    return { exacta, quinella }
+  }
+  // ---------- 買い度（オッズの差の勝ちパターンで決める。70点以上＝買い） ----------
+  //   2連単：2連単 a-b が、3連単 a-b-x 4点を合わせた倍率より何%高いか（頭6号艇・頭B2・2着1号艇は外す・150倍まで）
+  //   2連複：2連複 a=b が、2連単 a-b と b-a を合わせた倍率より何%高いか（1号艇を含む・150倍まで）
+  //   点数＝ズレ×140（+50%で70点、+72%で100点）。金額はオッズの差と同じ考え方（50倍以下は1段上げ・最大300円、50倍超は100円）
+  function buyOf(x) {
+    const ex = x.ex || {}, qu = x.qu || {}, tri = x.tri || {}
+    if (!Object.keys(ex).length || !Object.keys(tri).length) return null
+    const B = {}; for (const b of (x.list && x.list.boats) || []) B[String(b.boat)] = b
+    const badA = (k) => k !== '1' && B[k] && /^A/.test(B[k].cls) && B[k].m2 > 0 && B[k].m2 < 30
+    const hasBad = Object.keys(B).some(badA)
+    const out = []
+    let best = 0
+    for (const [pair, eo] of Object.entries(ex)) {
+      const [a, b] = pair.split('-')
+      const legs = ['1', '2', '3', '4', '5', '6'].filter((y) => y !== a && y !== b).map((y) => tri[`${a}-${b}-${y}`])
+      if (legs.some((o) => !o) || eo > 150) continue
+      const g = eo * legs.reduce((t, o) => t + 1 / o, 0)
+      if (a === '6' || b === '1' || (B[a] && B[a].cls === 'B2')) continue
+      best = Math.max(best, Math.min(g, 3))
+      if (g < 1.5) continue
+      let stake = 100
+      if (g < 3) {
+        const byA = hasBad && !badA(a) && !badA(b) ? (g >= 2 ? 300 : 200) : 100
+        const byG = g >= 2 ? 300 : g >= 1.7 ? 200 : 100
+        stake = eo <= 50 ? Math.min(300, Math.max(byA, byG) + 100) : 100
+      }
+      out.push({ type: '2連単', k: pair, o: eo, g, stake })
+    }
+    for (const [k2, qo] of Object.entries(qu)) {
+      const [a, b] = k2.split('=')
+      const e1 = ex[`${a}-${b}`], e2 = ex[`${b}-${a}`]
+      if (!e1 || !e2 || qo > 150 || (a !== '1' && b !== '1')) continue
+      const g = qo * (1 / e1 + 1 / e2)
+      best = Math.max(best, Math.min(g, 3))
+      if (g >= 1.5) out.push({ type: '2連複', k: k2, o: qo, g, stake: 100 })
+    }
+    out.sort((p, q) => q.g - p.g)
+    return { score: Math.max(0, Math.min(100, Math.round((best - 1) * 140))), list: out, total: out.reduce((t, y) => t + y.stake, 0) }
   }
   function parse3(html, ordered) {
     const t = tables(html)
@@ -959,9 +1017,10 @@
         x.bAt = Date.now()
         try {
           const had = x.before && Object.keys(x.before.ex || {}).length >= 5
-          const [hb, ht] = await Promise.all([get(`${BASE}/beforeinfo?${q}`).catch(() => ''), get(`${BASE}/odds3t?${q}`).catch(() => '')])
+          const [hb, ht, h2] = await Promise.all([get(`${BASE}/beforeinfo?${q}`).catch(() => ''), get(`${BASE}/odds3t?${q}`).catch(() => ''), get(`${BASE}/odds2tf?${q}`).catch(() => '')])
           if (hb) { x.before = parseBefore(hb); putEx(q, x.before) }
           if (ht && !ht.includes('該当レースは中止')) { const t = parse3(ht, true); if (Object.keys(t).length) x.tri = t }
+          if (h2 && !h2.includes('該当レースは中止')) { const t = parse2(h2); if (Object.keys(t.exacta).length) { x.ex = t.exacta; x.qu = t.quinella } }
           const has = x.before && Object.keys(x.before.ex || {}).length >= 5
           if (!had && has && x.sc) x.preEx = { are: x.sc.are, kata: x.sc.kata }
         } catch (e) {}
@@ -1003,9 +1062,10 @@
         const q = `rno=${r.rno}&jcd=${r.jcd}&hd=${hd}`
         try {
           if (!x.list) x.list = parseRacelist(await get(`${BASE}/racelist?${q}`))
-          const [hb, ht] = await Promise.all([get(`${BASE}/beforeinfo?${q}`).catch(() => ''), get(`${BASE}/odds3t?${q}`).catch(() => '')])
+          const [hb, ht, h2] = await Promise.all([get(`${BASE}/beforeinfo?${q}`).catch(() => ''), get(`${BASE}/odds3t?${q}`).catch(() => ''), get(`${BASE}/odds2tf?${q}`).catch(() => '')])
           if (hb) { x.before = parseBefore(hb); putEx(q, x.before) }
           if (ht && !ht.includes('該当レースは中止')) { const t = parse3(ht, true); if (Object.keys(t).length) x.tri = t }
+          if (h2 && !h2.includes('該当レースは中止')) { const t = parse2(h2); if (Object.keys(t.exacta).length) { x.ex = t.exacta; x.qu = t.quinella } }
           if (ht && ht.includes('該当レースは中止')) x.cancel = true
         } catch (e) {}
         // 読み込んだレースから順にすぐ点数を出す（選手の細かいデータは後から足して出し直す）
@@ -1338,10 +1398,26 @@ ${rows.length ? rows.map((x) => {
       </div>` }).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>結果を確認しています' : 'TOPに入ったレースの結果が出ると、ここで答え合わせができます。'}</div></section>`}
 <div class="note">今日、このアプリが「荒れそう」「堅そう」と出したレースが実際どうだったかを表示します。「ほか」はTOPに入らなかったレースの数字です。「荒れた」は3連単の払戻が80倍以上、「万舟」は100倍以上のことです（1号艇が負けても低い配当なら荒れとは数えません）。荒れそうTOPの数字が「ほか」より高ければ、予想が当たっていることになります。</div>`
   }
+  function buyHTML(rows) {
+    if (!rows.length) return `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>オッズを読み込んでいます' : '2連単のオッズが出ているレースがまだありません。'}</div></section>`
+    const bt = (k) => k.split(/[-=]/).map((n) => bn(n)).join(k.includes("=") ? "＝" : "")
+    return rows.slice(0, 60).map((x, i) => {
+      const b = x.buy, on = b.score >= 70
+      return `<section class="card buy ${on ? 'on' : ''}">
+        <div class="byh"><div><div class="t1"><span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span> ${on ? '<span class="tg kt">買い</span>' : b.score >= 50 ? '<span class="tg sn">もう少し</span>' : ''}</div>
+          <div class="t2">締切 ${x.deadline} ・ <span class="cd" data-dl="${x.dl}">--:--</span>${x.sc ? ` ・ 荒れ${x.sc.are}・堅い${x.sc.kata}` : ''}</div></div>
+          <div class="bys ${on ? 'on' : ''}">${b.score}<small>点</small></div></div>
+        ${b.list.length ? `<div class="byl">${b.list.map((t) => `<div class="byt"><span class="dim">${t.type}</span> ${bt(t.k)} <span>${f1(t.o)}倍</span> <span class="dim">+${Math.round((t.g - 1) * 100)}%</span> <b>${t.stake}円</b></div>`).join('')}<div class="dim sm">合計 ${b.total}円</div></div>` : '<div class="dim sm">+50%以上のズレはまだありません</div>'}
+      </section>`
+    }).join('') + `<div class="note">買い度＝このレースのオッズの差（ズレ）の大きさ。70点以上が「買い」で、オッズの差アプリの勝ちパターン（2連単・2連複（1号艇入り）、+50%以上、150倍まで）に当たる目があるレースです。50〜69点は「もう少し」で、締切までにズレが広がれば買いになります。荒れ・堅いの点数は「レースの性格」で、もうかるかどうかとは別です。オッズは締切90分前から10分ごと、25分前から2分半ごとに更新します。</div>`
+  }
   function areHTML() {
     const now = Date.now()
     const mode = S.view
     const list = Object.values(ar.races).filter((x) => x.sc && !x.cancel && x.dl > now && x.list)
+    for (const x of list) x.buy = buyOf(x)
+    const buyRows = list.filter((x) => x.buy).sort((a, b) => b.buy.score - a.buy.score)
+    const nBuy = buyRows.filter((x) => x.buy.score >= 70).length
     let sorted = mode === 'are' ? [...list].sort((a, b) => b.sc.are - a.sc.are).slice(0, ARE_TOP) : [...list].sort((a, b) => b.sc.kata - a.sc.kata).slice(0, KATA_TOP)
     if (mode === 'are' && S.combo) sorted = [...list].filter((x) => x.sc.combos && x.sc.combos.length).sort((a, b) => b.sc.are - a.sc.are).slice(0, ARE_TOP)
     if (S.sort === 'time') sorted = sorted.sort((a, b) => a.dl - b.dl)
@@ -1355,12 +1431,12 @@ ${rows.length ? rows.map((x) => {
     const nAce = aceRows.length
     return `
 <div class="bar">
-  <div class="row">${chip('are-view', 'are', `荒れ ${ARE_TOP}`, mode === 'are')}${chip('are-view', 'kata', `堅い ${KATA_TOP}`, mode === 'kata')}${chip('are-view', 'ace', `コース巧者${nAce ? ' ' + nAce : ''}`, mode === 'ace')}${chip('are-view', 'pop', `人気のズレ${nPop ? ' ' + nPop : ''}`, mode === 'pop')}${chip('are-view', 'tilt', `チルト${nTilt ? ' ' + nTilt : ''}`, mode === 'tilt')}${chip('are-view', 'res', `結果${nRes ? ' ' + nRes : ''}`, mode === 'res')}</div>
-  ${mode === 'are' || mode === 'kata' ? `<div class="row"><span class="lbl">並び</span>${chip('sort', 'score', '点数順', S.sort !== 'time')}${chip('sort', 'time', '締切順', S.sort === 'time')}${mode === 'are' ? chip('combo', S.combo ? '0' : '1', 'コンボありだけ', !!S.combo) : ''}</div>` : ''}
+  <div class="row">${chip('are-view', 'buy', `買い度${nBuy ? ' ' + nBuy : ''}`, mode === 'buy')}${chip('are-view', 'are', `荒れ ${ARE_TOP}`, mode === 'are')}${chip('are-view', 'kata', `堅い ${KATA_TOP}`, mode === 'kata')}${chip('are-view', 'ace', `コース巧者${nAce ? ' ' + nAce : ''}`, mode === 'ace')}${chip('are-view', 'pop', `人気のズレ${nPop ? ' ' + nPop : ''}`, mode === 'pop')}${chip('are-view', 'tilt', `チルト${nTilt ? ' ' + nTilt : ''}`, mode === 'tilt')}${chip('are-view', 'res', `結果${nRes ? ' ' + nRes : ''}`, mode === 'res')}</div>
+  ${mode === 'are' || mode === 'kata' || mode === 'buy' ? `<div class="row"><span class="lbl">並び</span>${chip('sort', 'score', '点数順', S.sort !== 'time')}${chip('sort', 'time', '締切順', S.sort === 'time')}${mode === 'are' ? chip('combo', S.combo ? '0' : '1', 'コンボありだけ', !!S.combo) : ''}</div>` : ''}
 </div>
 <div class="stat"><span>${esc(ar.status || '')}</span><span>${mode !== 'res' && list.length ? `残り ${list.length}レース` : ''}</span></div>${prog}
 ${mode === 'are' || mode === 'kata' ? venueBar() : ''}
-${mode === 'ace' ? aceHTML(aceRows) : mode === 'pop' ? popHTML(popRows) : mode === 'tilt' ? tiltHTML(tiltRows) : mode === 'res' ? resultHTML() : sorted.length ? sorted.map((x, i) => areRow(x, i, mode)).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>今日のレースを読み込んでいます。読み込んだレースから順にここに並びます' : 'まだデータがありません。右上の「更新」を押してください。'}</div></section>`}
+${mode === 'buy' ? buyHTML(S.sort === 'time' ? [...buyRows].sort((a, b) => a.dl - b.dl) : buyRows) : mode === 'ace' ? aceHTML(aceRows) : mode === 'pop' ? popHTML(popRows) : mode === 'tilt' ? tiltHTML(tiltRows) : mode === 'res' ? resultHTML() : sorted.length ? sorted.map((x, i) => areRow(x, i, mode)).join('') : `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>今日のレースを読み込んでいます。読み込んだレースから順にここに並びます' : 'まだデータがありません。右上の「更新」を押してください。'}</div></section>`}
 ${mode !== 'are' && mode !== 'kata' ? '' : `<div class="note">${mode === 'are'
       ? '荒れ＝3連単の払戻が80倍以上、大荒れ＝200倍以上。荒れ度は「80倍以上で決まる見込み」を中心に計算しています。頭荒れ＝1号艇以外の1着で荒れそう。紐荒れ＝1号艇1着でも2・3着で80倍以上になりそう（イン逃げ万舟の候補）。狙い目＝注目艇を使った80倍以上の3連単を人気順に4点。'
       : '堅い＝100点満点。3連単の1番人気が5〜10倍で、1号艇が強い条件がそろうと100点近くになります（15倍で約80点、20倍で約65点の目安）。オッズが出る前は最高85点。本線は3連単の人気上位（オッズ前は勝率順）。2コースの選手が「2着キープ型」（2コースで1着より2着が多い）の時は、本線を1-2コースの組み合わせに絞ります。'}
@@ -1400,6 +1476,10 @@ ${areHTML()}
   }
 
   const CSS = `
+.card.buy.on{border-color:rgba(61,220,151,.6)}
+.byh{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.bys{font-size:38px;font-weight:900;color:var(--dim);line-height:1}.bys small{font-size:13px}.bys.on{color:#3ddc97}
+.byl{margin-top:8px}.byt{display:flex;gap:8px;align-items:center;font-size:15px;padding:3px 0}.byt b{margin-left:auto;color:#3ddc97}
 :root{--bg:#0b0f14;--card:#141a22;--card2:#19212b;--line:#232c38;--ink:#e8edf2;--dim:#8a97a6;--hit:#ff7a59;--hitbg:rgba(255,122,89,.11);--warn:#ffb547;--cold:#7aa7ff;--coldbg:rgba(122,167,255,.09)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg)!important;color:var(--ink);font:15px/1.5 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
