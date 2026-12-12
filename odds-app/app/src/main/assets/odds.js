@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '7.1'
+  const VERSION = '7.3'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -340,10 +340,13 @@
     const { r } = a
     const day = LOG[hd] || (LOG[hd] = [])
     const base = { jcd: r.jcd, rno: r.rno, venue: r.venue, dl: r.dl }
+    // 通知が出た時点で「見送り」として残し、「買った」を押したら「買った」に書き換える（押し忘れても記録が残る）
     for (const t of ticketsOf(a)) {
       const id = `${r.jcd}-${r.rno}|${t.type}|${t.combo}`
-      if (day.some((x) => x.id === id)) continue
-      day.push({ id, ...base, type: t.type, combo: t.combo, odds: t.odds, stake: t.stake, buy: bought && !(a.off && a.off[t.id]), part: t.part })
+      const buy = bought && !(a.off && a.off[t.id])
+      const old = day.find((x) => x.id === id)
+      if (old) { if (bought !== null) { old.buy = buy; old.stake = t.stake } continue }
+      day.push({ id, ...base, type: t.type, combo: t.combo, odds: t.odds, stake: t.stake, buy: !!buy, part: t.part })
     }
     saveLog()
   }
@@ -587,10 +590,33 @@
       <div class="scg"><div><b>${s.done}</b><span>点</span></div><div><b>${s.hit}</b><span>的中</span></div><div><b class="${roi >= 100 ? 'pos' : 'neg'}">${s.cost ? roi : '-'}</b><span>%回収</span></div></div>
       <div class="scm">使った ${yen(s.cost)}円 → 払戻 ${yen(s.back)}円　<b class="${pl >= 0 ? 'pos' : 'neg'}">${pl >= 0 ? '+' : ''}${yen(pl)}円</b>${s.wait ? `<br><span class="dim">結果待ち ${s.wait}点</span>` : ''}</div></div>`
   }
+  // サーバーの自動記録（締切3分前のオッズで勝ちパターンを全部買っていたら）。アプリを開いていなくても残る
+  const REP = {}
+  async function loadRep(d) {
+    if (REP[d] && (REP[d].ok || Date.now() - REP[d].at < 10 * 60e3)) return
+    REP[d] = { at: Date.now() }
+    try {
+      const r = await fetch(`https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/live/rep-${d}.json?t=${Math.floor(Date.now() / 60e3)}`, { cache: 'no-store' })
+      if (r.ok) { REP[d] = { at: Date.now(), ok: true, data: await r.json() }; paint() }
+    } catch (e) {}
+  }
+  function repHTML(d) {
+    const R0 = REP[d]
+    if (!R0 || !R0.ok) return `<div class="sc"><div class="sct">自動の記録（3分前のオッズで全部買っていたら）</div><div class="muted">${R0 ? 'まだありません。その日のレースが全部終わったあと（夜11時ごろ）に出ます' : '読み込み中…'}</div></div>`
+    const T = R0.data.types || {}
+    const all = Object.values(T).reduce((a, x) => ({ n: a.n + x.n, hit: a.hit + x.hit, cost: a.cost + x.cost, back: a.back + x.back }), { n: 0, hit: 0, cost: 0, back: 0 })
+    const line = (k, x) => { const roi = x.cost ? Math.round(x.back / x.cost * 1000) / 10 : 0, pl = x.back - x.cost; return `<div class="rpl"><span>${esc(k)}</span><span>${x.n}点・的中${x.hit}</span><b class="${roi >= 100 ? 'pos' : 'neg'}">${roi}%</b><span class="${pl >= 0 ? 'pos' : 'neg'}">${pl >= 0 ? '+' : ''}${yen(pl)}円</span></div>` }
+    const order = ['2連単', '2連複', '大口ズレ（試験中）', '単勝（試験中）', '複勝（試験中）']
+    return `<div class="sc big"><div class="sct">自動の記録（締切3分前のオッズで、勝ちパターンを全部買っていたら）</div>
+      ${line('基本（2連単＋2連複）', ['2連単', '2連複'].reduce((a, k) => T[k] ? { n: a.n + T[k].n, hit: a.hit + T[k].hit, cost: a.cost + T[k].cost, back: a.back + T[k].back } : a, { n: 0, hit: 0, cost: 0, back: 0 }))}
+      ${order.filter((k) => T[k]).map((k) => line(k, T[k])).join('')}
+      ${line('全部', all)}
+      <div class="dim sm">アプリを開いていなかった時間のレースも入っています。人気先行A級の金額アップと頭B2の除外は、この記録には入っていません</div></div>`
+  }
   function dayHTML() {
     const k = st.dayKey || hd, day = LOG[k] || []
     const bought = day.filter((x) => x.buy)
-    const days = Object.keys(LOG).sort().reverse()
+    const days = [...new Set([hd, ...Object.keys(LOG)])].sort().reverse()
     const lbl = (d) => `${+d.slice(4, 6)}/${+d.slice(6, 8)}`
     const rows = day.slice().sort((a, b) => a.dl - b.dl).map((x) => {
       const p = payOf(x), st_ = !x.res ? '<span class="dim">結果待ち</span>' : x.res.stop ? '<span class="dim">返還</span>' : p > 0 ? `<b class="pos">的中 ${yen(p)}円</b>` : `<span class="neg">はずれ</span><span class="dim">（${esc((x.res[x.type] || {}).combo || '')}）</span>`
@@ -601,7 +627,8 @@
     return `
 <header><div><h1>${k === hd ? '今日' : lbl(k)}の結果</h1><div class="brand">DAILY REPORT</div></div><div><button class="btn primary" data-act="main">◀ 戻る</button></div></header>
 <div class="row">${days.slice(0, 14).map((d) => `<button class="chip ${d === k ? 'on' : ''}" data-act="day" data-d="${d}">${d === hd ? '今日' : lbl(d)}</button>`).join('') || ''}</div>
-${sumCard('買った分（基本＋上乗せ）', bought, true)}
+${repHTML(k)}
+${sumCard('買った分（自分で「買った」を押した分）', bought, true)}
 <div class="two">${sumCard('基本（2連単）', bought.filter((x) => x.part === '基本'))}${sumCard('2連複', bought.filter((x) => x.part === '2連複'))}${sumCard('試験中（上乗せ・大口ズレ・単勝・複勝・拡連複）', bought.filter((x) => x.part !== '基本' && x.part !== '2連複'))}</div>
 ${sumCard('参考：見送った分も全部買っていたら', day)}
 ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
@@ -728,6 +755,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
 .sct{font-size:12px;color:var(--dim);font-weight:700}
 .scg{display:flex;gap:14px;margin:4px 0}.scg div{display:flex;align-items:baseline;gap:3px}.scg b{font-size:24px}.sc.big .scg b{font-size:32px}.scg span{font-size:12px;color:var(--dim)}
 .scm{font-size:13px}.pos{color:var(--hit)}.neg{color:#ff6b6b}
+.rpl{display:grid;grid-template-columns:1.6fr 1.2fr .8fr 1fr;gap:4px;font-size:13px;padding:4px 0;border-bottom:1px solid var(--line);align-items:center}.rpl b{font-size:15px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two .sc{margin:0}.two .scg{gap:8px}.two .scg b{font-size:18px}
 .lr{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin:0 0 6px;font-size:13px}.lr.skip{opacity:.55}
 .lr2{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
@@ -788,7 +816,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     else if (act === 'early') { S.early = S.early === 3 ? 5 : 3; save(); paint() }
     else if (act === 'win') { S.win = !S.win; save(); paint() }
     else if (act === 'al-done' || act === 'al-skip') { const a = st.alerts.shift(); if (a) logAlert(a, act === 'al-done'); paint(); if (st.alerts.length) ring() }
-    else if (act === 'day') { st.view = 'day'; st.dayKey = el.dataset.d || hd; window.scrollTo(0, 0); paint(); const d = LOG[st.dayKey]; if (d && await fillResults(d, st.dayKey)) paint() }
+    else if (act === 'day') { st.view = 'day'; st.dayKey = el.dataset.d || hd; window.scrollTo(0, 0); paint(); loadRep(st.dayKey); const d = LOG[st.dayKey]; if (d && await fillResults(d, st.dayKey)) paint() }
     else if (act === 'main') { st.view = 'main'; paint() }
     else if (act === 'flip') { const d = LOG[st.dayKey] || []; const x = d.find((y) => y.id === el.dataset.id); if (x) { x.buy = !x.buy; saveLog(); paint() } }
     else if (act === 'refresh') { run(true) }
@@ -862,7 +890,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     st.busy = false
     st.nextAt = Date.now() + INTERVAL_SEC * 1000
     paint()
-    st.alerts = st.alerts.filter((a) => a.r.dl > Date.now())
+    st.alerts = st.alerts.filter((a) => a.r.dl > Date.now())   // 締切を過ぎた通知は消す（記録は「見送り」のまま残る）
     if (found.length && S.win) {
       const had = st.alerts.length
       // 同じレースの買い目は1枚にまとめる（あとから増えた目も同じ枚に足す）
@@ -873,6 +901,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
         if (!a.gs.some((g) => g.combo === x.g.combo)) a.gs.push(x.g)
       }
       st.alerts.sort((p, q) => p.r.dl - q.r.dl)
+      st.alerts.forEach((a) => logAlert(a, null))
       paint()
       if (!had) ring()
     } else if (found.length) {

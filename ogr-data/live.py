@@ -96,6 +96,10 @@ def main():
             print('result fail', key, e, flush=True)
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    try:
+        import report; report.write(path, data)
+    except Exception as e:
+        print('report fail', e, flush=True)
     done = sum(1 for s in data['races'].values() if s.get('res'))
     print('saved', len(data['races']), 'races, with results', done, flush=True)
 
