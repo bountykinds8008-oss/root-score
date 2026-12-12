@@ -1,0 +1,42 @@
+name: 公式ダウンロードデータを取る
+on:
+  push:
+    branches: [odds-app]
+    paths: ['ogr-data/official-request.txt']
+concurrency: { group: ogr-official, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - run: sudo apt-get install -y -q lhasa nkf >/dev/null
+      - name: 期別成績（fan）と競走成績（K）・番組表（B）
+        run: |
+          set -x
+          mkdir -p ogr-data/official/fan ogr-data/official/K ogr-data/official/B ogr-data/official/doc
+          UA="Mozilla/5.0"
+          curl -sL -A "$UA" https://www.boatrace.jp/owpc/pc/extra/data/download.html -o /tmp/dl.html
+          grep -o 'href="[^"]*layout[^"]*"' /tmp/dl.html | head; grep -o 'href="[^"]*\.\(txt\|pdf\|html\)"' /tmp/dl.html | grep -i -e kibetsu -e layout | head
+          curl -sL -A "$UA" https://www1.mbrace.or.jp/od2/K/dindex.html -o ogr-data/official/doc/K-index.html || true
+          curl -sL -A "$UA" https://www1.mbrace.or.jp/od2/B/dindex.html -o ogr-data/official/doc/B-index.html || true
+          while read kind arg; do
+            case "$kind" in
+              fan) f=fan$arg; [ -f ogr-data/official/fan/$f.txt ] && continue
+                   curl -sfL -A "$UA" https://www.boatrace.jp/static_extra/pc_static/download/data/kibetsu/$f.lzh -o /tmp/$f.lzh && (cd /tmp && lha -xqf $f.lzh) && nkf -w /tmp/$(cd /tmp && ls -t | grep -i "^fan" | grep -iv lzh | head -1) > ogr-data/official/fan/$f.txt || echo "fail $f";;
+              K|B) for d in $arg; do y=${d:0:4}; m=${d:4:2}; dd=${d:6:2}; s=${y:2:2}$m$dd; lk=$(echo $kind | tr KB kb)
+                   [ -f ogr-data/official/$kind/$kind$s.txt ] && continue
+                   curl -sfL -A "$UA" https://www1.mbrace.or.jp/od2/$kind/$y$m/$lk$s.lzh -o /tmp/$lk$s.lzh || { echo "no $kind $d"; continue; }
+                   (cd /tmp && rm -f ${kind}${s}.TXT ${lk}${s}.txt && lha -xqf $lk$s.lzh)
+                   src=$(cd /tmp && ls | grep -i "^${kind}${s}\.txt$" | head -1); [ -n "$src" ] && nkf -w /tmp/$src > ogr-data/official/$kind/$kind$s.txt
+                   sleep 1; done;;
+            esac
+          done < <(grep -v '^#' ogr-data/official-request.txt)
+          ls -la ogr-data/official/* | head -40
+      - name: 保存
+        run: |
+          git config user.name ogr-official; git config user.email ogr-official@users.noreply.github.com
+          git add ogr-data/official && git commit -qm "公式ダウンロードデータ" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin odds-app && git push -q origin HEAD:odds-app && break; sleep $((i*5)); done
