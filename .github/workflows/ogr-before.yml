@@ -1,0 +1,39 @@
+name: 直前情報を集める
+on:
+  push:
+    branches: [odds-app]
+    paths: ['ogr-data/before-request.txt']
+concurrency: { group: ogr-before, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { chunks: '${{ steps.p.outputs.chunks }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - id: p
+        run: |
+          python - <<'PY' >> $GITHUB_OUTPUT
+          import json, os
+          from pathlib import Path
+          ds = sorted(f.stem for f in Path('ogr-data/raw').glob('*.json') if not Path('ogr-data/before', f.name).exists())
+          n = 6; ch = [','.join(ds[i::n]) for i in range(n)]
+          print('chunks=' + json.dumps([c for c in ch if c]))
+          PY
+  ext:
+    needs: plan
+    if: needs.plan.outputs.chunks != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy: { fail-fast: false, matrix: { dates: '${{ fromJson(needs.plan.outputs.chunks) }}' } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: |
+          git config user.name "ogr-before"
+          git config user.email "ogr-before@users.noreply.github.com"
+          python ogr-data/before.py
+        env: { DATES: '${{ matrix.dates }}', SAVE_EACH: '1' }
