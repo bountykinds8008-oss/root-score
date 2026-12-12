@@ -1,2 +1,4 @@
-https://www.boatrace.jp/owpc/pc/race/beforeinfo?rno=1&jcd=02&hd=20261210
-# 7
+https://www.boatrace.jp/owpc/pc/data/racersearch/profile?toban=5368
+https://www.boatrace.jp/owpc/pc/data/racersearch/season?toban=5368
+https://www.boatrace.jp/owpc/pc/data/racersearch/back3?toban=5368
+# 8
