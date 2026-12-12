@@ -1,2 +1,2 @@
-https://www.boatrace.jp/owpc/pc/race/oddstf?rno=1&jcd=02&hd=20261210
-# 6
+https://www.boatrace.jp/owpc/pc/race/beforeinfo?rno=1&jcd=02&hd=20261210
+# 7
