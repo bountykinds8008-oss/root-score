@@ -146,9 +146,33 @@ public class MainActivity extends Activity {
             TextView t4 = tv("", 15, "#FFB547");
             t4.setTypeface(Typeface.DEFAULT_BOLD);
             TextView t5 = tv("押すと消えます・上下に動かせます", 10, "#8A97A6");
-            box.addView(t1); box.addView(t2); box.addView(t3);
-            String extra = b.optString("extra", "");
-            if (extra.length() > 0) box.addView(tv(extra, 13, "#FFB547"));
+            box.addView(t1);
+            org.json.JSONArray lines = b.optJSONArray("lines");
+            if (lines != null && lines.length() > 0) {
+                // 1レース分の買い目を入力する順に並べる。入れ終わった行を押すと✓が付く
+                for (int i = 0; i < lines.length(); i++) {
+                    final String text = (i + 1) + ". " + lines.optString(i);
+                    final TextView line = tv(text, 19, "#3DDC97");
+                    line.setTypeface(Typeface.DEFAULT_BOLD);
+                    line.setPadding(0, dp(3), 0, dp(3));
+                    line.setOnClickListener(v -> {
+                        boolean done = (line.getPaintFlags() & android.graphics.Paint.STRIKE_THRU_TEXT_FLAG) != 0;
+                        if (done) {
+                            line.setPaintFlags(line.getPaintFlags() & ~android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
+                            line.setTextColor(Color.parseColor("#3DDC97")); line.setText(text);
+                        } else {
+                            line.setPaintFlags(line.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
+                            line.setTextColor(Color.parseColor("#5B6673")); line.setText("✓ " + text);
+                        }
+                    });
+                    box.addView(line);
+                }
+                t5.setText("入れた行を押すと✓・枠を押すと消えます・上下に動かせます");
+            } else {
+                box.addView(t2); box.addView(t3);
+                String extra = b.optString("extra", "");
+                if (extra.length() > 0) box.addView(tv(extra, 13, "#FFB547"));
+            }
             box.addView(t4); box.addView(t5);
             int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
             final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
