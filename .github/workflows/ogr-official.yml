@@ -26,7 +26,7 @@ jobs:
             case "$kind" in
               fan) f=fan$arg; [ -f ogr-data/official/fan/$f.txt ] && [ "$FORCE" != 1 ] && continue
                    rm -rf /tmp/x_$f && mkdir -p /tmp/x_$f
-                   curl -sfL -A "$UA" https://www.boatrace.jp/static_extra/pc_static/download/data/kibetsu/$f.lzh -o /tmp/x_$f/a.lzh && (cd /tmp/x_$f && lha -xqf a.lzh && ls) && nkf -w -x "/tmp/x_$f/$(ls /tmp/x_$f | grep -v a.lzh | head -1)" > ogr-data/official/fan/$f.txt || echo "fail $f";;
+                   code=$(curl -sL -A "$UA" -e https://www.boatrace.jp/owpc/pc/extra/data/download.html -w "%{http_code}" https://www.boatrace.jp/static_extra/pc_static/download/data/kibetsu/$f.lzh -o /tmp/x_$f/a.lzh); echo "$f $code $(wc -c < /tmp/x_$f/a.lzh)"; [ "$code" = 200 ] && (cd /tmp/x_$f && lha -xqf a.lzh && ls) && sleep 2; nkf -w -x "/tmp/x_$f/$(ls /tmp/x_$f | grep -v a.lzh | head -1)" > ogr-data/official/fan/$f.txt || echo "fail $f";;
               K|B) for d in $arg; do y=${d:0:4}; m=${d:4:2}; dd=${d:6:2}; s=${y:2:2}$m$dd; lk=$(echo $kind | tr KB kb)
                    [ -f ogr-data/official/$kind/$kind$s.txt ] && continue
                    curl -sfL -A "$UA" https://www1.mbrace.or.jp/od2/$kind/$y$m/$lk$s.lzh -o /tmp/$lk$s.lzh || { echo "no $kind $d"; continue; }
