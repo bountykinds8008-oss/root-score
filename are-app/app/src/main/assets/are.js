@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '10.2'
+  const VERSION = '10.3'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -78,6 +78,10 @@
     const B = {}; for (const b of (x.list && x.list.boats) || []) B[String(b.boat)] = b
     const badA = (k) => k !== '1' && B[k] && /^A/.test(B[k].cls) && B[k].m2 > 0 && B[k].m2 < 30
     const hasBad = Object.keys(B).some(badA)
+    // 大きな整備（クランク・シリンダ・キャリボディ・ピストン）をしたのに展示が真ん中より0.04秒以上遅い艇は、2連単の1・2着に入れない
+    const bi = x.before || {}, exv = Object.values(bi.ex || {}).sort((p, q) => p - q)
+    const med = exv.length === 6 ? (exv[2] + exv[3]) / 2 : exv.length >= 5 ? exv[Math.floor(exv.length / 2)] : null
+    const weak = med == null ? [] : Object.keys(bi.ex).filter((k) => bi.ex[k] >= med + 0.04 && ((bi.parts || {})[k] || []).some((p) => /クランク|シリンダ|キャリボ|ピストン/.test(p)))
     const out = []
     let best = 0
     for (const [pair, eo] of Object.entries(ex)) {
@@ -85,7 +89,7 @@
       const legs = ['1', '2', '3', '4', '5', '6'].filter((y) => y !== a && y !== b).map((y) => tri[`${a}-${b}-${y}`])
       if (legs.some((o) => !o) || eo > 150) continue
       const g = eo * legs.reduce((t, o) => t + 1 / o, 0)
-      if (a === '6' || b === '1' || (B[a] && B[a].cls === 'B2')) continue
+      if (a === '6' || b === '1' || (B[a] && B[a].cls === 'B2') || weak.includes(a) || weak.includes(b)) continue
       best = Math.max(best, Math.min(g, 3))
       if (g < 1.5) continue
       let stake = 100
