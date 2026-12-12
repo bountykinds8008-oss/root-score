@@ -2,12 +2,29 @@ name: オッズの差 1分前の記録
 on:
   schedule:
     - cron: '50 22 * * *'   # 毎朝 7:50（日本時間）に開始して、その日の最終レースまで見張る
+    - cron: '20 23 * * *'   # 予備 8:20（GitHubの定時実行は遅れたり抜けたりするため）
+    - cron: '50 23 * * *'   # 予備 8:50（その日もう動いていれば何もしない）
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 concurrency: { group: ogr-live, cancel-in-progress: false }
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs: { go: '${{ steps.c.outputs.go }}' }
+    steps:
+      - id: c
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo go=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          today=$(TZ=Asia/Tokyo date +%F)
+          n=$(gh run list --workflow ogr-live.yml -L 30 --json databaseId,createdAt,conclusion -q "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.conclusion != \"cancelled\" and .conclusion != \"skipped\") | select((.createdAt | fromdateiso8601 + 32400 | strftime(\"%Y-%m-%d\")) == \"$today\")] | length")
+          echo "今日(${today})のほかの実行: $n"
+          if [ "$n" = "0" ]; then echo go=true >> "$GITHUB_OUTPUT"; else echo go=false >> "$GITHUB_OUTPUT"; fi
   morning:
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 340
     steps:
@@ -29,8 +46,8 @@ jobs:
           git commit -m "オッズの差 1分前の記録 morning"
           for i in 1 2 3 4 5; do git pull --rebase origin odds-app && git push origin HEAD:odds-app && break; sleep $((i*7)); done
   afternoon:
-    needs: morning
-    if: always()
+    needs: [gate, morning]
+    if: always() && needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 340
     steps:
@@ -52,8 +69,8 @@ jobs:
           git commit -m "オッズの差 1分前の記録 afternoon"
           for i in 1 2 3 4 5; do git pull --rebase origin odds-app && git push origin HEAD:odds-app && break; sleep $((i*7)); done
   night:
-    needs: afternoon
-    if: always()
+    needs: [gate, afternoon]
+    if: always() && needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 340
     steps:
