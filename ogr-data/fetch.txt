@@ -1,4 +1,2 @@
-https://www.boatrace.jp/owpc/pc/data/racersearch/profile?toban=5368
-https://www.boatrace.jp/owpc/pc/data/racersearch/season?toban=5368
-https://www.boatrace.jp/owpc/pc/data/racersearch/back3?toban=5368
-# 8
+https://www.boatrace.jp/owpc/pc/extra/data/download.html
+# 9
