@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '10.0'
+  const VERSION = '10.1'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -1401,10 +1401,10 @@ ${rows.length ? rows.map((x) => {
   function buyHTML(rows) {
     if (!rows.length) return `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>オッズを読み込んでいます' : '2連単のオッズが出ているレースがまだありません。'}</div></section>`
     const bt = (k) => k.split(/[-=]/).map((n) => bn(n)).join(k.includes("=") ? "＝" : "")
-    return rows.slice(0, 60).map((x, i) => {
+    return `<div class="dim sm" style="margin:0 2px 8px">買い度の高い順に30レース。70点以上が「買い」です</div>` + rows.slice(0, 30).map((x, i) => {
       const b = x.buy, on = b.score >= 70
       return `<section class="card buy ${on ? 'on' : ''}">
-        <div class="byh"><div><div class="t1"><span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span> ${on ? '<span class="tg kt">買い</span>' : b.score >= 50 ? '<span class="tg sn">もう少し</span>' : ''}</div>
+        <div class="byh"><div><div class="t1"><span class="dim">${i + 1}.</span> <span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span> ${on ? '<span class="tg kt">買い</span>' : b.score >= 50 ? '<span class="tg sn">もう少し</span>' : ''}</div>
           <div class="t2">締切 ${x.deadline} ・ <span class="cd" data-dl="${x.dl}">--:--</span>${x.sc ? ` ・ 荒れ${x.sc.are}・堅い${x.sc.kata}` : ''}</div></div>
           <div class="bys ${on ? 'on' : ''}">${b.score}<small>点</small></div></div>
         ${b.list.length ? `<div class="byl">${b.list.map((t) => `<div class="byt"><span class="dim">${t.type}</span> ${bt(t.k)} <span>${f1(t.o)}倍</span> <span class="dim">+${Math.round((t.g - 1) * 100)}%</span> <b>${t.stake}円</b></div>`).join('')}<div class="dim sm">合計 ${b.total}円</div></div>` : '<div class="dim sm">+50%以上のズレはまだありません</div>'}
@@ -1431,7 +1431,7 @@ ${rows.length ? rows.map((x) => {
     const nAce = aceRows.length
     return `
 <div class="bar">
-  <div class="row">${chip('are-view', 'buy', `買い度${nBuy ? ' ' + nBuy : ''}`, mode === 'buy')}${chip('are-view', 'are', `荒れ ${ARE_TOP}`, mode === 'are')}${chip('are-view', 'kata', `堅い ${KATA_TOP}`, mode === 'kata')}${chip('are-view', 'ace', `コース巧者${nAce ? ' ' + nAce : ''}`, mode === 'ace')}${chip('are-view', 'pop', `人気のズレ${nPop ? ' ' + nPop : ''}`, mode === 'pop')}${chip('are-view', 'tilt', `チルト${nTilt ? ' ' + nTilt : ''}`, mode === 'tilt')}${chip('are-view', 'res', `結果${nRes ? ' ' + nRes : ''}`, mode === 'res')}</div>
+  <div class="row">${chip('are-view', 'buy', `オススメ 30${nBuy ? `（買い${nBuy}）` : ''}`, mode === 'buy')}${chip('are-view', 'are', `荒れ ${ARE_TOP}`, mode === 'are')}${chip('are-view', 'kata', `堅い ${KATA_TOP}`, mode === 'kata')}${chip('are-view', 'ace', `コース巧者${nAce ? ' ' + nAce : ''}`, mode === 'ace')}${chip('are-view', 'pop', `人気のズレ${nPop ? ' ' + nPop : ''}`, mode === 'pop')}${chip('are-view', 'tilt', `チルト${nTilt ? ' ' + nTilt : ''}`, mode === 'tilt')}${chip('are-view', 'res', `結果${nRes ? ' ' + nRes : ''}`, mode === 'res')}</div>
   ${mode === 'are' || mode === 'kata' || mode === 'buy' ? `<div class="row"><span class="lbl">並び</span>${chip('sort', 'score', '点数順', S.sort !== 'time')}${chip('sort', 'time', '締切順', S.sort === 'time')}${mode === 'are' ? chip('combo', S.combo ? '0' : '1', 'コンボありだけ', !!S.combo) : ''}</div>` : ''}
 </div>
 <div class="stat"><span>${esc(ar.status || '')}</span><span>${mode !== 'res' && list.length ? `残り ${list.length}レース` : ''}</span></div>${prog}
