@@ -31,7 +31,7 @@ jobs:
                    [ -f ogr-data/official/$kind/$kind$s.txt ] && continue
                    curl -sfL -A "$UA" https://www1.mbrace.or.jp/od2/$kind/$y$m/$lk$s.lzh -o /tmp/$lk$s.lzh || { echo "no $kind $d"; continue; }
                    (cd /tmp && rm -f ${kind}${s}.TXT ${lk}${s}.txt && lha -xqf $lk$s.lzh)
-                   src=$(cd /tmp && ls | grep -i "^${kind}${s}\.txt$" | head -1); [ -n "$src" ] && nkf -w /tmp/$src > ogr-data/official/$kind/$kind$s.txt
+                   src=$(cd /tmp && ls | grep -i "^${kind}${s}\.txt$" | head -1); [ -n "$src" ] && nkf -w -x /tmp/$src > ogr-data/official/$kind/$kind$s.txt
                    sleep 1; done;;
             esac
           done < <(grep -v '^#' ogr-data/official-request.txt)
