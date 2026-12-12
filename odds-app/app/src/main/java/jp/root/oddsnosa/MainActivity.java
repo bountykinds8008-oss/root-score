@@ -102,11 +102,17 @@ public class MainActivity extends Activity {
     private void openTeleboat(String json) {
         if (json != null && json.length() > 2) {
             if (!canOverlay()) {
-                Toast.makeText(this, "最初の1回だけ：「オッズの差」をオンにして戻ってください（買い目の吹き出しを出すため）", Toast.LENGTH_LONG).show();
-                try {
-                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
-                    return;
-                } catch (Exception ignored) {}
+                // 吹き出しの許可がなくても、テレボートは必ず開く（設定画面に行くのは最初の1回だけ）
+                android.content.SharedPreferences sp = getSharedPreferences("ogr", MODE_PRIVATE);
+                if (!sp.getBoolean("askedOverlay", false)) {
+                    sp.edit().putBoolean("askedOverlay", true).apply();
+                    Toast.makeText(this, "吹き出しを出すには「他のアプリの上に重ねて表示」をオンにしてください", Toast.LENGTH_LONG).show();
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+                        return;
+                    } catch (Exception ignored) {}
+                }
+                Toast.makeText(this, "吹き出しはまだオフです（設定でオンにすると出ます）", Toast.LENGTH_SHORT).show();
             } else {
                 showBubble(json);
             }
