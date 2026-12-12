@@ -938,6 +938,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
   }
 
   function ring() {
+    try { if (window.parent && window.parent !== window) window.parent.postMessage({ king: 'alert' }, '*') } catch (e) {}   // KING競艇の中で動いているとき
     beep(true)
     try { navigator.vibrate && navigator.vibrate([600, 150, 600, 150, 600, 150, 900]) } catch (e) {}
   }
