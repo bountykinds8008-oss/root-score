@@ -32,8 +32,8 @@ def schedule(hd):
 def snap(hd, rc):
     q = f"rno={rc['r']}&jcd={rc['jcd']}&hd={hd}"
     t0 = time.time()
-    with ThreadPoolExecutor(5) as ex:
-        h2, h3t, h3f, htf, hk = ex.map(lambda p: sim.get(f'{sim.BASE}/{p}?{q}'), ['odds2tf', 'odds3t', 'odds3f', 'oddstf', 'oddsk'])
+    with ThreadPoolExecutor(6) as ex:
+        h2, h3t, h3f, htf, hk, hb = ex.map(lambda p: sim.get(f'{sim.BASE}/{p}?{q}'), ['odds2tf', 'odds3t', 'odds3f', 'oddstf', 'oddsk', 'beforeinfo'])
     if '該当レースは中止' in h2: return None
     exa, qu = sim.parse2(h2); tri = sim.parse3(h3t, True); trio = sim.parse3(h3f, False)
     if not exa or not tri: return None
@@ -42,7 +42,19 @@ def snap(hd, rc):
     return {'v': rc['v'], 'r': rc['r'], 'jcd': rc['jcd'], 'dl': rc['dl'], 'at': round(t0), 'before': round(rc['dl'] - time.time()),
             'upd': re.sub(r'<[^>]+>|\s', '', m.group(1)) if m else '', 'bets': bets,
             # 3分前・1分前のオッズを全部残す（単勝・複勝・拡連複のズレを、買う時点のオッズで確かめるため）
+            'wx': weather(hb),
             'odds': {'ex': exa, 'tri': tri, 'tan': ext.parse_tf(htf)[0], 'fuku': ext.parse_tf(htf)[1], 'wide': ext.parse_wide(hk)}}
+
+def weather(h):
+    # 直前情報の風・波・天気（風向きの番号は公式サイトの is-windN。季節や風で成績が変わるかを後で確かめるため）
+    def f(pat):
+        m = re.search(pat, h)
+        return m.group(1) if m else None
+    num_ = lambda v: float(re.sub(r'[^\d.]', '', v)) if v and re.sub(r'[^\d.]', '', v) else None
+    return {'wind': num_(f(r'is-wind">[\s\S]*?LabelData">([^<]*)<')),
+            'dir': int(f(r'is-windDirection">\s*<p class="weather1_bodyUnitImage\s*is-wind(\d+)"') or 0) or None,
+            'wave': num_(f(r'is-wave">[\s\S]*?LabelData">([^<]*)<')),
+            'sky': f(r'is-weather">[\s\S]*?LabelTitle">([^<]*)<')}
 
 def main():
     hd = now().strftime('%Y%m%d')
