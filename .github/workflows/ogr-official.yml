@@ -8,7 +8,7 @@ permissions: { contents: write }
 jobs:
   get:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
         with: { ref: odds-app }
@@ -22,6 +22,7 @@ jobs:
           grep -o 'href="[^"]*layout[^"]*"' /tmp/dl.html | head; grep -o 'href="[^"]*\.\(txt\|pdf\|html\)"' /tmp/dl.html | grep -i -e kibetsu -e layout | head
           curl -sL -A "$UA" https://www1.mbrace.or.jp/od2/K/dindex.html -o ogr-data/official/doc/K-index.html || true
           curl -sL -A "$UA" https://www1.mbrace.or.jp/od2/B/dindex.html -o ogr-data/official/doc/B-index.html || true
+          n=0
           while read kind arg; do
             case "$kind" in
               fan) f=fan$arg; [ -f ogr-data/official/fan/$f.txt ] && [ "$FORCE" != 1 ] && continue
@@ -32,6 +33,7 @@ jobs:
                    curl -sfL -A "$UA" https://www1.mbrace.or.jp/od2/$kind/$y$m/$lk$s.lzh -o /tmp/$lk$s.lzh || { echo "no $kind $d"; continue; }
                    (cd /tmp && rm -f ${kind}${s}.TXT ${lk}${s}.txt && lha -xqf $lk$s.lzh)
                    src=$(cd /tmp && ls | grep -i "^${kind}${s}\.txt$" | head -1); [ -n "$src" ] && nkf -w -x /tmp/$src > ogr-data/official/$kind/$kind$s.txt
+                   n=$((n+1)); if [ $((n % 60)) = 0 ]; then git config user.name ogr-official; git config user.email ogr-official@users.noreply.github.com; git add ogr-data/official && git commit -qm "公式ダウンロードデータ（途中）" && for i in 1 2 3; do git pull -q --rebase origin odds-app && git push -q origin HEAD:odds-app && break; sleep 5; done; fi
                    sleep 1; done;;
             esac
           done < <(grep -v '^#' ogr-data/official-request.txt)
