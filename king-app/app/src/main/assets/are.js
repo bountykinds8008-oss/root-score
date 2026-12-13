@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '10.7'
+  const VERSION = '10.8'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -118,6 +118,10 @@
       if (g >= 1.5) out.push({ type: '2連複', k: k2, o: qo, g, stake: 100 })
     }
     const ord = { '2連単': 0, '3連単': 1, '2連複': 2 }
+    // 1レース最大5点（ズレの大きい順。紐の上乗せは元の2連単が残るときだけ）
+    const top = out.filter((t) => !t.himo).sort((p, q) => q.g - p.g).slice(0, 5)
+    const keep = new Set(top.map((t) => t.type + t.k))
+    out.splice(0, out.length, ...top, ...out.filter((t) => t.himo && keep.has('2連単' + t.k.split('-').slice(0, 2).join('-'))))
     out.sort((p, q) => (ord[p.type] - ord[q.type]) || q.g - p.g)
     const sc = best < 1.5 ? (best - 1) * 140 : 70 + ((best - 1.5) / 1.5) * 30
     return { score: Math.max(0, Math.min(100, Math.round(sc))), gap: best, list: out, total: out.reduce((t, y) => t + y.stake, 0) }
