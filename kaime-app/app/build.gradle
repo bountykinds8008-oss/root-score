@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'jp.root.kaime'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'jp.root.kaimedake'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        debug {
+            storeFile file('kaime.keystore')
+            storePassword 'kaimekaime'
+            keyAlias 'kaime'
+            keyPassword 'kaimekaime'
+        }
+    }
+    buildTypes { debug { signingConfig signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

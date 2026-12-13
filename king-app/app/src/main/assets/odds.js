@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '7.7'
+  const VERSION = '7.8'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -26,6 +26,9 @@
   let S = { ...DEF }
   try { S = { ...DEF, ...JSON.parse(localStorage.getItem('ogr_settings') || '{}') } } catch (e) {}
   const save = () => { try { localStorage.setItem('ogr_settings', JSON.stringify(S)) } catch (e) {} }
+  // 「買い目だけ」アプリ（Android.mode()==='simple'）：レース順に「買う目と金額」か「買わない」だけを出す
+  const SIMPLE = (() => { try { return !!(window.Android && window.Android.mode && window.Android.mode() === 'simple') || /[?&]simple/.test(location.search) } catch (e) { return false } })()
+  if (SIMPLE) { S.win = true; S.early = 3 }
 
   // ---------- 読み取り ----------
   const strip = (s) => s.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, '').trim()
@@ -670,7 +673,37 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
 <div class="note">払戻は100円あたりの配当×金額で計算しています。結果はレース終了の約8分後から取りに行きます。記録はこのスマホの中にだけ残ります。<br>v${VERSION}</div>
 <div id="ogr-toast" class="toast"></div>${alertHTML()}`
   }
+  function simpleHTML() {
+    const now = Date.now()
+    const box = (c) => c.split(/[-=]/).map((n) => `<span class="bt b${esc(n)}">${esc(n)}</span>`).join(`<span class="ar">${c.includes('=') ? '＝' : '→'}</span>`)
+    const nm = { '2連単': '2連単', '2連複': '2連複', '3連単': '3連単' }
+    const races = st.schedule.filter((r) => r.dl > now).sort((a, b) => a.dl - b.dl).slice(0, 24)
+    const rows = races.map((r) => {
+      const k = keyOf(r), res = st.results[k], mins = (r.dl - now) / 60e3
+      const head = `<div class="sh"><span class="venue">${esc(r.venue)}</span> <span class="rno">${r.rno}R</span><span class="dim">締切 ${r.deadline}</span><span class="cd" data-dl="${r.dl}">--:--</span></div>`
+      if (mins > SCAN_TO_MIN) return `<div class="srow wait">${head}<div class="sv dim">締切${SCAN_TO_MIN}分前から判定</div></div>`
+      if (!res || !res.gaps) return `<div class="srow wait">${head}<div class="sv dim"><span class="spin"></span>判定中</div></div>`
+      const ts = ticketsOf({ gs: hotOf(res) })
+      const fin = mins <= WIN.alertMin
+      if (!ts.length) return `<div class="srow ${fin ? 'no' : 'wait'}">${head}<div class="sv">${fin ? '<b class="nob">買わない</b>' : '<span class="dim">今のところ 買う目なし（締切3分前に決定）</span>'}</div></div>`
+      const total = ts.reduce((t, x) => t + x.stake, 0)
+      return `<section class="card sbuy ${fin ? 'fin' : ''}">${head}
+        <div class="sst">${fin ? '<b class="yes">買う</b>' : '<b class="pre">買う候補</b> <span class="dim">締切3分前に決定</span>'}<span class="stot">${ts.length}点・${total}円</span></div>
+        ${ts.map((t) => `<div class="stk2"><span class="stt">${nm[t.type] || t.type}</span><span class="stb">${box(t.combo)}</span><b class="sty">${t.stake}円</b></div>`).join('')}
+      </section>`
+    }).join('')
+    return `
+<header>
+  <div><h1>買い目だけ</h1><div class="brand">ODDS GAP ・ BUY LIST</div></div>
+  <div>${hasTB() ? '<button class="btn tbh" data-act="tb">テレボート</button>' : ''}<button class="btn primary" data-act="refresh"${st.busy ? ' disabled' : ''}>${st.busy ? '<span class="spin"></span>更新中' : '更新'}</button></div>
+</header>
+<div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${Math.max(0, Math.round((st.nextAt - now) / 1000))}秒`}</span></div>
+${rows || '<section class="card"><div class="muted">本日の残りレースはありません</div></section>'}
+<div class="note">締切順に並びます。締切3分前に「買う」か「買わない」が決まります。「買う」に出た目を、書いてある金額で買うだけです。<br>v${VERSION}</div>
+<div id="ogr-toast" class="toast"></div>${alertHTML()}`
+  }
   function bodyHTML() {
+    if (SIMPLE) return simpleHTML()
     if (st.view === 'day') return dayHTML()
     const now = Date.now()
     const manual = st.manual.filter((r) => !st.targets.some((t) => keyOf(t) === keyOf(r)))
@@ -705,6 +738,11 @@ ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}�
   }
 
   const CSS = `
+.srow{display:block;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.07)}.srow.wait{opacity:.7}
+.sh{display:flex;gap:8px;align-items:baseline}.sh .cd{margin-left:auto}.sv{margin-top:4px;font-size:15px}
+.nob{color:#ff7a7a;font-size:18px}.sbuy{border:2px solid rgba(255,200,80,.5)}.sbuy.fin{border-color:#3ddc97}
+.sst{display:flex;align-items:center;gap:8px;margin:6px 0}.yes{font-size:22px;color:#3ddc97}.pre{font-size:18px;color:#ffc850}.stot{margin-left:auto;font-weight:800}
+.stk2{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.07)}.stt{width:52px;color:var(--dim);font-size:13px}.stb{font-size:20px}.sty{margin-left:auto;font-size:20px;color:#3ddc97}
 :root{--bg:#0b0f14;--card:#141a22;--card2:#19212b;--line:#232c38;--ink:#e8edf2;--dim:#8a97a6;--hit:#3ddc97;--hitbg:rgba(61,220,151,.11);--warn:#ffb547;--cold:#7aa7ff;--coldbg:rgba(122,167,255,.09)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg)!important;color:var(--ink);font:15px/1.5 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
@@ -811,7 +849,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     const open = new Set([...document.querySelectorAll('details[open]')].map((d) => d.dataset.k))
     const y = window.scrollY
     if (!mounted) {
-      document.documentElement.innerHTML = `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>オッズの差</title><style>${CSS}</style></head><body></body>`
+      document.documentElement.innerHTML = `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${SIMPLE ? '買い目だけ' : 'オッズの差'}</title><style>${CSS}</style></head><body></body>`
       mounted = true
     }
     document.body.innerHTML = bodyHTML()
