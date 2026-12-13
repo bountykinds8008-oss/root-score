@@ -9,7 +9,7 @@ concurrency: { group: ogr-form, cancel-in-progress: false }
 jobs:
   form:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with: { ref: odds-app }
@@ -26,10 +26,12 @@ jobs:
             src=$(cd /tmp && ls | grep -i "^K${s}\.txt$" | head -1); [ -n "$src" ] && nkf -w -x /tmp/$src > ogr-data/official/K/K$s.txt
             sleep 1
           done
-      - name: 調子を計算
+      - name: 直前情報（展示ST）が無い日を集める
+        run: python ogr-data/beforeday.py || true
+      - name: 調子・型を計算
         run: python ogr-data/formjson.py
       - name: 保存
         run: |
           git config user.name ogr-form; git config user.email ogr-form@users.noreply.github.com
-          git add ogr-data/official/K ogr-data/racers/form.json && git commit -qm "選手の調子（直近30日）" || exit 0
+          git add ogr-data/official/K ogr-data/before ogr-data/racers/form.json && git commit -qm "選手の調子（直近30日）" || exit 0
           for i in 1 2 3 4 5; do git pull -q --rebase origin odds-app && git push -q origin HEAD:odds-app && break; sleep $((i*5)); done
