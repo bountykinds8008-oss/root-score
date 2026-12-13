@@ -5,12 +5,12 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '8.0'
+  const VERSION = '8.1'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
   const SCAN_TO_MIN = 6
-  const INTERVAL_SEC = 60
+  let INTERVAL_SEC = 60
   const MAX_ODDS = 150
   // 勝ちパターン（1ヶ月のシミュレーションで回収率127.6%）：2連単・+50%以上・150倍まで
   const WIN = { type: '2連単', th: 1.5, max: 150, alertMin: 3.5 }
@@ -28,7 +28,9 @@
   const save = () => { try { localStorage.setItem('ogr_settings', JSON.stringify(S)) } catch (e) {} }
   // 「ボートエッジ」アプリ（Android.mode()==='simple'）：レース順に「買う目と金額」か「買わない」だけを出す
   const SIMPLE = (() => { try { return !!(window.Android && window.Android.mode && window.Android.mode() === 'simple') || /[?&]simple/.test(location.search) } catch (e) { return false } })()
-  if (SIMPLE) { S.win = true; S.early = 3 }
+  // ボートエッジは締切1分前に決める（12/13 Taku決定）：30秒ごとに更新し、締切1分36秒前〜で「買う／買わない」を確定して知らせる
+  const ALERT_MIN = SIMPLE ? 1.6 : null
+  if (SIMPLE) { S.win = true; S.early = 3; INTERVAL_SEC = 30 }
 
   // ---------- 読み取り ----------
   const strip = (s) => s.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, '').trim()
@@ -696,8 +698,8 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
       if (mins > SCAN_TO_MIN) return `<div class="srow wait">${head}<div class="sv dim">締切${SCAN_TO_MIN}分前から判定</div></div>`
       if (!res || !res.gaps) return `<div class="srow wait">${head}<div class="sv dim"><span class="spin"></span>判定中</div></div>`
       const ts = ticketsOf({ gs: hotOf(res) })
-      const fin = mins <= WIN.alertMin
-      if (!ts.length) return `<div class="srow ${fin ? 'no' : 'wait'}">${head}<div class="sv">${fin ? '<b class="nob">買わない</b>' : '<span class="dim">今のところ 買う目なし（締切3分前に決定）</span>'}</div></div>`
+      const fin = mins <= ALERT_MIN
+      if (!ts.length) return `<div class="srow ${fin ? 'no' : 'wait'}">${head}<div class="sv">${fin ? '<b class="nob">買わない</b>' : '<span class="dim">今のところ 買う目なし（締切1分前に決定）</span>'}</div></div>`
       const total = ts.reduce((t, x) => t + x.stake, 0)
       return `<section class="card sbuy ${fin ? 'fin' : ''}">${head}
         <div class="sst">${fin ? '<b class="yes">買う</b>' : '<b class="pre">買う候補</b>'}${lvTag(levelOf(ts))}<span class="stot">${ts.length}点・${total}円</span></div>
@@ -711,7 +713,7 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
 </header>
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${Math.max(0, Math.round((st.nextAt - now) / 1000))}秒`}</span></div>
 ${rows || '<section class="card"><div class="muted">本日の残りレースはありません</div></section>'}
-<div class="note">締切順に並びます。締切3分前に「買う」か「買わない」が決まります。「買う」に出た目を、書いてある金額で買うだけです。<br>v${VERSION}</div>
+<div class="note">締切順に並びます。締切1分前に「買う」か「買わない」が決まり、音で知らせます。「買う」に出た目を、書いてある金額で買うだけです。<br>v${VERSION}</div>
 <div id="ogr-toast" class="toast"></div>${alertHTML()}`
   }
   function bodyHTML() {
@@ -962,7 +964,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
             for (const g of hotOf(res)) {
               const nk = `${keyOf(r)}|${g.type}|${g.combo}`
               if (notified.has(nk)) continue
-              if (S.win && mins > (S.early === 5 ? 5.5 : WIN.alertMin)) continue  // 勝ちパターンは締切3分前（または5分前）ごろまで待つ
+              if (S.win && mins > (ALERT_MIN || (S.early === 5 ? 5.5 : WIN.alertMin))) continue  // 勝ちパターンは締切3分前（または5分前）ごろまで待つ
               notified.add(nk); found.push({ r, g, boats: res.boats })
             }
           }
