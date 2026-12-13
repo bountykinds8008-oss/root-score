@@ -638,7 +638,7 @@
     const T = R0.data.types || {}
     const all = Object.values(T).reduce((a, x) => ({ n: a.n + x.n, hit: a.hit + x.hit, cost: a.cost + x.cost, back: a.back + x.back }), { n: 0, hit: 0, cost: 0, back: 0 })
     const line = (k, x) => { const roi = x.cost ? Math.round(x.back / x.cost * 1000) / 10 : 0, pl = x.back - x.cost; return `<div class="rpl"><span>${esc(k)}</span><span>${x.n}点・的中${x.hit}</span><b class="${roi >= 100 ? 'pos' : 'neg'}">${roi}%</b><span class="${pl >= 0 ? 'pos' : 'neg'}">${pl >= 0 ? '+' : ''}${yen(pl)}円</span></div>` }
-    const order = ['2連単', '2連複', '大口ズレ（試験中）', '単勝（試験中）', '複勝（試験中）']
+    const order = ['2連単', '2連複', '1号艇の上乗せ分', '大口ズレ（試験中）', '単勝（試験中）', '複勝（試験中）']
     return `<div class="sc big"><div class="sct">自動の記録（締切3分前のオッズで、勝ちパターンを全部買っていたら）</div>
       ${line('基本（2連単＋2連複）', ['2連単', '2連複'].reduce((a, k) => T[k] ? { n: a.n + T[k].n, hit: a.hit + T[k].hit, cost: a.cost + T[k].cost, back: a.back + T[k].back } : a, { n: 0, hit: 0, cost: 0, back: 0 }))}
       ${order.filter((k) => T[k]).map((k) => line(k, T[k])).join('')}

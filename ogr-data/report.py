@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+ONE_STRONG = {'04', '07', '08', '09', '17', '21', '23', '24'}
+
 def syn(os_):
     return 1 / sum(1 / o for o in os_) if os_ and all(os_) else 0
 
@@ -19,23 +21,17 @@ def build(data, snap='3'):
             t, k, o, g, pay = b['t'], b['k'], b['o'], b['r'], b.get('pay', 0)
             if t == '2連単' and g >= 1.5 and o <= 150:
                 a, c = k.split('-')
-                if a == '6' or c == '1': continue
-                if g >= 3: add('大口ズレ（試験中）', s, t, k, o, 100, pay); continue
+                if a == '6' or c == '1' or g >= 3: continue
                 st = 300 if g >= 2 else 200 if g >= 1.7 else 100
                 st = min(300, st + 100) if o <= 50 else 100
                 add('2連単', s, t, k, o, st, pay)
+                # 1号艇の上乗せ（12/13から）：頭1号艇で「1号艇が売れ方より勝つ8場」か「1号艇が展示1位」なら+100円
+                exh = s.get('exh') or {}
+                best = min(exh, key=exh.get) if len(exh) == 6 else None
+                if a == '1' and st < 300 and (s.get('jcd') in ONE_STRONG or best == '1'):
+                    add('1号艇の上乗せ分', s, t, k, o, 100, pay)
             elif t == '2連複' and g >= 1.5 and o <= 150 and '1' in k.replace('-', '=').split('='):
                 add('2連複', s, t, k.replace('-', '='), o, 100, pay)
-        od, pp = s.get('odds') or {}, s.get('pay') or {}
-        ex = od.get('ex') or {}
-        pt, pf = dict(map(tuple, pp.get('tan', []))), dict(map(tuple, pp.get('fuku', [])))
-        B = '123456'
-        for a, o in (od.get('tan') or {}).items():
-            sy = syn([ex.get(f'{a}-{x}') for x in B if x != a])
-            if sy and o / sy >= 1.5 and o <= 50: add('単勝（試験中）', s, '単勝', a, o, 100, pt.get(a, 0))
-        for a, rg in (od.get('fuku') or {}).items():
-            sy = syn([ex.get(f'{a}-{x}') for x in B if x != a] + [ex.get(f'{x}-{a}') for x in B if x != a])
-            if sy and rg[0] / sy >= 1.5: add('複勝（試験中）', s, '複勝', a, rg[0], 100, pf.get(a, 0))
     return {'hd': data.get('hd'), 'snap': snap, 'types': T, 'rows': rows}
 
 def write(path, data):

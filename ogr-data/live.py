@@ -43,7 +43,16 @@ def snap(hd, rc):
             'upd': re.sub(r'<[^>]+>|\s', '', m.group(1)) if m else '', 'bets': bets,
             # 3分前・1分前のオッズを全部残す（単勝・複勝・拡連複のズレを、買う時点のオッズで確かめるため）
             'wx': weather(hb),
+            # 展示タイム（1号艇が展示1位なら2連単+100円のルールを、毎日の成績で確かめるため）
+            'exh': before_ex(hb),
             'odds': {'ex': exa, 'tri': tri, 'tan': ext.parse_tf(htf)[0], 'fuku': ext.parse_tf(htf)[1], 'wide': ext.parse_wide(hk)}}
+
+def before_ex(h):
+    try:
+        import before
+        return before.parse(h)['ex']
+    except Exception:
+        return {}
 
 def weather(h):
     # 直前情報の風・波・天気（風向きの番号は公式サイトの is-windN。季節や風で成績が変わるかを後で確かめるため）
