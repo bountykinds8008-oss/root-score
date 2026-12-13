@@ -1,0 +1,35 @@
+name: 選手の調子（直近30日）を毎朝作る
+on:
+  schedule:
+    - cron: '37 21 * * *'   # 毎朝 6:37（日本時間）
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: ogr-form, cancel-in-progress: false }
+jobs:
+  form:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get install -y -q lhasa nkf >/dev/null
+      - name: 直近35日の競走成績（K）のうち、無い日を公式から取る
+        run: |
+          UA="Mozilla/5.0"; mkdir -p ogr-data/official/K
+          for i in $(seq 1 35); do d=$(TZ=Asia/Tokyo date -d "$i days ago" +%Y%m%d); y=${d:0:4}; m=${d:4:2}; dd=${d:6:2}; s=${y:2:2}$m$dd
+            [ -f ogr-data/official/K/K$s.txt ] && continue
+            curl -sfL -A "$UA" https://www1.mbrace.or.jp/od2/K/$y$m/k$s.lzh -o /tmp/k$s.lzh || { echo "no K $d"; continue; }
+            (cd /tmp && rm -f K$s.TXT k$s.txt && lha -xqf k$s.lzh)
+            src=$(cd /tmp && ls | grep -i "^K${s}\.txt$" | head -1); [ -n "$src" ] && nkf -w -x /tmp/$src > ogr-data/official/K/K$s.txt
+            sleep 1
+          done
+      - name: 調子を計算
+        run: python ogr-data/formjson.py
+      - name: 保存
+        run: |
+          git config user.name ogr-form; git config user.email ogr-form@users.noreply.github.com
+          git add ogr-data/official/K ogr-data/racers/form.json && git commit -qm "選手の調子（直近30日）" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin odds-app && git push -q origin HEAD:odds-app && break; sleep $((i*5)); done
