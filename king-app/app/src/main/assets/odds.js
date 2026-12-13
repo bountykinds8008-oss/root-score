@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '7.8'
+  const VERSION = '7.9'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -598,7 +598,7 @@
         <div class="tkr"><div class="tky ${t.stake > 100 ? 'up' : ''}">${t.stake}円</div><div class="tkc">${a.off[t.id] ? '買わない' : '✓ 買う'}</div></div>
       </div>`).join('')
     return `<div class="ov"><div class="ovc">
-      ${big ? '<div class="ovbig">大ズレあり</div>' : ''}<div class="ovt">買い目 ${st.alerts.length > 1 ? `<span class="dim">（このあと${st.alerts.length - 1}レース）</span>` : ''}</div>
+      <div class="ovlv">${lvTag(levelOf(ts))}</div>      ${big ? '<div class="ovbig">大ズレあり</div>' : ''}<div class="ovt">買い目 ${st.alerts.length > 1 ? `<span class="dim">（このあと${st.alerts.length - 1}レース）</span>` : ''}</div>
       <div class="ovv">${esc(r.venue)} ${r.rno}R</div>
       <div class="ovcd">締切まで <span class="cd" data-dl="${r.dl}">--:--</span></div>
       <div class="tks2">上から順に入れてください。押すと「買わない」に切り替わります</div>
@@ -673,6 +673,18 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
 <div class="note">払戻は100円あたりの配当×金額で計算しています。結果はレース終了の約8分後から取りに行きます。記録はこのスマホの中にだけ残ります。<br>v${VERSION}</div>
 <div id="ogr-toast" class="toast"></div>${alertHTML()}`
   }
+  // 重要度レベル（12/13）：過去2ヶ月のレースを「いちばん大きいズレ」と「50倍以下の2連単があるか」で分けた成績（11〜12月／10〜11月の回収率）
+  //   5 ズレ+100%以上・50倍以下あり 146%/176%（的中22〜30%） 4 ズレ+70〜100%・50倍超だけ 159%/154%
+  //   3 ズレ+50〜100%・50倍以下あり 約128%/120%  2 ズレ+100%以上・50倍超だけ 142%/107%  1 ズレ+50〜70%・50倍超だけ 137%/67%
+  const LV = { 5: '絶対買って', 4: 'ぜひ買って', 3: 'できれば買って', 2: '買っても買わなくても', 1: '楽しみたいなら' }
+  function levelOf(ts) {
+    const gs = ts.filter((t) => t.type !== '3連単' && t.g)
+    if (!gs.length) return 0
+    const bg = Math.max(...gs.map((t) => t.g.ratio)), low = gs.some((t) => t.type === '2連単' && t.odds <= 50)
+    if (low) return bg >= 2 ? 5 : 3
+    return bg >= 2 ? 2 : bg >= 1.7 ? 4 : 1
+  }
+  const lvTag = (n) => n ? `<span class="lv lv${n}">レベル${n}<small>${LV[n]}</small></span>` : ''
   function simpleHTML() {
     const now = Date.now()
     const box = (c) => c.split(/[-=]/).map((n) => `<span class="bt b${esc(n)}">${esc(n)}</span>`).join(`<span class="ar">${c.includes('=') ? '＝' : '→'}</span>`)
@@ -688,7 +700,7 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
       if (!ts.length) return `<div class="srow ${fin ? 'no' : 'wait'}">${head}<div class="sv">${fin ? '<b class="nob">買わない</b>' : '<span class="dim">今のところ 買う目なし（締切3分前に決定）</span>'}</div></div>`
       const total = ts.reduce((t, x) => t + x.stake, 0)
       return `<section class="card sbuy ${fin ? 'fin' : ''}">${head}
-        <div class="sst">${fin ? '<b class="yes">買う</b>' : '<b class="pre">買う候補</b> <span class="dim">締切3分前に決定</span>'}<span class="stot">${ts.length}点・${total}円</span></div>
+        <div class="sst">${fin ? '<b class="yes">買う</b>' : '<b class="pre">買う候補</b>'}${lvTag(levelOf(ts))}<span class="stot">${ts.length}点・${total}円</span></div>
         ${ts.map((t) => `<div class="stk2"><span class="stt">${nm[t.type] || t.type}</span><span class="stb">${box(t.combo)}</span><b class="sty">${t.stake}円</b></div>`).join('')}
       </section>`
     }).join('')
@@ -738,6 +750,8 @@ ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}�
   }
 
   const CSS = `
+.lv{display:inline-flex;flex-direction:column;align-items:center;padding:3px 10px;border-radius:10px;font-weight:900;font-size:16px;line-height:1.15;color:#0b0f14}.lv small{font-size:11px;font-weight:700}
+.lv5{background:#ff4d6d;color:#fff}.lv4{background:#ff9f43}.lv3{background:#ffd166}.lv2{background:#9ad0ff}.lv1{background:#c8ced6}.ovlv{text-align:center;margin-bottom:6px}.ovlv .lv{font-size:22px;padding:6px 16px}
 .srow{display:block;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.07)}.srow.wait{opacity:.7}
 .sh{display:flex;gap:8px;align-items:baseline}.sh .cd{margin-left:auto}.sv{margin-top:4px;font-size:15px}
 .nob{color:#ff7a7a;font-size:18px}.sbuy{border:2px solid rgba(255,200,80,.5)}.sbuy.fin{border-color:#3ddc97}
