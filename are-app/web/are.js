@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '10.4'
+  const VERSION = '10.5'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -1414,23 +1414,34 @@ ${rows.length ? rows.map((x) => {
   function buyHTML(rows) {
     if (!rows.length) return `<section class="card"><div class="muted">${ar.busy ? '<span class="spin"></span>オッズを読み込んでいます' : '2連単のオッズが出ているレースがまだありません。'}</div></section>`
     const bt = (k) => k.split(/[-=]/).map((n) => bn(n)).join(k.includes("=") ? "＝" : "")
-    return `<div class="dim sm" style="margin:0 2px 8px">買い度の高い順に30レース。70点以上が「買い」です</div>` + rows.slice(0, 30).map((x, i) => {
-      const b = x.buy, on = b.score >= 70
-      return `<section class="card buy ${on ? 'on' : ''}">
-        <div class="byh"><div><div class="t1"><span class="dim">${i + 1}.</span> <span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span> ${on ? '<span class="tg kt">買い</span>' : b.score >= 50 ? '<span class="tg sn">もう少し</span>' : ''}</div>
-          <div class="t2">締切 ${x.deadline} ・ <span class="cd" data-dl="${x.dl}">--:--</span>${x.sc ? ` ・ 荒れ${x.sc.are}・堅い${x.sc.kata}` : ''}</div></div>
-          <div class="bys ${on ? 'on' : ''}">${b.score}<small>点</small></div></div>
-        ${b.list.length ? `<div class="byl">${b.list.map((t) => `<div class="byt"><span class="dim">${t.type}${t.himo ? '（上乗せ・試験中）' : t.huge ? '（大口ズレ・試験中）' : ''}</span> ${bt(t.k)} <span>${f1(t.o)}倍</span> <span class="dim">+${Math.round((t.g - 1) * 100)}%</span> <b>${t.stake}円</b></div>`).join('')}<div class="dim sm">合計 ${b.total}円</div></div>` : '<div class="dim sm">+50%以上のズレはまだありません</div>'}
+    const ready = rows.filter((x) => x.buy.ready), wait = rows.filter((x) => !x.buy.ready)
+    const buys = ready.filter((x) => x.buy.score >= 70 && x.buy.list.length), skips = ready.filter((x) => !(x.buy.score >= 70 && x.buy.list.length))
+    const card = (x, i) => {
+      const b = x.buy
+      return `<section class="card buy on">
+        <div class="byh"><div><div class="t1"><span class="dim">${i + 1}.</span> <span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span> <span class="tg kt">買う</span></div>
+          <div class="t2">締切 ${x.deadline} ・ <span class="cd" data-dl="${x.dl}">--:--</span></div></div>
+          <div class="bys on">${b.score}<small>点</small></div></div>
+        <div class="byl">${b.list.map((t) => `<div class="byt"><span class="dim">${t.type}${t.himo ? '（試験中）' : t.huge ? '（試験中）' : ''}</span> <b class="bk">${bt(t.k)}</b> <span class="dim">${f1(t.o)}倍</span> <b>${t.stake}円</b></div>`).join('')}<div class="sm">合計 <b>${b.total}円</b></div></div>
       </section>`
-    }).join('') + `<div class="note">買い度＝このレースのオッズの差（ズレ）の大きさ。ズレ+50%で70点、+100%で80点、+200%で100点。70点以上が「買い」で、オッズの差アプリの勝ちパターン（2連単・2連複（1号艇入り）、+50%以上、150倍まで）に当たる目があるレースです。50〜69点は「もう少し」で、締切までにズレが広がれば買いになります。荒れ・堅いの点数は「レースの性格」で、もうかるかどうかとは別です。オッズは締切90分前から10分ごと、25分前から2分半ごとに更新します。</div>`
+    }
+    const line = (x, txt) => `<div class="byw"><span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span> <span class="dim">締切 ${x.deadline}</span><span class="dim r">${txt}</span></div>`
+    return `<div class="sm" style="margin:0 2px 8px">締切15分前になったレースだけ判定します。<b>「買う」に出た目を、書いてある金額で買うだけ</b>です</div>`
+      + (buys.length ? buys.slice(0, 30).map(card).join('') : `<section class="card"><div class="muted">今、買うレースはありません（締切15分以内のレースで、ズレ+50%以上の目がない）</div></section>`)
+      + (skips.length ? `<section class="card"><div class="st">見送り（ズレが足りない）</div>${skips.map((x) => line(x, `${x.buy.score}点`)).join('')}</section>` : '')
+      + (wait.length ? `<section class="card"><div class="st">判定待ち（締切15分前から判定）</div>${wait.slice(0, 20).map((x) => line(x, 'まだ')).join('')}</section>` : '')
+      + `<div class="note">点数＝オッズのズレの大きさ。ズレ+50%で70点、+100%で80点、+200%で100点。70点以上で「買う」。締切が近づくとオッズが動くので、締切直前にもう一度見てください。</div>`
   }
   function areHTML() {
     const now = Date.now()
     const mode = S.view
     const list = Object.values(ar.races).filter((x) => x.sc && !x.cancel && x.dl > now && x.list)
     for (const x of list) x.buy = buyOf(x)
-    const buyRows = list.filter((x) => x.buy).sort((a, b) => b.buy.score - a.buy.score || b.buy.gap - a.buy.gap || b.buy.total - a.buy.total)
-    const nBuy = buyRows.filter((x) => x.buy.score >= 70).length
+    // 締切15分前より前は売れ方が少なくズレが大きく出すぎるので判定しない（「判定待ち」で締切順に下へ）
+    const NEAR = 15 * 60e3
+    for (const x of list) if (x.buy) x.buy.ready = x.dl - now <= NEAR
+    const buyRows = list.filter((x) => x.buy).sort((a, b) => (b.buy.ready - a.buy.ready) || (a.buy.ready ? (b.buy.score - a.buy.score || b.buy.gap - a.buy.gap || b.buy.total - a.buy.total) : a.dl - b.dl))
+    const nBuy = buyRows.filter((x) => x.buy.ready && x.buy.score >= 70).length
     let sorted = mode === 'are' ? [...list].sort((a, b) => b.sc.are - a.sc.are).slice(0, ARE_TOP) : [...list].sort((a, b) => b.sc.kata - a.sc.kata).slice(0, KATA_TOP)
     if (mode === 'are' && S.combo) sorted = [...list].filter((x) => x.sc.combos && x.sc.combos.length).sort((a, b) => b.sc.are - a.sc.are).slice(0, ARE_TOP)
     if (S.sort === 'time') sorted = sorted.sort((a, b) => a.dl - b.dl)
@@ -1492,7 +1503,7 @@ ${areHTML()}
 .card.buy.on{border-color:rgba(61,220,151,.6)}
 .byh{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .bys{font-size:38px;font-weight:900;color:var(--dim);line-height:1}.bys small{font-size:13px}.bys.on{color:#3ddc97}
-.byl{margin-top:8px}.byt{display:flex;gap:8px;align-items:center;font-size:15px;padding:3px 0}.byt b{margin-left:auto;color:#3ddc97}
+.byl{margin-top:8px}.byw{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid rgba(255,255,255,.06)}.byw .r{margin-left:auto}.byt .bk{font-size:18px;color:inherit;margin-left:0}.byt{display:flex;gap:8px;align-items:center;font-size:15px;padding:3px 0}.byt b{margin-left:auto;color:#3ddc97}
 :root{--bg:#0b0f14;--card:#141a22;--card2:#19212b;--line:#232c38;--ink:#e8edf2;--dim:#8a97a6;--hit:#ff7a59;--hitbg:rgba(255,122,89,.11);--warn:#ffb547;--cold:#7aa7ff;--coldbg:rgba(122,167,255,.09)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg)!important;color:var(--ink);font:15px/1.5 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
