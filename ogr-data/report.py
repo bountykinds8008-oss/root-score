@@ -28,10 +28,13 @@ def build(data, snap='3'):
                 # 1号艇の上乗せ（12/13から）：頭1号艇で「1号艇が売れ方より勝つ8場」か「1号艇が展示1位」なら+100円
                 exh = s.get('exh') or {}
                 best = min(exh, key=exh.get) if len(exh) == 6 else None
+                if ((s.get('wx') or {}).get('wind') or 0) >= 5:
+                    add('風5m以上の上乗せ分', s, t, k, o, 100, pay)
                 if a == '1' and st < 300 and (s.get('jcd') in ONE_STRONG or best == '1'):
                     add('1号艇の上乗せ分', s, t, k, o, 100, pay)
             elif t == '2連複' and g >= 1.5 and o <= 150 and '1' in k.replace('-', '=').split('='):
                 add('2連複', s, t, k.replace('-', '='), o, 200 if g >= 2 else 100, pay)
+                if ((s.get('wx') or {}).get('wind') or 0) >= 5: add('風5m以上の上乗せ分', s, t, k.replace('-', '='), o, 100, pay)
     return {'hd': data.get('hd'), 'snap': snap, 'types': T, 'rows': rows}
 
 def write(path, data):

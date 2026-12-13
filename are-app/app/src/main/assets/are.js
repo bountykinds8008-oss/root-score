@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '10.8'
+  const VERSION = '10.9'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -100,6 +100,9 @@
       }
       // 1号艇の上乗せ（12/13から）：頭1号艇で「1号艇が売れ方より勝つ8場」か「1号艇が展示タイム1位」なら+100円（最大300円）
       if (a === '1' && (['04', '07', '08', '09', '17', '21', '23', '24'].includes(String(x.jcd)) || (exv.length === 6 && Object.keys(bi.ex).reduce((m, k) => (bi.ex[k] < bi.ex[m] ? k : m)) === '1'))) stake = Math.min(300, stake + 100)
+      // 12/13追加：風5m以上のレースと、2着がA級の2連単は+100円（最大300円）
+      if ((bi.wind || 0) >= 5) stake = Math.min(300, stake + 100)
+      if (B[b] && /^A/.test(B[b].cls)) stake = Math.min(300, stake + 100)
       out.push({ type: '2連単', k: pair, o: eo, g, stake, huge: g >= 3 })
       // 紐の上乗せ（試験中）：3着4艇の力（全国2連率＋モーター2連率の半分）の差が35以内なのに、1艇だけ兄弟の真ん中の2倍以上ついている3連単を100円
       const lg = ['1', '2', '3', '4', '5', '6'].filter((y) => y !== a && y !== b).map((y) => ({ y, o: tri[`${a}-${b}-${y}`], p: B[y] ? (B[y].g2 || 0) + (B[y].m2 || 0) * 0.5 : null }))
@@ -115,7 +118,7 @@
       if (!e1 || !e2 || qo > 150 || (a !== '1' && b !== '1')) continue
       const g = qo * (1 / e1 + 1 / e2)
       best = Math.max(best, Math.min(g, 3))
-      if (g >= 1.5) out.push({ type: '2連複', k: k2, o: qo, g, stake: g >= 2 ? 200 : 100 })   // ズレ+100%以上は200円（12/13）
+      if (g >= 1.5) out.push({ type: '2連複', k: k2, o: qo, g, stake: Math.min(300, (g >= 2 ? 200 : 100) + ((bi.wind || 0) >= 5 ? 100 : 0)) })   // ズレ+100%以上は200円（12/13）
     }
     const ord = { '2連単': 0, '3連単': 1, '2連複': 2 }
     // 1レース最大5点（ズレの大きい順。紐の上乗せは元の2連単が残るときだけ）

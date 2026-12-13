@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '8.2'
+  const VERSION = '8.3'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -309,6 +309,7 @@
     const med = v.length === 6 ? (v[2] + v[3]) / 2 : v[Math.floor(v.length / 2)]
     const out = Object.keys(ex).filter((b) => ex[b] >= med + 0.04 && (parts[b] || []).some((p) => /クランク|シリンダ|キャリボ|ピストン/.test(p)))
     if (v.length === 6) out.best = Object.keys(ex).reduce((m, b) => (ex[b] < ex[m] ? b : m))
+    const wm = html.match(/is-wind">[\s\S]*?LabelData">([^<]*)</); if (wm) out.wind = parseFloat(wm[1].replace(/[^\d.]/g, '')) || 0
     return out
   }
   // 1号艇の上乗せ（12/13から）：頭1号艇の2連単で「1号艇が売れ方より勝つ8場」か「1号艇が展示タイム1位」なら+100円（最大300円）
@@ -334,6 +335,11 @@
         g.one = ONE_STRONG.includes(r.jcd) ? '1号艇が売れ方より勝つ場' : '1号艇が展示1位'
         g.stake = Math.min(300, (g.stake || 100) + 100)
       }
+      // 12/13追加：風5m以上のレースのズレ目（184%/151%）と、2着がA級の2連単（145%/163%）は+100円（最大300円）
+      if (g.type === '2連複' && isQuin(g)) g.stake = g.ratio >= 2 ? 200 : 100
+      const ok = (g.type === '2連単' && !g.out && g.ratio >= 1.5) || (g.type === '2連複' && isQuin(g))
+      if (ok && weak.wind >= 5) { g.windUp = weak.wind; g.stake = Math.min(300, (g.stake || 100) + 100) }
+      if (ok && g.type === '2連単') { const b2 = g.combo.split('-')[1]; if (boats && boats[b2] && /^A/.test(boats[b2].c)) { g.a2 = boats[b2].c; g.stake = Math.min(300, (g.stake || 100) + 100) } }
     })
     // 単勝・複勝・拡連複（試験中）は12/13で外した：締切3分前の記録で2日続けて回収率5割台
     return { update: updateTime(h3t) || updateTime(h2), gaps, boats, at: Date.now() }
@@ -364,7 +370,7 @@
     // 1レース最大5点（ズレの大きい順）：2ヶ月とも利益が増えた（11〜12月 +223,730→+224,530円、10〜11月 +93,470→+96,820円）
     a.gs.slice().sort((p, q) => q.ratio - p.ratio).slice(0, 5).sort((p, q) => (p.type === q.type ? p.combo.localeCompare(q.combo) : (ord[p.type] ?? 9) - (ord[q.type] ?? 9))).forEach((g) => {
       if (g.why === 'ext') out.push({ id: `${g.type}|${g.combo}`, type: g.type, combo: g.combo, odds: g.odds, stake: 100, part: `${g.type}（試験中）`, g })
-      else if (g.type === '2連複') out.push({ id: `Q|${g.combo}`, type: '2連複', combo: g.combo, odds: g.odds, stake: g.ratio >= 2 ? 200 : 100, part: '2連複', g })   // ズレ+100%以上は200円（12/13）
+      else if (g.type === '2連複') out.push({ id: `Q|${g.combo}`, type: '2連複', combo: g.combo, odds: g.odds, stake: g.stake || (g.ratio >= 2 ? 200 : 100), part: '2連複', g })   // ズレ+100%以上は200円・風5m以上は+100円（12/13）
       else out.push({ id: `2|${g.combo}`, type: '2連単', combo: g.combo, odds: g.odds, stake: g.stake || 100, part: g.huge ? '大口ズレ（試験中）' : '基本', g })
     })
     a.gs.filter((g) => g.himo && g.type === '2連単' && out.some((t) => t.g === g)).sort((p, q) => p.himo.combo.localeCompare(q.himo.combo)).forEach((g) => {
@@ -590,7 +596,7 @@
     const big = a.gs.some((g) => g.ratio >= 2)
     const box = (c) => /^[1-6]$/.test(c) ? `<span class="bt b${esc(c)}">${esc(c)}</span>` : c.includes('=') ? c.split('=').map((n) => `<span class="bt b${esc(n)}">${esc(n)}</span>`).join('<span class="ar">＝</span>') : c.split('-').map((n) => `<span class="bt b${esc(n)}">${esc(n)}</span>`).join('<span class="ar">→</span>')
     const why0 = (g) => g.why === 'ext' ? `${g.ext}を合わせるより+${pct(g.ratio)}%高い${g.type === '単勝' ? '' : '（低い倍率で計算）'}` : g.why === 'quin' ? `2連単2点を合わせるより+${pct(g.ratio)}%高い` : g.why === 'huge' ? `ズレ+${pct(g.ratio)}%（大口ズレ・試験中）` : g.why === 'low' ? `+${pct(g.ratio)}%・50倍以下なので1段上げ` : g.why === 'high' ? `+${pct(g.ratio)}%・50倍超なので100円` : g.why === 'A' ? `人気先行のA級（${g.badA.map((x) => `${x}号艇`).join('・')}）を外した目` : g.why === 'gap' ? `ズレ+${pct(g.ratio)}%` : `+${pct(g.ratio)}%`
-    const why = (g) => why0(g) + (g.one ? `＋${g.one}で+100円` : '')
+    const why = (g) => why0(g) + (g.one ? `＋${g.one}で+100円` : '') + (g.windUp ? `＋風${g.windUp}mで+100円` : '') + (g.a2 ? `＋2着${g.a2}で+100円` : '')
     
     const rows = ts.map((t, i) => `
       <div class="tk ${a.off[t.id] ? 'off' : ''}" data-act="tk" data-id="${esc(t.id)}">
@@ -644,7 +650,7 @@
     const T = R0.data.types || {}
     const all = Object.values(T).reduce((a, x) => ({ n: a.n + x.n, hit: a.hit + x.hit, cost: a.cost + x.cost, back: a.back + x.back }), { n: 0, hit: 0, cost: 0, back: 0 })
     const line = (k, x) => { const roi = x.cost ? Math.round(x.back / x.cost * 1000) / 10 : 0, pl = x.back - x.cost; return `<div class="rpl"><span>${esc(k)}</span><span>${x.n}点・的中${x.hit}</span><b class="${roi >= 100 ? 'pos' : 'neg'}">${roi}%</b><span class="${pl >= 0 ? 'pos' : 'neg'}">${pl >= 0 ? '+' : ''}${yen(pl)}円</span></div>` }
-    const order = ['2連単', '2連複', '1号艇の上乗せ分', '大口ズレ（試験中）', '単勝（試験中）', '複勝（試験中）']
+    const order = ['2連単', '2連複', '1号艇の上乗せ分', '風5m以上の上乗せ分', '大口ズレ（試験中）', '単勝（試験中）', '複勝（試験中）']
     return `<div class="sc big"><div class="sct">自動の記録（締切3分前のオッズで、勝ちパターンを全部買っていたら）</div>
       ${line('基本（2連単＋2連複）', ['2連単', '2連複'].reduce((a, k) => T[k] ? { n: a.n + T[k].n, hit: a.hit + T[k].hit, cost: a.cost + T[k].cost, back: a.back + T[k].back } : a, { n: 0, hit: 0, cost: 0, back: 0 }))}
       ${order.filter((k) => T[k]).map((k) => line(k, T[k])).join('')}
