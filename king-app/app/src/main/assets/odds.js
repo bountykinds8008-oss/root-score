@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '8.3'
+  const VERSION = '8.4'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -341,6 +341,14 @@
       if (ok && weak.wind >= 5) { g.windUp = weak.wind; g.stake = Math.min(300, (g.stake || 100) + 100) }
       if (ok && g.type === '2連単') { const b2 = g.combo.split('-')[1]; if (boats && boats[b2] && /^A/.test(boats[b2].c)) { g.a2 = boats[b2].c; g.stake = Math.min(300, (g.stake || 100) + 100) } }
     })
+    // 12/13追加：同じ組で2連単と2連複の両方に+50%以上のズレがある「矛盾したズレ」は両方買わない（2ヶ月で2連単144点・的中1本、2連複25点・的中0本）
+    const qz = new Set(gaps.filter((g) => g.type === '2連複' && g.ratio >= 1.5).map((g) => g.combo.split(/[=-]/).sort().join('')))
+    const ez = new Set(gaps.filter((g) => g.type === '2連単' && g.ratio >= 1.5 && g.ratio < 3).map((g) => g.combo.split('-').sort().join('')))
+    gaps.forEach((g) => {
+      const k = g.combo.split(/[=-]/).sort().join('')
+      if (g.type === '2連単' && !g.out && g.ratio >= 1.5 && qz.has(k)) g.out = '2連複にも同じ組のズレ（矛盾）'
+      if (g.type === '2連複' && ez.has(k)) g.out = '2連単にも同じ組のズレ（矛盾）'
+    })
     // 単勝・複勝・拡連複（試験中）は12/13で外した：締切3分前の記録で2日続けて回収率5割台
     return { update: updateTime(h3t) || updateTime(h2), gaps, boats, at: Date.now() }
   }
@@ -519,7 +527,7 @@
   }
   // 勝ちパターン2（v7.0）：2連複のズレ。2連複 a=b が、2連単 a-b と b-a を合わせた倍率より+50%以上高く、
   //   1号艇を含み、150倍まで → 2連複を100円。2ヶ月とも113%（11〜12月 1,886点・的中214、10〜11月 1,195点・的中153）
-  const isQuin = (g) => g.type === '2連複' && g.ratio >= 1.5 && g.odds <= 150 && g.combo.split(/[=-]/).includes('1')
+  const isQuin = (g) => g.type === '2連複' && !g.out && g.ratio >= 1.5 && g.odds <= 150 && g.combo.split(/[=-]/).includes('1')
   const isWin = (g) => (g.type === WIN.type && g.ratio >= WIN.th && g.odds <= WIN.max && !g.out) || isQuin(g) || g.why === 'ext'
   // 1ヶ月のシミュレーションでは150倍を超える目は回収率78%だったので、ふだんは150倍までにしぼる（切り替え可）
   const hotOf = (res) => res.gaps.filter((g) => S.win ? isWin(g) : (typeOk(g) && g.ratio >= S.th && (!S.cap || g.odds <= MAX_ODDS))).sort((a, b) => b.ratio - a.ratio)

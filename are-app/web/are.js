@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '10.9'
+  const VERSION = '11.0'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -120,6 +120,10 @@
       best = Math.max(best, Math.min(g, 3))
       if (g >= 1.5) out.push({ type: '2連複', k: k2, o: qo, g, stake: Math.min(300, (g >= 2 ? 200 : 100) + ((bi.wind || 0) >= 5 ? 100 : 0)) })   // ズレ+100%以上は200円（12/13）
     }
+    // 12/13追加：同じ組で2連単と2連複の両方にズレ（矛盾したズレ）は両方買わない
+    const qzs = new Set(Object.entries(qu).filter(([k2, qo]) => { const [p, q] = k2.split('='); const e1 = ex[`${p}-${q}`], e2 = ex[`${q}-${p}`]; return e1 && e2 && qo * (1 / e1 + 1 / e2) >= 1.5 }).map(([k2]) => k2.split('=').sort().join('')))
+    const ezs = new Set(out.filter((t) => t.type === '2連単').map((t) => t.k.split('-').sort().join('')))
+    for (let i = out.length - 1; i >= 0; i--) { const t = out[i], kk = t.k.split(/[-=]/).slice(0, 2).sort().join(''); if ((t.type !== '2連複' && qzs.has(kk)) || (t.type === '2連複' && ezs.has(kk))) out.splice(i, 1) }
     const ord = { '2連単': 0, '3連単': 1, '2連複': 2 }
     // 1レース最大5点（ズレの大きい順。紐の上乗せは元の2連単が残るときだけ）
     const top = out.filter((t) => !t.himo).sort((p, q) => q.g - p.g).slice(0, 5)
