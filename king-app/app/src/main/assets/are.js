@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.6'
+  const VERSION = '11.7'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -111,11 +111,11 @@
         stake = eo <= 50 ? Math.min(300, Math.max(byA, byG) + 100) : 100
       }
       // 1号艇の上乗せ（12/13から）：頭1号艇で「1号艇が売れ方より勝つ8場」か「1号艇が展示タイム1位」なら+100円（最大300円）
-      if (a === '1' && (['04', '07', '08', '09', '17', '21', '23', '24'].includes(String(x.jcd)) || (exv.length === 6 && Object.keys(bi.ex).reduce((m, k) => (bi.ex[k] < bi.ex[m] ? k : m)) === '1'))) stake = Math.min(300, stake + 100)
+      if (a === '1' && (['04', '07', '08', '09', '17', '21', '23', '24'].includes(String(x.jcd)) || (exv.length === 6 && Object.keys(bi.ex).reduce((m, k) => (bi.ex[k] < bi.ex[m] ? k : m)) === '1'))) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)
       // 12/13追加：風5m以上のレースと、2着がA級の2連単は+100円（最大300円）
-      if ((bi.wind || 0) >= 5) stake = Math.min(300, stake + 100)
-      if (exRank(a) === 1) stake = Math.min(300, stake + 100)
-      if (mHit(a) || mHit(b)) stake = Math.min(300, stake + 100)   // 12/14：モーター30%未満なのに展示2位以内の艇入り
+      if ((bi.wind || 0) >= 5) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)
+      if (exRank(a) === 1) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)
+      if (mHit(a) || mHit(b)) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)   // 12/14：モーター30%未満なのに展示2位以内の艇入り
       out.push({ type: '2連単', k: pair, o: eo, g, stake, huge: g >= 3 })
       // 紐の上乗せ（試験中）：3着4艇の力（全国2連率＋モーター2連率の半分）の差が35以内なのに、1艇だけ兄弟の真ん中の2倍以上ついている3連単を100円
       const lg = ['1', '2', '3', '4', '5', '6'].filter((y) => y !== a && y !== b).map((y) => ({ y, o: tri[`${a}-${b}-${y}`], p: B[y] ? (B[y].g2 || 0) + (B[y].m2 || 0) * 0.5 : null }))
@@ -131,7 +131,7 @@
       if (!e1 || !e2 || qo > 150 || (a !== '1' && b !== '1')) continue
       const g = qo * (1 / e1 + 1 / e2)
       best = Math.max(best, Math.min(g, 3))
-      if (g >= 1.5) out.push({ type: '2連複', k: k2, o: qo, g, stake: Math.min(300, (g >= 2 ? 200 : 100) + ((bi.wind || 0) >= 5 ? 100 : 0)) })   // ズレ+100%以上は200円（12/13）
+      if (g >= 1.5) out.push({ type: '2連複', k: k2, o: qo, g, stake: Math.min(qo <= 50 ? 500 : 300, (g >= 2 ? 200 : 100) + ((bi.wind || 0) >= 5 ? 100 : 0)) })   // ズレ+100%以上は200円（12/13）
     }
     // 12/13追加：同じ組で2連単と2連複の両方にズレ（矛盾したズレ）は両方買わない
     const qzs = new Set(Object.entries(qu).filter(([k2, qo]) => { const [p, q] = k2.split('='); const e1 = ex[`${p}-${q}`], e2 = ex[`${q}-${p}`]; return e1 && e2 && qo * (1 / e1 + 1 / e2) >= 1.5 }).map(([k2]) => k2.split('=').sort().join('')))
@@ -143,7 +143,7 @@
     const keep = new Set(top.map((t) => t.type + t.k))
     out.splice(0, out.length, ...top, ...out.filter((t) => t.himo && keep.has('2連単' + t.k.split('-').slice(0, 2).join('-'))))
     // レベル5・4（ズレ+100%以上で50倍以下の2連単あり／ズレ+70〜100%で50倍超だけ）は+100円（最大300円）
-    { const gs = out.filter((t) => !t.himo); if (gs.length) { const bg = Math.max(...gs.map((t) => t.g)), low = gs.some((t) => t.type === '2連単' && t.o <= 50); const L = low ? (bg >= 2 ? 5 : 3) : (bg >= 2 ? 2 : bg >= 1.7 ? 4 : 1); if (L >= 4) gs.forEach((t) => { t.stake = Math.min(300, t.stake + 100) }) } }
+    { const gs = out.filter((t) => !t.himo); if (gs.length) { const bg = Math.max(...gs.map((t) => t.g)), low = gs.some((t) => t.type === '2連単' && t.o <= 50); const L = low ? (bg >= 2 ? 5 : 3) : (bg >= 2 ? 2 : bg >= 1.7 ? 4 : 1); if (L >= 4) gs.forEach((t) => { t.stake = Math.min(t.o <= 50 ? 500 : 300, t.stake + 100) }) } }
     out.sort((p, q) => (ord[p.type] - ord[q.type]) || q.g - p.g)
     const sc = best < 1.5 ? (best - 1) * 140 : 70 + ((best - 1.5) / 1.5) * 30
     return { score: Math.max(0, Math.min(100, Math.round(sc))), gap: best, list: out, total: out.reduce((t, y) => t + y.stake, 0) }

@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '9.0'
+  const VERSION = '9.1'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -319,6 +319,8 @@
   //   2ヶ月の試験：11〜12月 +175,250→+197,660円、10〜11月 +77,110→+75,900円（ほぼ横ばい）
   const ONE_STRONG = ['04', '07', '08', '09', '17', '21', '23', '24']   // 平和島・蒲郡・常滑・津・宮島・芦屋・唐津・大村
   const weakCache = {}
+  // 12/14：上乗せの上限は、50倍以下の目は500円、50倍超は300円（7〜12月の6ヶ月すべてで利益が増え、回収率129.1→130.7%）
+  const capOf = (o) => (o <= 50 ? 500 : 300)
   // 12/13追加：そのコースで「1着型」（1着率が平均の1.25倍超・2・3着率は平均未満）の選手が頭の2連単は外す
   //   2ヶ月：消した目の回収率 102%/72%（全体146%/132%）。利益 +386,310→+386,510円、+185,510→+202,910円
   let TYPE1 = null
@@ -344,17 +346,17 @@
       if (g.type === '2連単' && !g.out && weak.length) { const [a, b] = g.combo.split('-'); if (weak.includes(a) || weak.includes(b)) g.out = `大整備なのに展示が悪い（${[a, b].filter((x) => weak.includes(x)).join('・')}号艇）` }
       if (g.type === '2連単' && !g.out && g.combo[0] === '1' && g.ratio >= 1.5 && (ONE_STRONG.includes(r.jcd) || weak.best === '1')) {
         g.one = ONE_STRONG.includes(r.jcd) ? '1号艇が売れ方より勝つ場' : '1号艇が展示1位'
-        g.stake = Math.min(300, (g.stake || 100) + 100)
+        g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100)
       }
       // 12/13追加：風5m以上のレースのズレ目（184%/151%）と、2着がA級の2連単（145%/163%）は+100円（最大300円）
       if (g.type === '2連複' && isQuin(g)) g.stake = g.ratio >= 2 ? 200 : 100
       const ok = (g.type === '2連単' && !g.out && g.ratio >= 1.5) || (g.type === '2連複' && isQuin(g))
-      if (ok && weak.wind >= 5) { g.windUp = weak.wind; g.stake = Math.min(300, (g.stake || 100) + 100) }
+      if (ok && weak.wind >= 5) { g.windUp = weak.wind; g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100) }
       // 12/14追加（7〜12月で合格）：①頭が「展示番長」で今日の展示が5・6位なら外す（利益5/6・回収率5/6ヶ月で改善）②頭が今日の展示1位なら+100円（4/6・4/6）
       if (ok && g.type === '2連単' && weak.rank) {
         const a1 = g.combo[0], rk = weak.rank[a1], t1 = boats && boats[a1] && boats[a1].t
         if (rk >= 5 && t1 && BAN.has(t1)) { g.out = '展示番長で今日の展示が悪い'; g.stake = 100 }
-        else if (rk === 1) { g.exUp = true; g.stake = Math.min(300, (g.stake || 100) + 100) }
+        else if (rk === 1) { g.exUp = true; g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100) }
       }
       // 12/14追加（7〜12月で合格）：モーター2連率30%未満なのに今日の展示2位以内の艇を含む2連単は+100円。ただし大きな部品交換をした艇なら外す
       if (ok && g.type === '2連単' && !g.out && weak.rank && boats) {
@@ -363,7 +365,7 @@
         const big = (b) => hit(b) && ((weak.parts || {})[b] || []).some((x) => BIG.test(x))
         const ab = g.combo.split('-')
         if (ab.some(big)) { g.out = 'モーターが悪く大整備したのに展示だけ良い艇'; g.stake = 100 }
-        else if (ab.some(hit)) { g.motorUp = true; g.stake = Math.min(300, (g.stake || 100) + 100) }
+        else if (ab.some(hit)) { g.motorUp = true; g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100) }
       }
       // 12/14外した：2着A級の+100円、調子がA級並みのB1の+100円（6ヶ月の検証で、全部入りの中では回収率を下げる・上乗せ先の目が当たらない）
     })
@@ -412,7 +414,7 @@
       if (!out.some((t) => t.combo === g.himo.combo)) out.push({ id: `3|${g.himo.combo}`, type: '3連単', combo: g.himo.combo, odds: g.himo.odds, stake: 100, part: '上乗せ（試験中）', g })
     })
     // 12/13追加：レベル5・4のレースは2連単・2連複を+100円（最大300円）。2ヶ月とも回収率が上がった（143→146%、128→132%）
-    if (levelOf(out) >= 4) out.forEach((t) => { if (t.type !== '3連単') { t.stake = Math.min(300, t.stake + 100); t.lvUp = true } })
+    if (levelOf(out) >= 4) out.forEach((t) => { if (t.type !== '3連単') { t.stake = Math.min(capOf(t.odds), t.stake + 100); t.lvUp = true } })
     return out
   }
   function logAlert(a, bought) {
@@ -783,7 +785,7 @@ ${rows || '<section class="card"><div class="muted">本日の残りレースは�
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${left}秒`}</span></div>
 <div class="bar">
   <div class="row"><button class="chip win ${S.win ? 'on' : ''}" data-act="win">${S.win ? '★ 勝ちパターンだけ' : '☆ 勝ちパターンだけ'}</button>${S.win ? `<button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button><button class="chip" data-act="early">知らせる：${S.early === 5 ? '5分前（試験中）' : '3分前'}</button>` : ''}</div>
-  ${S.win ? `<div class="winline">2連単 ＋ 2連複（1号艇入り） ・ +50%以上 ・ 150倍まで ・ 締切${S.early === 5 ? '5' : '3'}分前ごろに、1レース分をまとめて大きく知らせます<br><span style="font-weight:400;color:var(--dim)">試験中：紐の力が近いのに1艇だけ2倍以上売れていない3連単を100円上乗せ　／　外す目：頭6号艇・頭B2・2着1号艇・大整備なのに展示が悪い艇の1・2着　／　頭1号艇で「1号艇が売れ方より勝つ8場」か「1号艇が展示1位」なら+100円　／　金額：50倍以下は100円＋（A級条件・ズレ+70%で+100円、ズレ+100%で+200円）・最大300円、50倍超は100円</span></div>` : `<div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip ${S.cap ? 'on' : ''}" data-act="cap">${S.cap ? '150倍まで' : '上限なし'}</button><button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
+  ${S.win ? `<div class="winline">2連単 ＋ 2連複（1号艇入り） ・ +50%以上 ・ 150倍まで ・ 締切${S.early === 5 ? '5' : '3'}分前ごろに、1レース分をまとめて大きく知らせます<br><span style="font-weight:400;color:var(--dim)">試験中：紐の力が近いのに1艇だけ2倍以上売れていない3連単を100円上乗せ　／　外す目：頭6号艇・頭B2・2着1号艇・大整備なのに展示が悪い艇の1・2着　／　頭1号艇で「1号艇が売れ方より勝つ8場」か「1号艇が展示1位」なら+100円　／　金額：50倍以下は100円＋（A級条件・ズレ+70%で+100円、ズレ+100%で+200円）・上乗せは50倍以下なら最大500円、50倍超は最大300円</span></div>` : `<div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip ${S.cap ? 'on' : ''}" data-act="cap">${S.cap ? '150倍まで' : '上限なし'}</button><button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
   <div class="row"><span class="lbl">基準</span>${[1.15, 1.3, 1.5, 2].map((v) => chip('th', v, `+${pct(v)}%`, Math.abs(S.th - v) < 1e-9)).join('')}</div>`}
 </div>
 ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}分前のレースはありません。締切${SCAN_TO_MIN}分前になると自動でチェックが始まります。下のレースを押すと、今すぐチェックできます。</div></section>`}
