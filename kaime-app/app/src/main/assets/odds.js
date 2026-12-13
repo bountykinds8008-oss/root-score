@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '8.7'
+  const VERSION = '8.8'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -348,8 +348,7 @@
       if (g.type === '2連複' && isQuin(g)) g.stake = g.ratio >= 2 ? 200 : 100
       const ok = (g.type === '2連単' && !g.out && g.ratio >= 1.5) || (g.type === '2連複' && isQuin(g))
       if (ok && weak.wind >= 5) { g.windUp = weak.wind; g.stake = Math.min(300, (g.stake || 100) + 100) }
-      if (ok && g.type === '2連単' && FORM && boats) { const a1 = g.combo[0], bt = boats[a1]; const fm = bt && bt.t && FORM[bt.t]; if (bt && bt.c === 'B1' && fm && fm[0] >= 0.45) { g.form = Math.round(fm[0] * 100); g.stake = Math.min(300, (g.stake || 100) + 100) } }
-      if (ok && g.type === '2連単') { const b2 = g.combo.split('-')[1]; if (boats && boats[b2] && /^A/.test(boats[b2].c)) { g.a2 = boats[b2].c; g.stake = Math.min(300, (g.stake || 100) + 100) } }
+      // 12/14外した：2着A級の+100円、調子がA級並みのB1の+100円（6ヶ月の検証で、全部入りの中では回収率を下げる・上乗せ先の目が当たらない）
     })
     if (TYPE1 && boats) gaps.forEach((g) => { if (g.type === '2連単' && !g.out) { const a = g.combo[0], t = boats[a] && boats[a].t; if (t && (TYPE1[t] || '').includes(a)) g.out = '頭が1着型の選手（人気しすぎ）' } })
     // 12/13追加：同じ組で2連単と2連複の両方に+50%以上のズレがある「矛盾したズレ」は両方買わない（2ヶ月で2連単144点・的中1本、2連複25点・的中0本）
