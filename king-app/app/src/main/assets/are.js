@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '10.6'
+  const VERSION = '10.7'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -98,6 +98,8 @@
         const byG = g >= 2 ? 300 : g >= 1.7 ? 200 : 100
         stake = eo <= 50 ? Math.min(300, Math.max(byA, byG) + 100) : 100
       }
+      // 1号艇の上乗せ（12/13から）：頭1号艇で「1号艇に強い8場」か「1号艇が展示タイム1位」なら+100円（最大300円）
+      if (a === '1' && (['04', '07', '08', '09', '17', '21', '23', '24'].includes(String(x.jcd)) || (exv.length === 6 && Object.keys(bi.ex).reduce((m, k) => (bi.ex[k] < bi.ex[m] ? k : m)) === '1'))) stake = Math.min(300, stake + 100)
       out.push({ type: '2連単', k: pair, o: eo, g, stake, huge: g >= 3 })
       // 紐の上乗せ（試験中）：3着4艇の力（全国2連率＋モーター2連率の半分）の差が35以内なのに、1艇だけ兄弟の真ん中の2倍以上ついている3連単を100円
       const lg = ['1', '2', '3', '4', '5', '6'].filter((y) => y !== a && y !== b).map((y) => ({ y, o: tri[`${a}-${b}-${y}`], p: B[y] ? (B[y].g2 || 0) + (B[y].m2 || 0) * 0.5 : null }))
