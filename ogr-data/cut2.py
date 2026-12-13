@@ -4,8 +4,11 @@ from pathlib import Path
 with contextlib.redirect_stdout(io.StringIO()):
     from oneboost import base, STRONG
 LANE = {'1': 0, '2': 0, '3': 0, '4': -5, '5': -10, '6': -15}
-def weak2(kind, B, ex, bi):
+def weak2(kind, B, ex, bi, T=None):
     if kind == 'none': return set()
+    if kind == 'head1':
+        import style23
+        return {b for b in '123456' if style23.typ((T or {}).get(b), int(b)) == '1着型'}
     if kind == 'market':   # 2連単の売れ方から見た2着以内の確率が低い2艇
         s = sum(1 / o for o in ex.values()); p = {b: 0 for b in '123456'}
         for k, o in ex.items(): p[k[0]] += 1 / o / s; p[k[2]] += 1 / o / s
@@ -32,7 +35,7 @@ def run(lo, hi, kind, mode):
             if not all(x in B for x in '123456'): continue
             bi = BI.get((r['j'], r['r'])) or {}; exv = bi.get('ex') or {}; best = min(exv, key=exv.get) if len(exv) == 6 else None
             rough = (bi.get('wind') or 0) >= 5
-            W = weak2(kind, B, ex, bi)
+            W = weak2(kind, B, ex, bi, r.get('t'))
             w2, wq = rs.get('2連単'), rs.get('2連複')
             Q = {}
             for k, qo in qu.items():
@@ -69,6 +72,6 @@ def run(lo, hi, kind, mode):
     return c, b, xc, xb, xh
 for name, lo, hi in [('11〜12月', '20261110', '20261210'), ('10〜11月', '20261010', '20261109')]:
     print(name)
-    for kind, mode in [('none', 'both'), ('market', 'both'), ('power', 'both'), ('power+lane', 'both'), ('power+lane+ex', 'both'), ('power+lane+ex', 'head')]:
+    for kind, mode in [('none', 'both'), ('head1', 'head'), ('market', 'both'), ('power', 'both'), ('power+lane', 'both'), ('power+lane+ex', 'both'), ('power+lane+ex', 'head')]:
         c, b, xc, xb, xh = run(lo, hi, kind, mode)
         print(f'  {kind}/{mode}: 利益{b-c:+,} 回収率{b/c*100:.1f}%  消した目{xc//100}点 的中{xh} 回収率{xb/max(xc,1)*100:.0f}%')

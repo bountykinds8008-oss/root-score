@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.1'
+  const VERSION = '11.2'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -72,6 +72,9 @@
   //   2連単：2連単 a-b が、3連単 a-b-x 4点を合わせた倍率より何%高いか（頭6号艇・頭B2・2着1号艇は外す・150倍まで）
   //   2連複：2連複 a=b が、2連単 a-b と b-a を合わせた倍率より何%高いか（1号艇を含む・150倍まで）
   //   点数＝ズレ+50%で70点。そこから上は+200%（3倍）で100点までゆるやかに上がる（以前は+72%で満点になり、上位がみな100点で差が出なかった）。金額はオッズの差と同じ考え方（50倍以下は1段上げ・最大300円、50倍超は100円）
+  // 12/13追加：そのコースで「1着型」の選手が頭の2連単は外す（ogr-data/racers/type1.json）
+  let TYPE1 = null
+  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/type1.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); TYPE1 = (await r.json()).d } catch (e) {} })()
   function buyOf(x) {
     const ex = x.ex || {}, qu = x.qu || {}, tri = x.tri || {}
     if (!Object.keys(ex).length || !Object.keys(tri).length) return null
@@ -90,6 +93,7 @@
       if (legs.some((o) => !o) || eo > 150) continue
       const g = eo * legs.reduce((t, o) => t + 1 / o, 0)
       if (a === '6' || b === '1' || (B[a] && B[a].cls === 'B2') || weak.includes(a) || weak.includes(b)) continue
+      if (TYPE1 && B[a] && B[a].toban && (TYPE1[B[a].toban] || '').includes(a)) continue
       best = Math.max(best, Math.min(g, 3))
       if (g < 1.5 || g >= 3) continue   // +200%以上（大口ズレ）は12/13で外した
       let stake = 100

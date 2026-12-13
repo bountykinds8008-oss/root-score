@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '8.5'
+  const VERSION = '8.6'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -222,7 +222,8 @@
       const cls = ((c[2].match(/>\s*(A1|A2|B1|B2)\s*</) || [])[1]) || ''
       const m = cellLines(c[6]).map((x) => parseFloat(x)).filter((x) => !isNaN(x))
       const g = cellLines(c[4]).map((x) => parseFloat(x)).filter((x) => !isNaN(x))
-      boats[b] = { c: cls, m2: m.length > 1 ? m[1] : 0, g2: g.length > 1 ? g[1] : 0 }
+      const tb4 = (c[2].match(/toban=(\d+)/) || [])[1] || ''
+      boats[b] = { c: cls, m2: m.length > 1 ? m[1] : 0, g2: g.length > 1 ? g[1] : 0, t: tb4 }
     }
     return Object.keys(boats).length >= 5 ? boats : null
   }
@@ -316,6 +317,10 @@
   //   2ヶ月の試験：11〜12月 +175,250→+197,660円、10〜11月 +77,110→+75,900円（ほぼ横ばい）
   const ONE_STRONG = ['04', '07', '08', '09', '17', '21', '23', '24']   // 平和島・蒲郡・常滑・津・宮島・芦屋・唐津・大村
   const weakCache = {}
+  // 12/13追加：そのコースで「1着型」（1着率が平均の1.25倍超・2・3着率は平均未満）の選手が頭の2連単は外す
+  //   2ヶ月：消した目の回収率 102%/72%（全体146%/132%）。利益 +386,310→+386,510円、+185,510→+202,910円
+  let TYPE1 = null
+  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/type1.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); TYPE1 = (await r.json()).d } catch (e) {} })()
   async function scanRace(r) {
     const q = `rno=${r.rno}&jcd=${r.jcd}&hd=${hd}`
     const boats = await boatsOf(r, q)
@@ -341,6 +346,7 @@
       if (ok && weak.wind >= 5) { g.windUp = weak.wind; g.stake = Math.min(300, (g.stake || 100) + 100) }
       if (ok && g.type === '2連単') { const b2 = g.combo.split('-')[1]; if (boats && boats[b2] && /^A/.test(boats[b2].c)) { g.a2 = boats[b2].c; g.stake = Math.min(300, (g.stake || 100) + 100) } }
     })
+    if (TYPE1 && boats) gaps.forEach((g) => { if (g.type === '2連単' && !g.out) { const a = g.combo[0], t = boats[a] && boats[a].t; if (t && (TYPE1[t] || '').includes(a)) g.out = '頭が1着型の選手（人気しすぎ）' } })
     // 12/13追加：同じ組で2連単と2連複の両方に+50%以上のズレがある「矛盾したズレ」は両方買わない（2ヶ月で2連単144点・的中1本、2連複25点・的中0本）
     const qz = new Set(gaps.filter((g) => g.type === '2連複' && g.ratio >= 1.5).map((g) => g.combo.split(/[=-]/).sort().join('')))
     const ez = new Set(gaps.filter((g) => g.type === '2連単' && g.ratio >= 1.5 && g.ratio < 3).map((g) => g.combo.split('-').sort().join('')))
