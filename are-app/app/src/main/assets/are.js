@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '10.3'
+  const VERSION = '10.4'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -71,7 +71,7 @@
   // ---------- 買い度（オッズの差の勝ちパターンで決める。70点以上＝買い） ----------
   //   2連単：2連単 a-b が、3連単 a-b-x 4点を合わせた倍率より何%高いか（頭6号艇・頭B2・2着1号艇は外す・150倍まで）
   //   2連複：2連複 a=b が、2連単 a-b と b-a を合わせた倍率より何%高いか（1号艇を含む・150倍まで）
-  //   点数＝ズレ×140（+50%で70点、+72%で100点）。金額はオッズの差と同じ考え方（50倍以下は1段上げ・最大300円、50倍超は100円）
+  //   点数＝ズレ+50%で70点。そこから上は+200%（3倍）で100点までゆるやかに上がる（以前は+72%で満点になり、上位がみな100点で差が出なかった）。金額はオッズの差と同じ考え方（50倍以下は1段上げ・最大300円、50倍超は100円）
   function buyOf(x) {
     const ex = x.ex || {}, qu = x.qu || {}, tri = x.tri || {}
     if (!Object.keys(ex).length || !Object.keys(tri).length) return null
@@ -117,7 +117,8 @@
     }
     const ord = { '2連単': 0, '3連単': 1, '2連複': 2 }
     out.sort((p, q) => (ord[p.type] - ord[q.type]) || q.g - p.g)
-    return { score: Math.max(0, Math.min(100, Math.round((best - 1) * 140))), list: out, total: out.reduce((t, y) => t + y.stake, 0) }
+    const sc = best < 1.5 ? (best - 1) * 140 : 70 + ((best - 1.5) / 1.5) * 30
+    return { score: Math.max(0, Math.min(100, Math.round(sc))), gap: best, list: out, total: out.reduce((t, y) => t + y.stake, 0) }
   }
   function parse3(html, ordered) {
     const t = tables(html)
@@ -1421,14 +1422,14 @@ ${rows.length ? rows.map((x) => {
           <div class="bys ${on ? 'on' : ''}">${b.score}<small>点</small></div></div>
         ${b.list.length ? `<div class="byl">${b.list.map((t) => `<div class="byt"><span class="dim">${t.type}${t.himo ? '（上乗せ・試験中）' : t.huge ? '（大口ズレ・試験中）' : ''}</span> ${bt(t.k)} <span>${f1(t.o)}倍</span> <span class="dim">+${Math.round((t.g - 1) * 100)}%</span> <b>${t.stake}円</b></div>`).join('')}<div class="dim sm">合計 ${b.total}円</div></div>` : '<div class="dim sm">+50%以上のズレはまだありません</div>'}
       </section>`
-    }).join('') + `<div class="note">買い度＝このレースのオッズの差（ズレ）の大きさ。70点以上が「買い」で、オッズの差アプリの勝ちパターン（2連単・2連複（1号艇入り）、+50%以上、150倍まで）に当たる目があるレースです。50〜69点は「もう少し」で、締切までにズレが広がれば買いになります。荒れ・堅いの点数は「レースの性格」で、もうかるかどうかとは別です。オッズは締切90分前から10分ごと、25分前から2分半ごとに更新します。</div>`
+    }).join('') + `<div class="note">買い度＝このレースのオッズの差（ズレ）の大きさ。ズレ+50%で70点、+100%で80点、+200%で100点。70点以上が「買い」で、オッズの差アプリの勝ちパターン（2連単・2連複（1号艇入り）、+50%以上、150倍まで）に当たる目があるレースです。50〜69点は「もう少し」で、締切までにズレが広がれば買いになります。荒れ・堅いの点数は「レースの性格」で、もうかるかどうかとは別です。オッズは締切90分前から10分ごと、25分前から2分半ごとに更新します。</div>`
   }
   function areHTML() {
     const now = Date.now()
     const mode = S.view
     const list = Object.values(ar.races).filter((x) => x.sc && !x.cancel && x.dl > now && x.list)
     for (const x of list) x.buy = buyOf(x)
-    const buyRows = list.filter((x) => x.buy).sort((a, b) => b.buy.score - a.buy.score)
+    const buyRows = list.filter((x) => x.buy).sort((a, b) => b.buy.score - a.buy.score || b.buy.gap - a.buy.gap || b.buy.total - a.buy.total)
     const nBuy = buyRows.filter((x) => x.buy.score >= 70).length
     let sorted = mode === 'are' ? [...list].sort((a, b) => b.sc.are - a.sc.are).slice(0, ARE_TOP) : [...list].sort((a, b) => b.sc.kata - a.sc.kata).slice(0, KATA_TOP)
     if (mode === 'are' && S.combo) sorted = [...list].filter((x) => x.sc.combos && x.sc.combos.length).sort((a, b) => b.sc.are - a.sc.are).slice(0, ARE_TOP)
