@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '8.4'
+  const VERSION = '8.5'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -384,6 +384,8 @@
     a.gs.filter((g) => g.himo && g.type === '2連単' && out.some((t) => t.g === g)).sort((p, q) => p.himo.combo.localeCompare(q.himo.combo)).forEach((g) => {
       if (!out.some((t) => t.combo === g.himo.combo)) out.push({ id: `3|${g.himo.combo}`, type: '3連単', combo: g.himo.combo, odds: g.himo.odds, stake: 100, part: '上乗せ（試験中）', g })
     })
+    // 12/13追加：レベル5・4のレースは2連単・2連複を+100円（最大300円）。2ヶ月とも回収率が上がった（143→146%、128→132%）
+    if (levelOf(out) >= 4) out.forEach((t) => { if (t.type !== '3連単') { t.stake = Math.min(300, t.stake + 100); t.lvUp = true } })
     return out
   }
   function logAlert(a, bought) {

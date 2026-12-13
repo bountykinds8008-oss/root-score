@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.0'
+  const VERSION = '11.1'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -129,6 +129,8 @@
     const top = out.filter((t) => !t.himo).sort((p, q) => q.g - p.g).slice(0, 5)
     const keep = new Set(top.map((t) => t.type + t.k))
     out.splice(0, out.length, ...top, ...out.filter((t) => t.himo && keep.has('2連単' + t.k.split('-').slice(0, 2).join('-'))))
+    // レベル5・4（ズレ+100%以上で50倍以下の2連単あり／ズレ+70〜100%で50倍超だけ）は+100円（最大300円）
+    { const gs = out.filter((t) => !t.himo); if (gs.length) { const bg = Math.max(...gs.map((t) => t.g)), low = gs.some((t) => t.type === '2連単' && t.o <= 50); const L = low ? (bg >= 2 ? 5 : 3) : (bg >= 2 ? 2 : bg >= 1.7 ? 4 : 1); if (L >= 4) gs.forEach((t) => { t.stake = Math.min(300, t.stake + 100) }) } }
     out.sort((p, q) => (ord[p.type] - ord[q.type]) || q.g - p.g)
     const sc = best < 1.5 ? (best - 1) * 140 : 70 + ((best - 1.5) / 1.5) * 30
     return { score: Math.max(0, Math.min(100, Math.round(sc))), gap: best, list: out, total: out.reduce((t, y) => t + y.stake, 0) }
