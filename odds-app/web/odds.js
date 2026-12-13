@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '8.8'
+  const VERSION = '8.9'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -310,6 +310,7 @@
     const med = v.length === 6 ? (v[2] + v[3]) / 2 : v[Math.floor(v.length / 2)]
     const out = Object.keys(ex).filter((b) => ex[b] >= med + 0.04 && (parts[b] || []).some((p) => /クランク|シリンダ|キャリボ|ピストン/.test(p)))
     if (v.length === 6) out.best = Object.keys(ex).reduce((m, b) => (ex[b] < ex[m] ? b : m))
+    if (v.length === 6) { const od = Object.keys(ex).sort((p, q) => ex[p] - ex[q]); out.rank = {}; od.forEach((b, i) => { out.rank[b] = i + 1 }) }
     const wm = html.match(/is-wind">[\s\S]*?LabelData">([^<]*)</); if (wm) out.wind = parseFloat(wm[1].replace(/[^\d.]/g, '')) || 0
     return out
   }
@@ -322,8 +323,8 @@
   let TYPE1 = null
   // 12/14追加：頭がB1で、直近30日の2連対率が45%以上（調子がA級並み）の2連単は+100円（最大300円）
   //   7〜12月の6ヶ月で、その目の回収率が全体を上回ったのは5ヶ月。1着の実際÷見立ても6ヶ月とも1.02〜1.14
-  let FORM = null
-  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); FORM = (await r.json()).d } catch (e) {} })()
+  let FORM = null, BAN = new Set()
+  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); const j = await r.json(); FORM = j.d; BAN = new Set(j.ban || []) } catch (e) {} })()
   ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/type1.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); TYPE1 = (await r.json()).d } catch (e) {} })()
   async function scanRace(r) {
     const q = `rno=${r.rno}&jcd=${r.jcd}&hd=${hd}`
@@ -348,6 +349,12 @@
       if (g.type === '2連複' && isQuin(g)) g.stake = g.ratio >= 2 ? 200 : 100
       const ok = (g.type === '2連単' && !g.out && g.ratio >= 1.5) || (g.type === '2連複' && isQuin(g))
       if (ok && weak.wind >= 5) { g.windUp = weak.wind; g.stake = Math.min(300, (g.stake || 100) + 100) }
+      // 12/14追加（7〜12月で合格）：①頭が「展示番長」で今日の展示が5・6位なら外す（利益5/6・回収率5/6ヶ月で改善）②頭が今日の展示1位なら+100円（4/6・4/6）
+      if (ok && g.type === '2連単' && weak.rank) {
+        const a1 = g.combo[0], rk = weak.rank[a1], t1 = boats && boats[a1] && boats[a1].t
+        if (rk >= 5 && t1 && BAN.has(t1)) { g.out = '展示番長で今日の展示が悪い'; g.stake = 100 }
+        else if (rk === 1) { g.exUp = true; g.stake = Math.min(300, (g.stake || 100) + 100) }
+      }
       // 12/14外した：2着A級の+100円、調子がA級並みのB1の+100円（6ヶ月の検証で、全部入りの中では回収率を下げる・上乗せ先の目が当たらない）
     })
     if (TYPE1 && boats) gaps.forEach((g) => { if (g.type === '2連単' && !g.out) { const a = g.combo[0], t = boats[a] && boats[a].t; if (t && (TYPE1[t] || '').includes(a)) g.out = '頭が1着型の選手（人気しすぎ）' } })
@@ -616,7 +623,7 @@
     const big = a.gs.some((g) => g.ratio >= 2)
     const box = (c) => /^[1-6]$/.test(c) ? `<span class="bt b${esc(c)}">${esc(c)}</span>` : c.includes('=') ? c.split('=').map((n) => `<span class="bt b${esc(n)}">${esc(n)}</span>`).join('<span class="ar">＝</span>') : c.split('-').map((n) => `<span class="bt b${esc(n)}">${esc(n)}</span>`).join('<span class="ar">→</span>')
     const why0 = (g) => g.why === 'ext' ? `${g.ext}を合わせるより+${pct(g.ratio)}%高い${g.type === '単勝' ? '' : '（低い倍率で計算）'}` : g.why === 'quin' ? `2連単2点を合わせるより+${pct(g.ratio)}%高い` : g.why === 'huge' ? `ズレ+${pct(g.ratio)}%（大口ズレ・試験中）` : g.why === 'low' ? `+${pct(g.ratio)}%・50倍以下なので1段上げ` : g.why === 'high' ? `+${pct(g.ratio)}%・50倍超なので100円` : g.why === 'A' ? `人気先行のA級（${g.badA.map((x) => `${x}号艇`).join('・')}）を外した目` : g.why === 'gap' ? `ズレ+${pct(g.ratio)}%` : `+${pct(g.ratio)}%`
-    const why = (g) => why0(g) + (g.one ? `＋${g.one}で+100円` : '') + (g.windUp ? `＋風${g.windUp}mで+100円` : '') + (g.a2 ? `＋2着${g.a2}で+100円` : '') + (g.form ? `＋調子がA級並みのB1（直近2連対${g.form}%）で+100円` : '')
+    const why = (g) => why0(g) + (g.one ? `＋${g.one}で+100円` : '') + (g.windUp ? `＋風${g.windUp}mで+100円` : '') + (g.a2 ? `＋2着${g.a2}で+100円` : '') + (g.exUp ? '＋頭が展示1位で+100円' : '')
     
     const rows = ts.map((t, i) => `
       <div class="tk ${a.off[t.id] ? 'off' : ''}" data-act="tk" data-id="${esc(t.id)}">
