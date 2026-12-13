@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '7.9'
+  const VERSION = '8.0'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -26,7 +26,7 @@
   let S = { ...DEF }
   try { S = { ...DEF, ...JSON.parse(localStorage.getItem('ogr_settings') || '{}') } } catch (e) {}
   const save = () => { try { localStorage.setItem('ogr_settings', JSON.stringify(S)) } catch (e) {} }
-  // 「買い目だけ」アプリ（Android.mode()==='simple'）：レース順に「買う目と金額」か「買わない」だけを出す
+  // 「ボートエッジ」アプリ（Android.mode()==='simple'）：レース順に「買う目と金額」か「買わない」だけを出す
   const SIMPLE = (() => { try { return !!(window.Android && window.Android.mode && window.Android.mode() === 'simple') || /[?&]simple/.test(location.search) } catch (e) { return false } })()
   if (SIMPLE) { S.win = true; S.early = 3 }
 
@@ -706,7 +706,7 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
     }).join('')
     return `
 <header>
-  <div><h1>買い目だけ</h1><div class="brand">ODDS GAP ・ BUY LIST</div></div>
+  <div><h1>ボートエッジ</h1><div class="brand">BOAT EDGE</div></div>
   <div>${hasTB() ? '<button class="btn tbh" data-act="tb">テレボート</button>' : ''}<button class="btn primary" data-act="refresh"${st.busy ? ' disabled' : ''}>${st.busy ? '<span class="spin"></span>更新中' : '更新'}</button></div>
 </header>
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${Math.max(0, Math.round((st.nextAt - now) / 1000))}秒`}</span></div>
@@ -863,7 +863,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     const open = new Set([...document.querySelectorAll('details[open]')].map((d) => d.dataset.k))
     const y = window.scrollY
     if (!mounted) {
-      document.documentElement.innerHTML = `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${SIMPLE ? '買い目だけ' : 'オッズの差'}</title><style>${CSS}</style></head><body></body>`
+      document.documentElement.innerHTML = `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${SIMPLE ? 'ボートエッジ' : 'オッズの差'}</title><style>${CSS}</style></head><body></body>`
       mounted = true
     }
     document.body.innerHTML = bodyHTML()

@@ -1,4 +1,4 @@
-name: build kaime-app
+name: build ボートエッジ
 on:
   push:
     branches: [odds-app]
@@ -20,11 +20,11 @@ jobs:
       - name: Build APK
         working-directory: kaime-app
         run: gradle assembleDebug --no-daemon
-      - run: cp kaime-app/app/build/outputs/apk/debug/app-debug.apk kaime.apk
+      - run: cp kaime-app/app/build/outputs/apk/debug/app-debug.apk BoatEdge.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: kaime-app
-          name: 買い目だけ アプリ
+          tag_name: boat-edge
+          name: ボートエッジ
           target_commitish: odds-app
           make_latest: false
-          files: kaime.apk
+          files: BoatEdge.apk
