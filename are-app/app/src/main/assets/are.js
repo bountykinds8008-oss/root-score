@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.2'
+  const VERSION = '11.3'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -74,6 +74,8 @@
   //   点数＝ズレ+50%で70点。そこから上は+200%（3倍）で100点までゆるやかに上がる（以前は+72%で満点になり、上位がみな100点で差が出なかった）。金額はオッズの差と同じ考え方（50倍以下は1段上げ・最大300円、50倍超は100円）
   // 12/13追加：そのコースで「1着型」の選手が頭の2連単は外す（ogr-data/racers/type1.json）
   let TYPE1 = null
+  let FORM = null   // 直近30日の2連対率（頭がB1で45%以上なら+100円、12/14）
+  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); FORM = (await r.json()).d } catch (e) {} })()
   ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/type1.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); TYPE1 = (await r.json()).d } catch (e) {} })()
   function buyOf(x) {
     const ex = x.ex || {}, qu = x.qu || {}, tri = x.tri || {}
@@ -107,6 +109,7 @@
       // 12/13追加：風5m以上のレースと、2着がA級の2連単は+100円（最大300円）
       if ((bi.wind || 0) >= 5) stake = Math.min(300, stake + 100)
       if (B[b] && /^A/.test(B[b].cls)) stake = Math.min(300, stake + 100)
+      if (FORM && B[a] && B[a].cls === 'B1' && B[a].toban && FORM[B[a].toban] && FORM[B[a].toban][0] >= 0.45) stake = Math.min(300, stake + 100)
       out.push({ type: '2連単', k: pair, o: eo, g, stake, huge: g >= 3 })
       // 紐の上乗せ（試験中）：3着4艇の力（全国2連率＋モーター2連率の半分）の差が35以内なのに、1艇だけ兄弟の真ん中の2倍以上ついている3連単を100円
       const lg = ['1', '2', '3', '4', '5', '6'].filter((y) => y !== a && y !== b).map((y) => ({ y, o: tri[`${a}-${b}-${y}`], p: B[y] ? (B[y].g2 || 0) + (B[y].m2 || 0) * 0.5 : null }))

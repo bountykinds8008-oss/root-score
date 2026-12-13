@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '8.6'
+  const VERSION = '8.7'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -320,6 +320,10 @@
   // 12/13追加：そのコースで「1着型」（1着率が平均の1.25倍超・2・3着率は平均未満）の選手が頭の2連単は外す
   //   2ヶ月：消した目の回収率 102%/72%（全体146%/132%）。利益 +386,310→+386,510円、+185,510→+202,910円
   let TYPE1 = null
+  // 12/14追加：頭がB1で、直近30日の2連対率が45%以上（調子がA級並み）の2連単は+100円（最大300円）
+  //   7〜12月の6ヶ月で、その目の回収率が全体を上回ったのは5ヶ月。1着の実際÷見立ても6ヶ月とも1.02〜1.14
+  let FORM = null
+  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); FORM = (await r.json()).d } catch (e) {} })()
   ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/type1.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); TYPE1 = (await r.json()).d } catch (e) {} })()
   async function scanRace(r) {
     const q = `rno=${r.rno}&jcd=${r.jcd}&hd=${hd}`
@@ -344,6 +348,7 @@
       if (g.type === '2連複' && isQuin(g)) g.stake = g.ratio >= 2 ? 200 : 100
       const ok = (g.type === '2連単' && !g.out && g.ratio >= 1.5) || (g.type === '2連複' && isQuin(g))
       if (ok && weak.wind >= 5) { g.windUp = weak.wind; g.stake = Math.min(300, (g.stake || 100) + 100) }
+      if (ok && g.type === '2連単' && FORM && boats) { const a1 = g.combo[0], bt = boats[a1]; const fm = bt && bt.t && FORM[bt.t]; if (bt && bt.c === 'B1' && fm && fm[0] >= 0.45) { g.form = Math.round(fm[0] * 100); g.stake = Math.min(300, (g.stake || 100) + 100) } }
       if (ok && g.type === '2連単') { const b2 = g.combo.split('-')[1]; if (boats && boats[b2] && /^A/.test(boats[b2].c)) { g.a2 = boats[b2].c; g.stake = Math.min(300, (g.stake || 100) + 100) } }
     })
     if (TYPE1 && boats) gaps.forEach((g) => { if (g.type === '2連単' && !g.out) { const a = g.combo[0], t = boats[a] && boats[a].t; if (t && (TYPE1[t] || '').includes(a)) g.out = '頭が1着型の選手（人気しすぎ）' } })
@@ -612,7 +617,7 @@
     const big = a.gs.some((g) => g.ratio >= 2)
     const box = (c) => /^[1-6]$/.test(c) ? `<span class="bt b${esc(c)}">${esc(c)}</span>` : c.includes('=') ? c.split('=').map((n) => `<span class="bt b${esc(n)}">${esc(n)}</span>`).join('<span class="ar">＝</span>') : c.split('-').map((n) => `<span class="bt b${esc(n)}">${esc(n)}</span>`).join('<span class="ar">→</span>')
     const why0 = (g) => g.why === 'ext' ? `${g.ext}を合わせるより+${pct(g.ratio)}%高い${g.type === '単勝' ? '' : '（低い倍率で計算）'}` : g.why === 'quin' ? `2連単2点を合わせるより+${pct(g.ratio)}%高い` : g.why === 'huge' ? `ズレ+${pct(g.ratio)}%（大口ズレ・試験中）` : g.why === 'low' ? `+${pct(g.ratio)}%・50倍以下なので1段上げ` : g.why === 'high' ? `+${pct(g.ratio)}%・50倍超なので100円` : g.why === 'A' ? `人気先行のA級（${g.badA.map((x) => `${x}号艇`).join('・')}）を外した目` : g.why === 'gap' ? `ズレ+${pct(g.ratio)}%` : `+${pct(g.ratio)}%`
-    const why = (g) => why0(g) + (g.one ? `＋${g.one}で+100円` : '') + (g.windUp ? `＋風${g.windUp}mで+100円` : '') + (g.a2 ? `＋2着${g.a2}で+100円` : '')
+    const why = (g) => why0(g) + (g.one ? `＋${g.one}で+100円` : '') + (g.windUp ? `＋風${g.windUp}mで+100円` : '') + (g.a2 ? `＋2着${g.a2}で+100円` : '') + (g.form ? `＋調子がA級並みのB1（直近2連対${g.form}%）で+100円` : '')
     
     const rows = ts.map((t, i) => `
       <div class="tk ${a.off[t.id] ? 'off' : ''}" data-act="tk" data-id="${esc(t.id)}">
