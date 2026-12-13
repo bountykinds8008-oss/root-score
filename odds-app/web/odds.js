@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '7.4'
+  const VERSION = '7.5'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -321,10 +321,7 @@
       judge(g, boats); himo(g, boats, trifecta)
       if (g.type === '2連単' && !g.out && weak.length) { const [a, b] = g.combo.split('-'); if (weak.includes(a) || weak.includes(b)) g.out = `大整備なのに展示が悪い（${[a, b].filter((x) => weak.includes(x)).join('・')}号艇）` }
     })
-    try {
-      const [htf, hk] = await Promise.all([get(`${BASE}/oddstf?${q}`), get(`${BASE}/oddsk?${q}`)])
-      extraGaps(parseTF(htf), parseWide(hk), exacta, trio).forEach((g) => gaps.push(g))
-    } catch (e) {}
+    // 単勝・複勝・拡連複（試験中）は12/13で外した：締切3分前の記録で2日続けて回収率5割台
     return { update: updateTime(h3t) || updateTime(h2), gaps, boats, at: Date.now() }
   }
 
@@ -468,7 +465,7 @@
     g.badA = boats ? Object.keys(boats).filter((x) => badA(boats, x)) : []
     // +200%以上は「大口ズレ（試験中）」：2ヶ月で17点・当たり0本だったが、数が少ないので100円で拾っておく
     g.huge = g.ratio >= 3
-    if (g.huge) { g.stake = 100; g.why = 'huge'; return }
+    if (g.huge) { g.stake = 100; g.why = 'huge'; g.out = 'ズレ+200%以上（大口ズレ・12/13で外した）'; return }
     // A級の条件と、ズレの大きさ（+70%以上で200円・+100%以上で300円）の、大きい方を使う
     //   2ヶ月とも利益が増えた形：11〜12月 +155,310→+161,860円、10〜11月 +25,220→+53,920円
     const byA = g.badA.length && !badA(boats, a) && !badA(boats, b) ? (g.ratio >= 2 ? 300 : 200) : 100
@@ -684,7 +681,7 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${left}秒`}</span></div>
 <div class="bar">
   <div class="row"><button class="chip win ${S.win ? 'on' : ''}" data-act="win">${S.win ? '★ 勝ちパターンだけ' : '☆ 勝ちパターンだけ'}</button>${S.win ? `<button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button><button class="chip" data-act="early">知らせる：${S.early === 5 ? '5分前（試験中）' : '3分前'}</button>` : ''}</div>
-  ${S.win ? `<div class="winline">2連単 ＋ 2連複（1号艇入り） ＋ 試験中：単勝・複勝・拡連複 ・ +50%以上 ・ 150倍まで ・ 締切${S.early === 5 ? '5' : '3'}分前ごろに、1レース分をまとめて大きく知らせます<br><span style="font-weight:400;color:var(--dim)">試験中：紐の力が近いのに1艇だけ2倍以上売れていない3連単を100円上乗せ　／　外す目：頭6号艇・頭B2・2着1号艇・大整備なのに展示が悪い艇の1・2着　／　試験中：ズレ+200%以上は大口ズレとして100円　／　金額：50倍以下は100円＋（A級条件・ズレ+70%で+100円、ズレ+100%で+200円）・最大300円、50倍超は100円</span></div>` : `<div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip ${S.cap ? 'on' : ''}" data-act="cap">${S.cap ? '150倍まで' : '上限なし'}</button><button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
+  ${S.win ? `<div class="winline">2連単 ＋ 2連複（1号艇入り） ・ +50%以上 ・ 150倍まで ・ 締切${S.early === 5 ? '5' : '3'}分前ごろに、1レース分をまとめて大きく知らせます<br><span style="font-weight:400;color:var(--dim)">試験中：紐の力が近いのに1艇だけ2倍以上売れていない3連単を100円上乗せ　／　外す目：頭6号艇・頭B2・2着1号艇・大整備なのに展示が悪い艇の1・2着　／　金額：50倍以下は100円＋（A級条件・ズレ+70%で+100円、ズレ+100%で+200円）・最大300円、50倍超は100円</span></div>` : `<div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip ${S.cap ? 'on' : ''}" data-act="cap">${S.cap ? '150倍まで' : '上限なし'}</button><button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
   <div class="row"><span class="lbl">基準</span>${[1.15, 1.3, 1.5, 2].map((v) => chip('th', v, `+${pct(v)}%`, Math.abs(S.th - v) < 1e-9)).join('')}</div>`}
 </div>
 ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}分前のレースはありません。締切${SCAN_TO_MIN}分前になると自動でチェックが始まります。下のレースを押すと、今すぐチェックできます。</div></section>`}

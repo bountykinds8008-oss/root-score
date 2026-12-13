@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '10.5'
+  const VERSION = '10.6'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -91,7 +91,7 @@
       const g = eo * legs.reduce((t, o) => t + 1 / o, 0)
       if (a === '6' || b === '1' || (B[a] && B[a].cls === 'B2') || weak.includes(a) || weak.includes(b)) continue
       best = Math.max(best, Math.min(g, 3))
-      if (g < 1.5) continue
+      if (g < 1.5 || g >= 3) continue   // +200%以上（大口ズレ）は12/13で外した
       let stake = 100
       if (g < 3) {
         const byA = hasBad && !badA(a) && !badA(b) ? (g >= 2 ? 300 : 200) : 100
