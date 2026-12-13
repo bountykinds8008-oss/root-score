@@ -78,8 +78,9 @@ def run(off, add=()):
                 M[mon][0] += 100 * u; M[mon][1] += t['p'] * u
     return M
 BASEOFF = {'a2', 'form'}   # 12/14に外したもの
+BASEADD = ()
 def compare(key, name):
-    A0 = run(BASEOFF); A1 = run(BASEOFF, (key,))
+    A0 = run(BASEOFF, BASEADD); A1 = run(BASEOFF, tuple(BASEADD) + (key,))
     mons = sorted(A0)
     pu = sum(1 for m in mons if (A1[m][1] - A1[m][0]) > (A0[m][1] - A0[m][0]))
     ru = sum(1 for m in mons if A1[m][1] / A1[m][0] > A0[m][1] / A0[m][0])

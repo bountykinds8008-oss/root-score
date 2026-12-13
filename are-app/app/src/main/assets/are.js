@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.5'
+  const VERSION = '11.6'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -99,6 +99,9 @@
       // 12/14追加：頭が展示番長で今日の展示5・6位なら外す／頭が今日の展示1位なら+100円（下で）
       const exRank = (k) => exv.length === 6 ? Object.keys(bi.ex).sort((p, q) => bi.ex[p] - bi.ex[q]).indexOf(k) + 1 : 0
       if (exRank(a) >= 5 && B[a] && B[a].toban && BAN.has(B[a].toban)) continue
+      const mHit = (k) => B[k] && B[k].m2 > 0 && B[k].m2 < 30 && exRank(k) >= 1 && exRank(k) <= 2
+      const mBig = (k) => mHit(k) && ((bi.parts || {})[k] || []).some((x) => /クランク|シリンダ|キャリボ|ピストン|リング|ギヤ|キャブ/.test(x))
+      if (mBig(a) || mBig(b)) continue   // 12/14：モーターが悪く大整備したのに展示だけ良い艇の目は外す
       best = Math.max(best, Math.min(g, 3))
       if (g < 1.5 || g >= 3) continue   // +200%以上（大口ズレ）は12/13で外した
       let stake = 100
@@ -112,6 +115,7 @@
       // 12/13追加：風5m以上のレースと、2着がA級の2連単は+100円（最大300円）
       if ((bi.wind || 0) >= 5) stake = Math.min(300, stake + 100)
       if (exRank(a) === 1) stake = Math.min(300, stake + 100)
+      if (mHit(a) || mHit(b)) stake = Math.min(300, stake + 100)   // 12/14：モーター30%未満なのに展示2位以内の艇入り
       out.push({ type: '2連単', k: pair, o: eo, g, stake, huge: g >= 3 })
       // 紐の上乗せ（試験中）：3着4艇の力（全国2連率＋モーター2連率の半分）の差が35以内なのに、1艇だけ兄弟の真ん中の2倍以上ついている3連単を100円
       const lg = ['1', '2', '3', '4', '5', '6'].filter((y) => y !== a && y !== b).map((y) => ({ y, o: tri[`${a}-${b}-${y}`], p: B[y] ? (B[y].g2 || 0) + (B[y].m2 || 0) * 0.5 : null }))
