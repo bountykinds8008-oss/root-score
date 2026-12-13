@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '9.1'
+  const VERSION = '9.2'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -326,8 +326,8 @@
   let TYPE1 = null
   // 12/14追加：頭がB1で、直近30日の2連対率が45%以上（調子がA級並み）の2連単は+100円（最大300円）
   //   7〜12月の6ヶ月で、その目の回収率が全体を上回ったのは5ヶ月。1着の実際÷見立ても6ヶ月とも1.02〜1.14
-  let FORM = null, BAN = new Set()
-  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); const j = await r.json(); FORM = j.d; BAN = new Set(j.ban || []) } catch (e) {} })()
+  let FORM = null, BAN = new Set(), FUMI = new Set(), HIKAE = new Set()
+  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); const j = await r.json(); FORM = j.d; BAN = new Set(j.ban || []); FUMI = new Set(j.fumi || []); HIKAE = new Set(j.hikae || []) } catch (e) {} })()
   ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/type1.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); TYPE1 = (await r.json()).d } catch (e) {} })()
   async function scanRace(r) {
     const q = `rno=${r.rno}&jcd=${r.jcd}&hd=${hd}`
@@ -357,6 +357,11 @@
         const a1 = g.combo[0], rk = weak.rank[a1], t1 = boats && boats[a1] && boats[a1].t
         if (rk >= 5 && t1 && BAN.has(t1)) { g.out = '展示番長で今日の展示が悪い'; g.stake = 100 }
         else if (rk === 1) { g.exUp = true; g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100) }
+      }
+      // 12/14追加（7〜12月で利益6/6・回収率6/6ヶ月改善）：頭が4〜6号艇で本番のスタートが展示より遅れがちな「控える型」、かつ内側の艇が「踏み込む型」なら外す
+      if (ok && g.type === '2連単' && !g.out && boats && '456'.includes(g.combo[0])) {
+        const a1 = g.combo[0], t1 = boats[a1] && boats[a1].t, ti = boats[String(+a1 - 1)] && boats[String(+a1 - 1)].t
+        if (t1 && ti && HIKAE.has(t1) && FUMI.has(ti)) { g.out = 'スタートを控える型で、内側が踏み込む型'; g.stake = 100 }
       }
       // 12/14追加（7〜12月で合格）：モーター2連率30%未満なのに今日の展示2位以内の艇を含む2連単は+100円。ただし大きな部品交換をした艇なら外す
       if (ok && g.type === '2連単' && !g.out && weak.rank && boats) {

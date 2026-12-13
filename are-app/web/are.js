@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.7'
+  const VERSION = '11.8'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -74,8 +74,8 @@
   //   点数＝ズレ+50%で70点。そこから上は+200%（3倍）で100点までゆるやかに上がる（以前は+72%で満点になり、上位がみな100点で差が出なかった）。金額はオッズの差と同じ考え方（50倍以下は1段上げ・最大300円、50倍超は100円）
   // 12/13追加：そのコースで「1着型」の選手が頭の2連単は外す（ogr-data/racers/type1.json）
   let TYPE1 = null
-  let FORM = null, BAN = new Set()   // 直近30日の2連対率（頭がB1で45%以上なら+100円、12/14）
-  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); const j = await r.json(); FORM = j.d; BAN = new Set(j.ban || []) } catch (e) {} })()
+  let FORM = null, BAN = new Set(), FUMI = new Set(), HIKAE = new Set()   // 直近30日の2連対率（頭がB1で45%以上なら+100円、12/14）
+  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); const j = await r.json(); FORM = j.d; BAN = new Set(j.ban || []); FUMI = new Set(j.fumi || []); HIKAE = new Set(j.hikae || []) } catch (e) {} })()
   ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/type1.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); TYPE1 = (await r.json()).d } catch (e) {} })()
   function buyOf(x) {
     const ex = x.ex || {}, qu = x.qu || {}, tri = x.tri || {}
@@ -101,7 +101,8 @@
       if (exRank(a) >= 5 && B[a] && B[a].toban && BAN.has(B[a].toban)) continue
       const mHit = (k) => B[k] && B[k].m2 > 0 && B[k].m2 < 30 && exRank(k) >= 1 && exRank(k) <= 2
       const mBig = (k) => mHit(k) && ((bi.parts || {})[k] || []).some((x) => /クランク|シリンダ|キャリボ|ピストン|リング|ギヤ|キャブ/.test(x))
-      if (mBig(a) || mBig(b)) continue   // 12/14：モーターが悪く大整備したのに展示だけ良い艇の目は外す
+      if (mBig(a) || mBig(b)) continue
+      if ('456'.includes(a) && B[a] && B[String(+a - 1)] && HIKAE.has(B[a].toban) && FUMI.has(B[String(+a - 1)].toban)) continue   // 12/14：控える型の頭で内側が踏み込む型   // 12/14：モーターが悪く大整備したのに展示だけ良い艇の目は外す
       best = Math.max(best, Math.min(g, 3))
       if (g < 1.5 || g >= 3) continue   // +200%以上（大口ズレ）は12/13で外した
       let stake = 100
