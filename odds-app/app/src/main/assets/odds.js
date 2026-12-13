@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '8.1'
+  const VERSION = '8.2'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -364,7 +364,7 @@
     // 1レース最大5点（ズレの大きい順）：2ヶ月とも利益が増えた（11〜12月 +223,730→+224,530円、10〜11月 +93,470→+96,820円）
     a.gs.slice().sort((p, q) => q.ratio - p.ratio).slice(0, 5).sort((p, q) => (p.type === q.type ? p.combo.localeCompare(q.combo) : (ord[p.type] ?? 9) - (ord[q.type] ?? 9))).forEach((g) => {
       if (g.why === 'ext') out.push({ id: `${g.type}|${g.combo}`, type: g.type, combo: g.combo, odds: g.odds, stake: 100, part: `${g.type}（試験中）`, g })
-      else if (g.type === '2連複') out.push({ id: `Q|${g.combo}`, type: '2連複', combo: g.combo, odds: g.odds, stake: 100, part: '2連複', g })
+      else if (g.type === '2連複') out.push({ id: `Q|${g.combo}`, type: '2連複', combo: g.combo, odds: g.odds, stake: g.ratio >= 2 ? 200 : 100, part: '2連複', g })   // ズレ+100%以上は200円（12/13）
       else out.push({ id: `2|${g.combo}`, type: '2連単', combo: g.combo, odds: g.odds, stake: g.stake || 100, part: g.huge ? '大口ズレ（試験中）' : '基本', g })
     })
     a.gs.filter((g) => g.himo && g.type === '2連単' && out.some((t) => t.g === g)).sort((p, q) => p.himo.combo.localeCompare(q.himo.combo)).forEach((g) => {

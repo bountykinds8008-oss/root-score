@@ -115,7 +115,7 @@
       if (!e1 || !e2 || qo > 150 || (a !== '1' && b !== '1')) continue
       const g = qo * (1 / e1 + 1 / e2)
       best = Math.max(best, Math.min(g, 3))
-      if (g >= 1.5) out.push({ type: '2連複', k: k2, o: qo, g, stake: 100 })
+      if (g >= 1.5) out.push({ type: '2連複', k: k2, o: qo, g, stake: g >= 2 ? 200 : 100 })   // ズレ+100%以上は200円（12/13）
     }
     const ord = { '2連単': 0, '3連単': 1, '2連複': 2 }
     // 1レース最大5点（ズレの大きい順。紐の上乗せは元の2連単が残るときだけ）

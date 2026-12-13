@@ -31,7 +31,7 @@ def build(data, snap='3'):
                 if a == '1' and st < 300 and (s.get('jcd') in ONE_STRONG or best == '1'):
                     add('1号艇の上乗せ分', s, t, k, o, 100, pay)
             elif t == '2連複' and g >= 1.5 and o <= 150 and '1' in k.replace('-', '=').split('='):
-                add('2連複', s, t, k.replace('-', '='), o, 100, pay)
+                add('2連複', s, t, k.replace('-', '='), o, 200 if g >= 2 else 100, pay)
     return {'hd': data.get('hd'), 'snap': snap, 'types': T, 'rows': rows}
 
 def write(path, data):
