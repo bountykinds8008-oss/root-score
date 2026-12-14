@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '9.8'
+  const VERSION = '9.9'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -767,16 +767,57 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
     return `
 <header>
   <div><h1>エッジ<small class="ot">オンザ</small>ボート</h1><div class="brand">EDGE <small class="ot">on the</small> BOAT</div></div>
-  <div>${hasTB() ? '<button class="btn tbh" data-act="tb">テレボート</button>' : ''}<button class="btn primary" data-act="refresh"${st.busy ? ' disabled' : ''}>${st.busy ? '<span class="spin"></span>更新中' : '更新'}</button></div>
+  <div><button class="btn tbh" data-act="rev">振り返り</button>${hasTB() ? '<button class="btn tbh" data-act="tb">テレボート</button>' : ''}<button class="btn primary" data-act="refresh"${st.busy ? ' disabled' : ''}>${st.busy ? '<span class="spin"></span>更新中' : '更新'}</button></div>
 </header>
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${Math.max(0, Math.round((st.nextAt - now) / 1000))}秒`}</span></div>
 ${today}
-${rows || '<section class="card"><div class="muted">本日の残りレースはありません</div></section>'}
+${rows || '<section class="card"><div class="muted">本日の残りレースはありません</div><button class="btn primary ssh" data-act="rev">今日の振り返りを見る</button></section>'}
 <button class="btn ghost ssh" data-act="share-app">このアプリを友達に送る</button>
 <div class="note">締切順に並びます。締切1分前に「買う」か「買わない」が決まり、音で知らせます。「買う」に出た目を、書いてある金額で買うだけです。<br>v${VERSION}</div>
 <div id="ogr-toast" class="toast"></div>${alertHTML()}`
   }
+  // ---------- 振り返り（レースが終わった後に、その日の成績とClaudeのひとことを見る。12/14） ----------
+  const NOTE = {}
+  async function loadNote(d) {
+    if (NOTE[d] && (NOTE[d].ok && d !== hd || Date.now() - NOTE[d].at < 10 * 60e3)) return
+    NOTE[d] = { ...(NOTE[d] || {}), at: Date.now() }
+    try { const r = await fetch(`https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/live/note-${d}.json?t=${Math.floor(Date.now() / 60e3)}`, { cache: 'no-store' }); if (r.ok) { NOTE[d] = { at: Date.now(), ok: true, data: await r.json() }; paint() } } catch (e) {}
+  }
+  function reviewHTML() {
+    const k = st.dayKey || hd
+    const days = []; for (let i = 0; i < 7; i++) { const t = new Date(Date.now() + 9 * 3600e3 - i * 864e5); days.push(`${t.getUTCFullYear()}${p2(t.getUTCMonth() + 1)}${p2(t.getUTCDate())}`) }
+    days.forEach((d) => loadRep(d)); loadNote(k)
+    const lbl = (d) => d === hd ? '今日' : `${+d.slice(4, 6)}/${+d.slice(6, 8)}`
+    const sumT = (T) => Object.values(T || {}).reduce((a, x) => ({ n: a.n + x.n, hit: a.hit + x.hit, cost: a.cost + x.cost, back: a.back + x.back }), { n: 0, hit: 0, cost: 0, back: 0 })
+    const roiOf = (x) => x && x.cost ? Math.round(x.back / x.cost * 1000) / 10 : null
+    const cell = (lab, x) => { const r = roiOf(x); return r == null ? `<div><span class="dim">${lab}</span><b class="dim">--</b><i>記録なし</i></div>` : `<div><span class="dim">${lab}</span><b class="${r >= 100 ? 'pos' : 'neg'}">${r}%</b><i>${x.back - x.cost >= 0 ? '+' : ''}${yen(x.back - x.cost)}円</i></div>` }
+    const line = (lab, x) => { const r = roiOf(x); return `<div class="rpl"><span>${esc(lab)}</span><span>${x.n}点・的中${x.hit}</span><b class="${r >= 100 ? 'pos' : 'neg'}">${r}%</b></div>` }
+    const R0 = REP[k], D = R0 && R0.ok ? R0.data : null, O = D && D.one
+    const N = NOTE[k] && NOTE[k].ok ? NOTE[k].data : null
+    // 7日間の合計（1分前）
+    const wk = days.map((d) => REP[d] && REP[d].ok && REP[d].data.one ? sumT(REP[d].data.one.types) : null).filter(Boolean)
+    const wsum = wk.reduce((a, x) => ({ n: a.n + x.n, hit: a.hit + x.hit, cost: a.cost + x.cost, back: a.back + x.back }), { n: 0, hit: 0, cost: 0, back: 0 })
+    // レースごと（1分前に選んだ目）
+    const byRace = {}
+    for (const x of (O && O.rows) || []) { if (x.kind !== '2連単' && x.kind !== '2連複') continue; const key = `${x.v} ${x.r}R`; (byRace[key] = byRace[key] || []).push(x) }
+    const races = Object.entries(byRace).map(([key, L]) => {
+      const cost = L.reduce((a, x) => a + x.y, 0), back = L.reduce((a, x) => a + x.p, 0)
+      return `<div class="lr"><div><b>${esc(key)}</b> <span class="dim">${L.map((x) => `${x.t === '2連複' ? '複' : ''}${esc(x.k.replace(/-/g, '→'))} ${x.y}円`).join('・')}</span></div><div class="lr2">${back ? `<b class="pos">的中 ${yen(back)}円</b>` : '<span class="neg">はずれ</span>'}<span class="dim">${yen(cost)}円</span></div></div>`
+    }).join('')
+    return `
+<header><div><h1>${lbl(k)}の振り返り</h1><div class="brand">REVIEW</div></div><div><button class="btn primary" data-act="main">◀ 戻る</button></div></header>
+<div class="row">${days.map((d) => `<button class="chip ${d === k ? 'on' : ''}" data-act="rev" data-d="${d}">${lbl(d)}</button>`).join('')}</div>
+<section class="card"><div class="sct">Claudeのひとこと</div>${N ? `<div class="cnote">${(N.text || []).map((t) => `<p>${esc(t)}</p>`).join('')}</div><div class="sm dim">${esc(N.at || '')}</div>` : `<div class="sm dim">${k === hd ? '毎晩23時ごろ、その日の結果を見て書きます。' : 'この日のひとことはありません。'}</div>`}</section>
+<section class="card ttl"><div class="sct">この日のトータル（全部買っていたら）</div><div class="tg3">${cell('3分前', D && sumT(D.types))}${cell('1分前', O && sumT(O.types))}${cell('締切', D && D.close && sumT(D.close.types))}</div>
+${wk.length ? `<div class="sm">直近${wk.length}日の合計（1分前）：<b class="${roiOf(wsum) >= 100 ? 'pos' : 'neg'}">${roiOf(wsum)}%</b>　${wsum.back - wsum.cost >= 0 ? '+' : ''}${yen(wsum.back - wsum.cost)}円</div>` : ''}</section>
+${O ? `<section class="card"><div class="sct">レベル別（1分前・100円ずつで比べた場合）</div>${[5, 4, 3, 2, 1].filter((l) => O.levels && O.levels['レベル' + l]).map((l) => line(`レベル${l} ${LV[l]}`, O.levels['レベル' + l])).join('')}</section>
+<section class="card"><div class="sct">買い方別（1分前・アプリの金額どおり）</div>${Object.entries(O.types || {}).map(([t, x]) => line(t, x)).join('')}</section>
+<h2>レースごと <span class="dim">締切1分前に出た目</span></h2><div class="list">${races || '<div class="muted pad">買う目はありませんでした</div>'}</div>` : `<section class="card"><div class="muted">${R0 && !R0.ok ? 'この日の記録はまだありません。13:20ごろ・18:00ごろ・最終レースの後に更新されます。' : '<span class="spin"></span>読み込み中'}</div></section>`}
+<div class="note">サーバーが記録した、その時点のオッズで出た買い目の成績です（アプリを開いていなかった時間も入っています）。<br>v${VERSION}</div>
+<div id="ogr-toast" class="toast"></div>${alertHTML()}`
+  }
   function bodyHTML() {
+    if (SIMPLE && st.view === 'rev') return reviewHTML()
     if (SIMPLE) return simpleHTML()
     if (st.view === 'day') return dayHTML()
     const now = Date.now()
@@ -817,7 +858,7 @@ ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}�
 .srow{display:block;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.07)}.srow.wait{opacity:.7}
 .sh{display:flex;gap:8px;align-items:baseline}.sh .cd{margin-left:auto}.sv{margin-top:4px;font-size:15px}
 .nob{color:#ff7a7a;font-size:18px}.sbuy{border:2px solid rgba(255,200,80,.5)}.sbuy.fin{border-color:#3ddc97}
-.sst{display:flex;align-items:center;gap:8px;margin:6px 0}.yes{font-size:22px;color:#3ddc97}.pre{font-size:18px;color:#ffc850}.stot{margin-left:auto;font-weight:800}.ssh{width:100%;margin-top:8px}.tg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center;margin:6px 0}.tg3 div{display:flex;flex-direction:column}.tg3 b{font-size:22px}.tg3 i{font-style:normal;font-size:12px}
+.sst{display:flex;align-items:center;gap:8px;margin:6px 0}.yes{font-size:22px;color:#3ddc97}.pre{font-size:18px;color:#ffc850}.stot{margin-left:auto;font-weight:800}.ssh{width:100%;margin-top:8px}.cnote p{margin:6px 0;line-height:1.6}.tg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center;margin:6px 0}.tg3 div{display:flex;flex-direction:column}.tg3 b{font-size:22px}.tg3 i{font-style:normal;font-size:12px}
 .stk2{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.07)}.stt{width:52px;color:var(--dim);font-size:13px}.stb{font-size:20px}.sty{margin-left:auto;font-size:20px;color:#3ddc97}
 :root{--bg:#0b0f14;--card:#141a22;--card2:#19212b;--line:#232c38;--ink:#e8edf2;--dim:#8a97a6;--hit:#3ddc97;--hitbg:rgba(61,220,151,.11);--warn:#ffb547;--cold:#7aa7ff;--coldbg:rgba(122,167,255,.09)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -965,6 +1006,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     else if (act === 'win') { S.win = !S.win; save(); paint() }
     else if (act === 'al-done' || act === 'al-skip') { const a = st.alerts.shift(); if (a) logAlert(a, act === 'al-done'); paint(); if (st.alerts.length) ring() }
     else if (act === 'day') { st.view = 'day'; st.dayKey = el.dataset.d || hd; window.scrollTo(0, 0); paint(); loadRep(st.dayKey); const d = LOG[st.dayKey]; if (d && await fillResults(d, st.dayKey)) paint() }
+    else if (act === 'rev') { st.view = 'rev'; st.dayKey = el.dataset.d || hd; window.scrollTo(0, 0); paint() }
     else if (act === 'main') { st.view = 'main'; paint() }
     else if (act === 'flip') { const d = LOG[st.dayKey] || []; const x = d.find((y) => y.id === el.dataset.id); if (x) { x.buy = !x.buy; saveLog(); paint() } }
     else if (act === 'refresh') { run(true) }
