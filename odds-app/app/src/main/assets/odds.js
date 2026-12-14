@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '9.2'
+  const VERSION = '9.3'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -358,6 +358,8 @@
         if (rk >= 5 && t1 && BAN.has(t1)) { g.out = '展示番長で今日の展示が悪い'; g.stake = 100 }
         else if (rk === 1) { g.exUp = true; g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100) }
       }
+      // 12/14追加（7〜12月で利益5/6・回収率5/6ヶ月改善）：ナイター場（桐生・蒲郡・住之江・丸亀・下関・若松・芦屋・大村）の7R以降の2連単は+100円
+      if (ok && g.type === '2連単' && !g.out && ['01', '07', '12', '15', '19', '20', '21', '24'].includes(r.jcd) && r.rno >= 7) { g.nightUp = true; g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100) }
       // 12/14追加（7〜12月で利益6/6・回収率6/6ヶ月改善）：頭が4〜6号艇で本番のスタートが展示より遅れがちな「控える型」、かつ内側の艇が「踏み込む型」なら外す
       if (ok && g.type === '2連単' && !g.out && boats && '456'.includes(g.combo[0])) {
         const a1 = g.combo[0], t1 = boats[a1] && boats[a1].t, ti = boats[String(+a1 - 1)] && boats[String(+a1 - 1)].t
@@ -640,7 +642,7 @@
     const big = a.gs.some((g) => g.ratio >= 2)
     const box = (c) => /^[1-6]$/.test(c) ? `<span class="bt b${esc(c)}">${esc(c)}</span>` : c.includes('=') ? c.split('=').map((n) => `<span class="bt b${esc(n)}">${esc(n)}</span>`).join('<span class="ar">＝</span>') : c.split('-').map((n) => `<span class="bt b${esc(n)}">${esc(n)}</span>`).join('<span class="ar">→</span>')
     const why0 = (g) => g.why === 'ext' ? `${g.ext}を合わせるより+${pct(g.ratio)}%高い${g.type === '単勝' ? '' : '（低い倍率で計算）'}` : g.why === 'quin' ? `2連単2点を合わせるより+${pct(g.ratio)}%高い` : g.why === 'huge' ? `ズレ+${pct(g.ratio)}%（大口ズレ・試験中）` : g.why === 'low' ? `+${pct(g.ratio)}%・50倍以下なので1段上げ` : g.why === 'high' ? `+${pct(g.ratio)}%・50倍超なので100円` : g.why === 'A' ? `人気先行のA級（${g.badA.map((x) => `${x}号艇`).join('・')}）を外した目` : g.why === 'gap' ? `ズレ+${pct(g.ratio)}%` : `+${pct(g.ratio)}%`
-    const why = (g) => why0(g) + (g.one ? `＋${g.one}で+100円` : '') + (g.windUp ? `＋風${g.windUp}mで+100円` : '') + (g.a2 ? `＋2着${g.a2}で+100円` : '') + (g.exUp ? '＋頭が展示1位で+100円' : '') + (g.motorUp ? '＋モーターは悪いが展示が良い艇入りで+100円' : '')
+    const why = (g) => why0(g) + (g.one ? `＋${g.one}で+100円` : '') + (g.windUp ? `＋風${g.windUp}mで+100円` : '') + (g.a2 ? `＋2着${g.a2}で+100円` : '') + (g.exUp ? '＋頭が展示1位で+100円' : '') + (g.motorUp ? '＋モーターは悪いが展示が良い艇入りで+100円' : '') + (g.nightUp ? '＋ナイター後半で+100円' : '')
     
     const rows = ts.map((t, i) => `
       <div class="tk ${a.off[t.id] ? 'off' : ''}" data-act="tk" data-id="${esc(t.id)}">

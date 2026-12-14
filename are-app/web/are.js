@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.8'
+  const VERSION = '11.9'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -116,6 +116,7 @@
       // 12/13追加：風5m以上のレースと、2着がA級の2連単は+100円（最大300円）
       if ((bi.wind || 0) >= 5) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)
       if (exRank(a) === 1) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)
+      if (['01', '07', '12', '15', '19', '20', '21', '24'].includes(String(x.jcd)) && +x.rno >= 7) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)   // 12/14：ナイター後半
       if (mHit(a) || mHit(b)) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)   // 12/14：モーター30%未満なのに展示2位以内の艇入り
       out.push({ type: '2連単', k: pair, o: eo, g, stake, huge: g >= 3 })
       // 紐の上乗せ（試験中）：3着4艇の力（全国2連率＋モーター2連率の半分）の差が35以内なのに、1艇だけ兄弟の真ん中の2倍以上ついている3連単を100円
