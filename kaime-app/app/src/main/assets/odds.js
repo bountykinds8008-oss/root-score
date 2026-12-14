@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.2'
+  const VERSION = '10.3'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -459,6 +459,9 @@
     })
     // 12/13追加：レベル5・4のレースは2連単・2連複を+100円（最大300円）。2ヶ月とも回収率が上がった（143→146%、128→132%）
     if (levelOf(out) >= 4) out.forEach((t) => { if (t.type !== '3連単') { t.stake = Math.min(t.type === '2連複' ? 300 : capOf(t.odds), t.stake + 100); t.lvUp = true } })
+    // 12/15追加：レベル5のレースは2連単・2連複をさらに+200円（最大500円）。条件の総当たりで両期間とも約170%と分かった（7/10〜12/10 1,852点170%・2025/11〜2026/7 1,758点168%）
+    //   +200円で利益 +244,900円（6/6ヶ月）／+227,880円（7/9ヶ月）（ogr-data/level5.py）
+    if (levelOf(out) === 5) out.forEach((t) => { if (t.type !== '3連単') { t.stake = Math.min(500, t.stake + 200); t.lv5Up = true } })
     return out
   }
   function logAlert(a, bought) {
