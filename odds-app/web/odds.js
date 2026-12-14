@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.4'
+  const VERSION = '10.5'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -328,8 +328,8 @@
   let TYPE1 = null
   // 12/14追加：頭がB1で、直近30日の2連対率が45%以上（調子がA級並み）の2連単は+100円（最大300円）
   //   7〜12月の6ヶ月で、その目の回収率が全体を上回ったのは5ヶ月。1着の実際÷見立ても6ヶ月とも1.02〜1.14
-  let FORM = null, BAN = new Set(), FUMI = new Set(), HIKAE = new Set()
-  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); const j = await r.json(); FORM = j.d; BAN = new Set(j.ban || []); FUMI = new Set(j.fumi || []); HIKAE = new Set(j.hikae || []) } catch (e) {} })()
+  let FORM = null, BAN = new Set(), FUMI = new Set(), HIKAE = new Set(), STP = null
+  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); const j = await r.json(); FORM = j.d; STP = j.st || null; BAN = new Set(j.ban || []); FUMI = new Set(j.fumi || []); HIKAE = new Set(j.hikae || []) } catch (e) {} })()
   ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/type1.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); TYPE1 = (await r.json()).d } catch (e) {} })()
 
   // EDGE-BEGIN
@@ -411,6 +411,15 @@
       // 12/14外した：2着A級の+100円、調子がA級並みのB1の+100円（6ヶ月の検証で、全部入りの中では回収率を下げる・上乗せ先の目が当たらない）
     })
     if (TYPE1 && boats) gaps.forEach((g) => { if (g.type === '2連単' && !g.out) { const a = g.combo[0], t = boats[a] && boats[a].t; if (t && (TYPE1[t] || '').includes(a)) g.out = '頭が1着型の選手（人気しすぎ）' } })
+    // 12/15追加：頭が4〜6号艇で、その選手の「いつものST」（スロー/ダッシュ別、過去400日）がレースの6人の平均より0.02秒以上遅いなら外す
+    //   4〜6号艇でいつもスタートが遅い選手は、見立ての0.74倍／0.72倍しか1着にならない（買われすぎ）。外すと利益 +25,300円（7/10〜12/10）／+29,960円（2025/11〜2026/7）（ogr-data/st5.py・sttest.py）
+    if (STP && boats) {
+      const pr = {}; ['1', '2', '3', '4', '5', '6'].forEach((b) => { const t = boats[b] && boats[b].t, v = t && STP[t]; if (v) pr[b] = (+b <= 3 ? v[1] : v[2]) || v[0] })
+      if (Object.keys(pr).length === 6) {
+        const avg = Object.values(pr).reduce((t, v) => t + v, 0) / 6
+        gaps.forEach((g) => { if (g.type === '2連単' && !g.out && g.ratio >= 1.5 && '456'.includes(g.combo[0]) && pr[g.combo[0]] - avg >= 0.02) { g.out = `頭がいつもスタートの遅い選手（平均より${(pr[g.combo[0]] - avg).toFixed(2)}秒遅い）`; g.stake = 100 } })
+      }
+    }
     const er = edgeRatios(EDGE, exacta, boats, weak, r.jcd, +r.rno, (t) => (FORM && t && FORM[t] ? FORM[t][0] : null))
     // 12/15夜に外した：計算を作っていない期間（2025/11〜2026/7）で利益が−128,400円になったため。edge.json の cut を0にして止めている（計算の値 g.edge は残す）
     if (er) gaps.forEach((g) => { if (g.type === '2連単' && !g.out && g.ratio >= 1.5) { const v = er[g.combo[0]]; g.edge = v; if (EDGE.cut > 0 && v < EDGE.cut) { g.out = `計算で頭の見立てが下がる（×${v.toFixed(2)}）`; g.stake = 100 } } })
