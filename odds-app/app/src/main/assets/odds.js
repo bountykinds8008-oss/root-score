@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '9.4'
+  const VERSION = '9.5'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -756,6 +756,7 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
       return `<section class="card sbuy ${fin ? 'fin' : ''}">${head}
         <div class="sst">${fin ? '<b class="yes">買う</b>' : '<b class="pre">買う候補</b>'}${lvTag(levelOf(ts))}<span class="stot">${ts.length}点・${total}円</span></div>
         ${ts.map((t) => `<div class="stk2"><span class="stt">${nm[t.type] || t.type}</span><span class="stb">${box(t.combo)}</span><b class="sty">${t.stake}円</b></div>`).join('')}
+        <button class="btn ghost ssh" data-act="share-race" data-r="${esc(k)}">この買い目を送る</button>
       </section>`
     }).join('')
     return `
@@ -809,7 +810,7 @@ ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}�
 .srow{display:block;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.07)}.srow.wait{opacity:.7}
 .sh{display:flex;gap:8px;align-items:baseline}.sh .cd{margin-left:auto}.sv{margin-top:4px;font-size:15px}
 .nob{color:#ff7a7a;font-size:18px}.sbuy{border:2px solid rgba(255,200,80,.5)}.sbuy.fin{border-color:#3ddc97}
-.sst{display:flex;align-items:center;gap:8px;margin:6px 0}.yes{font-size:22px;color:#3ddc97}.pre{font-size:18px;color:#ffc850}.stot{margin-left:auto;font-weight:800}
+.sst{display:flex;align-items:center;gap:8px;margin:6px 0}.yes{font-size:22px;color:#3ddc97}.pre{font-size:18px;color:#ffc850}.stot{margin-left:auto;font-weight:800}.ssh{width:100%;margin-top:8px}
 .stk2{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.07)}.stt{width:52px;color:var(--dim);font-size:13px}.stb{font-size:20px}.sty{margin-left:auto;font-size:20px;color:#3ddc97}
 :root{--bg:#0b0f14;--card:#141a22;--card2:#19212b;--line:#232c38;--ink:#e8edf2;--dim:#8a97a6;--hit:#3ddc97;--hitbg:rgba(61,220,151,.11);--warn:#ffb547;--cold:#7aa7ff;--coldbg:rgba(122,167,255,.09)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -962,6 +963,13 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     else if (act === 'refresh') { run(true) }
     else if (act === 'share-app') {
       share(`ボートレースの「オッズの差」を自動で見つけるアプリです（Android用）。\n2連単・2連複・3連複が、細かく分けて買うより得な買い目を締切前に知らせてくれます。\nダウンロード：${SHARE_URL}`)
+    } else if (act === 'share-race') {
+      const r = findRace(el.dataset.r); const res = r && st.results[el.dataset.r]
+      const ts = res && res.gaps ? ticketsOf({ gs: hotOf(res) }) : []
+      if (r && ts.length) {
+        const tot = ts.reduce((a, x) => a + x.stake, 0)
+        share(`【エッジオンザボート】${r.venue} ${r.rno}R（締切 ${r.deadline}）${levelOf(ts) ? ` レベル${levelOf(ts)}` : ''}\n` + ts.map((t) => `${t.type} ${t.combo.replace(/-/g, '→')}  ${t.stake}円`).join('\n') + `\n${ts.length}点・合計${tot}円`)
+      }
     } else if (act === 'share-gap') {
       const r = findRace(el.dataset.r); const res = r && st.results[el.dataset.r]
       const [type, combo] = el.dataset.g.split('|')
