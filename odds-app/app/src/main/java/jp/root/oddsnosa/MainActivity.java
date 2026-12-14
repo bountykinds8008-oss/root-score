@@ -92,32 +92,31 @@ public class MainActivity extends Activity {
         return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
     }
 
+    // テレボートを開く。Chrome → ふつうのブラウザ → 選ぶ画面 の順に試す。どれもダメなら知らせる
     private void openChrome() {
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(TB_START));
+        Uri u = Uri.parse(TB_START);
+        Intent i = new Intent(Intent.ACTION_VIEW, u);
+        i.addCategory(Intent.CATEGORY_BROWSABLE);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try { i.setPackage("com.android.chrome"); startActivity(i); }
-        catch (Exception e) { i.setPackage(null); try { startActivity(i); } catch (Exception ignored) {} }
+        try { i.setPackage("com.android.chrome"); startActivity(i); return; } catch (Throwable ignored) {}
+        try { i.setPackage(null); startActivity(i); return; } catch (Throwable ignored) {}
+        try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_VIEW, u), "テレボートを開く")); return; } catch (Throwable ignored) {}
+        Toast.makeText(this, "テレボートを開けませんでした。Chromeで spweb.brtb.jp を開いてください", Toast.LENGTH_LONG).show();
     }
 
+    // テレボートは必ず先に開く。吹き出しはそのあと（許可がなければ知らせるだけ。設定画面には飛ばない）
     private void openTeleboat(String json) {
-        if (json != null && json.length() > 2) {
-            if (!canOverlay()) {
-                // 吹き出しの許可がなくても、テレボートは必ず開く（設定画面に行くのは最初の1回だけ）
-                android.content.SharedPreferences sp = getSharedPreferences("ogr", MODE_PRIVATE);
-                if (!sp.getBoolean("askedOverlay", false)) {
-                    sp.edit().putBoolean("askedOverlay", true).apply();
-                    Toast.makeText(this, "吹き出しを出すには「他のアプリの上に重ねて表示」をオンにしてください", Toast.LENGTH_LONG).show();
-                    try {
-                        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
-                        return;
-                    } catch (Exception ignored) {}
-                }
-                Toast.makeText(this, "吹き出しはまだオフです（設定でオンにすると出ます）", Toast.LENGTH_SHORT).show();
-            } else {
-                showBubble(json);
-            }
-        }
+        Toast.makeText(this, "テレボートを開きます", Toast.LENGTH_SHORT).show();
         openChrome();
+        if (json == null || json.length() <= 2) return;
+        try {
+            if (canOverlay()) { handler.postDelayed(() -> showBubble(json), 600); return; }
+            android.content.SharedPreferences sp = getSharedPreferences("ogr", MODE_PRIVATE);
+            if (!sp.getBoolean("askedOverlay2", false)) {
+                sp.edit().putBoolean("askedOverlay2", true).apply();
+                Toast.makeText(this, "買い目の吹き出しを出すには、設定で「他のアプリの上に重ねて表示」をオンにしてください", Toast.LENGTH_LONG).show();
+            }
+        } catch (Throwable ignored) {}
     }
 
     private void removeBubble() {
@@ -273,7 +272,7 @@ public class MainActivity extends Activity {
 
     class Bridge {
         @JavascriptInterface public boolean hasTeleboat() { return true; }
-        @JavascriptInterface public void openTeleboat(String json) { runOnUiThread(() -> MainActivity.this.openTeleboat(json)); }
+        @JavascriptInterface public void openTeleboat(String json) { runOnUiThread(() -> { try { MainActivity.this.openTeleboat(json); } catch (Throwable e) { openChrome(); } }); }
         @JavascriptInterface public void closeBubble() { runOnUiThread(() -> removeBubble()); }
         @JavascriptInterface
         public void share(String text) {

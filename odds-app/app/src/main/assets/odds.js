@@ -630,7 +630,7 @@
       const lines = ts.map((t) => `${({ '3連単': '3単', '2連複': '2複', '2連単': '2単', '単勝': '単勝', '複勝': '複勝', '拡連複': 'ワイド' })[t.type] || t.type} ${t.combo.replace(/-/g, '→').replace(/=/g, '＝')}  ${t.stake}円`)
       const total = ts.reduce((s, t) => s + t.stake, 0)
       window.Android.openTeleboat(JSON.stringify({ jcd: a.r.jcd, venue: a.r.venue, rno: a.r.rno, dl: a.r.dl, type: `${ts.length}点・合計${total}円`, combo: '', lines, odds: '', amount: total, extra: '' }))
-    } catch (e) {}
+    } catch (e) { try { window.Android.openTeleboat('') } catch (e2) {} }   // 買い目が作れなくてもテレボートは開く
   }
   function alertHTML() {
     const a = st.alerts[0]; if (!a) return ''
