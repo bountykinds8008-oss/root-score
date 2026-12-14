@@ -10,7 +10,7 @@ import ext   # 単勝・複勝・拡連複の読み取り
 JST = dt.timezone(dt.timedelta(hours=9))
 ROOT = Path(__file__).resolve().parent
 # 締切の約3分前と約1分前の2回、オッズを取る（3分前に買っても通用するかを比べるため）
-SNAPS = [('3', 200, 140), ('1', 80, 20)]   # (名前, 何秒前から, 何秒前まで)
+SNAPS = [('3', 200, 140), ('1', 80, 20), ('c', -100, -400)]   # (名前, 何秒前から, 何秒前まで)。c＝締切後の確定オッズ（12/14）
 
 def now(): return dt.datetime.now(JST)
 

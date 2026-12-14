@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '9.7'
+  const VERSION = '9.8'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -683,8 +683,8 @@
   // サーバーの自動記録（締切3分前のオッズで勝ちパターンを全部買っていたら）。アプリを開いていなくても残る
   const REP = {}
   async function loadRep(d) {
-    if (REP[d] && (REP[d].ok || Date.now() - REP[d].at < 10 * 60e3)) return
-    REP[d] = { at: Date.now() }
+    if (REP[d] && ((REP[d].ok && d !== hd) || Date.now() - REP[d].at < 10 * 60e3)) return
+    REP[d] = { ...(REP[d] || {}), at: Date.now() }   // 今日の分は10分ごとに取り直す（前の数字は残したまま）
     try {
       const r = await fetch(`https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/live/rep-${d}.json?t=${Math.floor(Date.now() / 60e3)}`, { cache: 'no-store' })
       if (r.ok) { REP[d] = { at: Date.now(), ok: true, data: await r.json() }; paint() }
@@ -759,12 +759,18 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
         <button class="btn ghost ssh" data-act="share-race" data-r="${esc(k)}">この買い目を送る</button>
       </section>`
     }).join('')
+    loadRep(hd)
+    const R0 = REP[hd], sumT = (T) => Object.values(T || {}).reduce((a, x) => ({ n: a.n + x.n, cost: a.cost + x.cost, back: a.back + x.back }), { n: 0, cost: 0, back: 0 })
+    const tcell = (lab, x) => { if (!x || !x.cost) return `<div><span class="dim">${lab}</span><b class="dim">--</b><i>まだ</i></div>`; const roi = Math.round(x.back / x.cost * 1000) / 10, pl = x.back - x.cost; return `<div><span class="dim">${lab}</span><b class="${roi >= 100 ? 'pos' : 'neg'}">${roi}%</b><i>${pl >= 0 ? '+' : ''}${yen(pl)}円</i></div>` }
+    const D0 = R0 && R0.ok ? R0.data : null
+    const today = `<section class="card ttl"><div class="sct">今日のトータル（全部買っていたら）</div><div class="tg3">${tcell('3分前', D0 && sumT(D0.types))}${tcell('1分前', D0 && sumT(D0.one && D0.one.types))}${tcell('締切', D0 && sumT(D0.close && D0.close.types))}</div><div class="sm dim">結果が出たレースだけ。13:20ごろ・18:00ごろ・最終レースの後に更新されます</div></section>`
     return `
 <header>
   <div><h1>エッジ<small class="ot">オンザ</small>ボート</h1><div class="brand">EDGE <small class="ot">on the</small> BOAT</div></div>
   <div>${hasTB() ? '<button class="btn tbh" data-act="tb">テレボート</button>' : ''}<button class="btn primary" data-act="refresh"${st.busy ? ' disabled' : ''}>${st.busy ? '<span class="spin"></span>更新中' : '更新'}</button></div>
 </header>
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${Math.max(0, Math.round((st.nextAt - now) / 1000))}秒`}</span></div>
+${today}
 ${rows || '<section class="card"><div class="muted">本日の残りレースはありません</div></section>'}
 <button class="btn ghost ssh" data-act="share-app">このアプリを友達に送る</button>
 <div class="note">締切順に並びます。締切1分前に「買う」か「買わない」が決まり、音で知らせます。「買う」に出た目を、書いてある金額で買うだけです。<br>v${VERSION}</div>
@@ -811,7 +817,7 @@ ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}�
 .srow{display:block;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.07)}.srow.wait{opacity:.7}
 .sh{display:flex;gap:8px;align-items:baseline}.sh .cd{margin-left:auto}.sv{margin-top:4px;font-size:15px}
 .nob{color:#ff7a7a;font-size:18px}.sbuy{border:2px solid rgba(255,200,80,.5)}.sbuy.fin{border-color:#3ddc97}
-.sst{display:flex;align-items:center;gap:8px;margin:6px 0}.yes{font-size:22px;color:#3ddc97}.pre{font-size:18px;color:#ffc850}.stot{margin-left:auto;font-weight:800}.ssh{width:100%;margin-top:8px}
+.sst{display:flex;align-items:center;gap:8px;margin:6px 0}.yes{font-size:22px;color:#3ddc97}.pre{font-size:18px;color:#ffc850}.stot{margin-left:auto;font-weight:800}.ssh{width:100%;margin-top:8px}.tg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center;margin:6px 0}.tg3 div{display:flex;flex-direction:column}.tg3 b{font-size:22px}.tg3 i{font-style:normal;font-size:12px}
 .stk2{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.07)}.stt{width:52px;color:var(--dim);font-size:13px}.stb{font-size:20px}.sty{margin-left:auto;font-size:20px;color:#3ddc97}
 :root{--bg:#0b0f14;--card:#141a22;--card2:#19212b;--line:#232c38;--ink:#e8edf2;--dim:#8a97a6;--hit:#3ddc97;--hitbg:rgba(61,220,151,.11);--warn:#ffb547;--cold:#7aa7ff;--coldbg:rgba(122,167,255,.09)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
