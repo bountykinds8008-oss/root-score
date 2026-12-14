@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.3'
+  const VERSION = '10.4'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -205,7 +205,7 @@
     return races.sort((a, b) => a.dl - b.dl)
   }
   // 出走表：艇ごとの級とモーター2連率（レース中は変わらないので1回だけ取る）
-  const boatsCache = {}
+  const boatsCache = {}, titleCache = {}
   function cellLines(h) {
     return h.replace(/<br\s*\/?>|<\/(?:div|p|span|li)>/g, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ')
       .split('\n').map((x) => x.trim()).filter(Boolean)
@@ -231,7 +231,7 @@
   async function boatsOf(r, q) {
     const k = keyOf(r)
     if (boatsCache[k] === undefined) {
-      try { boatsCache[k] = parseRacelist(await get(`${BASE}/racelist?${q}`)) } catch (e) { return null }
+      try { const h = await get(`${BASE}/racelist?${q}`); boatsCache[k] = parseRacelist(h); titleCache[k] = ((h.match(/title16_titleDetail__add2020">\s*([^<\n]+)/) || [])[1] || '').trim() } catch (e) { return null }
     }
     return boatsCache[k]
   }
@@ -423,6 +423,8 @@
       if (g.type === '2連複' && ez.has(k)) g.out = '2連単にも同じ組のズレ（矛盾）'
     })
     // 単勝・複勝・拡連複（試験中）は12/13で外した：締切3分前の記録で2日続けて回収率5割台
+    // 12/15追加（ズレ以外の買い目）：蒲郡の特選・特賞（9〜12R）は5号艇の複勝を100円。2022〜2026年の5年とも回収率104〜140%（合計121%、2,075レース）（ogr-data/k5.py）
+    if (r.jcd === '07' && /特選|特賞/.test(titleCache[keyOf(r)] || '')) gaps.push({ type: '複勝', combo: '5', odds: 0, syn: 0, ratio: 0, legs: [], legType: '', stake: 100, why: 'fixed', fixed: '蒲郡の特選・特賞は5号艇の複勝（5年とも104〜140%）' })
     return { update: updateTime(h3t) || updateTime(h2), gaps, boats, at: Date.now() }
   }
 
@@ -449,7 +451,7 @@
     const out = []
     const ord = { '2連単': 0, '2連複': 1, '単勝': 2, '複勝': 3, '拡連複': 4 }
     // 1レース最大5点（ズレの大きい順）：2ヶ月とも利益が増えた（11〜12月 +223,730→+224,530円、10〜11月 +93,470→+96,820円）
-    a.gs.slice().sort((p, q) => q.ratio - p.ratio).slice(0, 5).sort((p, q) => (p.type === q.type ? p.combo.localeCompare(q.combo) : (ord[p.type] ?? 9) - (ord[q.type] ?? 9))).forEach((g) => {
+    a.gs.filter((g) => g.why !== 'fixed').sort((p, q) => q.ratio - p.ratio).slice(0, 5).sort((p, q) => (p.type === q.type ? p.combo.localeCompare(q.combo) : (ord[p.type] ?? 9) - (ord[q.type] ?? 9))).forEach((g) => {
       if (g.why === 'ext') out.push({ id: `${g.type}|${g.combo}`, type: g.type, combo: g.combo, odds: g.odds, stake: 100, part: `${g.type}（試験中）`, g })
       else if (g.type === '2連複') out.push({ id: `Q|${g.combo}`, type: '2連複', combo: g.combo, odds: g.odds, stake: g.stake || (g.ratio >= 2 ? 300 : 100), part: '2連複', g })   // ズレ+100%以上は300円（12/15）・風5m以上は+100円（最大300円）
       else out.push({ id: `2|${g.combo}`, type: '2連単', combo: g.combo, odds: g.odds, stake: g.stake || 100, part: g.huge ? '大口ズレ（試験中）' : '基本', g })
@@ -457,11 +459,12 @@
     a.gs.filter((g) => g.himo && g.type === '2連単' && out.some((t) => t.g === g)).sort((p, q) => p.himo.combo.localeCompare(q.himo.combo)).forEach((g) => {
       if (!out.some((t) => t.combo === g.himo.combo)) out.push({ id: `3|${g.himo.combo}`, type: '3連単', combo: g.himo.combo, odds: g.himo.odds, stake: 100, part: '上乗せ（試験中）', g })
     })
+    a.gs.filter((g) => g.why === 'fixed').forEach((g) => out.push({ id: `F|${g.type}|${g.combo}`, type: g.type, combo: g.combo, odds: 0, stake: 100, part: '蒲郡特選の複勝', g }))
     // 12/13追加：レベル5・4のレースは2連単・2連複を+100円（最大300円）。2ヶ月とも回収率が上がった（143→146%、128→132%）
-    if (levelOf(out) >= 4) out.forEach((t) => { if (t.type !== '3連単') { t.stake = Math.min(t.type === '2連複' ? 300 : capOf(t.odds), t.stake + 100); t.lvUp = true } })
+    if (levelOf(out) >= 4) out.forEach((t) => { if (t.type !== '3連単' && !(t.g && t.g.why === 'fixed')) { t.stake = Math.min(t.type === '2連複' ? 300 : capOf(t.odds), t.stake + 100); t.lvUp = true } })
     // 12/15追加：レベル5のレースは2連単・2連複をさらに+200円（最大500円）。条件の総当たりで両期間とも約170%と分かった（7/10〜12/10 1,852点170%・2025/11〜2026/7 1,758点168%）
     //   +200円で利益 +244,900円（6/6ヶ月）／+227,880円（7/9ヶ月）（ogr-data/level5.py）
-    if (levelOf(out) === 5) out.forEach((t) => { if (t.type !== '3連単') { t.stake = Math.min(500, t.stake + 200); t.lv5Up = true } })
+    if (levelOf(out) === 5) out.forEach((t) => { if (t.type !== '3連単' && !(t.g && t.g.why === 'fixed')) { t.stake = Math.min(500, t.stake + 200); t.lv5Up = true } })
     return out
   }
   function logAlert(a, bought) {
@@ -555,7 +558,7 @@
   const f1 = (n) => (n >= 100 ? n.toFixed(0) : n.toFixed(1))
   const yen = (n) => Math.round(n).toLocaleString('ja-JP')
   const pct = (r) => Math.round((r - 1) * 100)
-  const typeOk = (g) => S.win ? (g.type === WIN.type || g.type === '2連複' || g.why === 'ext') : (S.type === 'all' || g.type === S.type)
+  const typeOk = (g) => S.win ? (g.type === WIN.type || g.type === '2連複' || g.why === 'ext' || g.why === 'fixed') : (S.type === 'all' || g.type === S.type)
   // 人気先行のA級：2〜6号艇で、A1・A2なのにモーター2連率30%未満（2ヶ月とも見立てより1〜2割勝っていない）
   const badA = (boats, b) => !!(boats && b !== '1' && boats[b] && /^A/.test(boats[b].c) && boats[b].m2 > 0 && boats[b].m2 < 30)
   // 2連単の勝ちパターンの中身を判定する
@@ -608,7 +611,7 @@
   // 勝ちパターン2（v7.0）：2連複のズレ。2連複 a=b が、2連単 a-b と b-a を合わせた倍率より+50%以上高く、
   //   1号艇を含み、150倍まで → 2連複を100円。2ヶ月とも113%（11〜12月 1,886点・的中214、10〜11月 1,195点・的中153）
   const isQuin = (g) => g.type === '2連複' && !g.out && g.ratio >= 1.5 && g.odds <= 150 && g.combo.split(/[=-]/).includes('1')
-  const isWin = (g) => (g.type === WIN.type && g.ratio >= WIN.th && g.odds <= WIN.max && !g.out) || isQuin(g) || g.why === 'ext'
+  const isWin = (g) => (g.type === WIN.type && g.ratio >= WIN.th && g.odds <= WIN.max && !g.out) || isQuin(g) || g.why === 'ext' || g.why === 'fixed'
   // 1ヶ月のシミュレーションでは150倍を超える目は回収率78%だったので、ふだんは150倍までにしぼる（切り替え可）
   const hotOf = (res) => res.gaps.filter((g) => S.win ? isWin(g) : (typeOk(g) && g.ratio >= S.th && (!S.cap || g.odds <= MAX_ODDS))).sort((a, b) => b.ratio - a.ratio)
   const coldOf = (res) => S.win ? [] : res.gaps.filter((g) => typeOk(g) && g.type !== '3連単' && g.ratio <= 1 / S.th && g.syn <= MAX_ODDS).sort((a, b) => a.ratio - b.ratio).slice(0, 5)
@@ -683,14 +686,14 @@
     const total = on.reduce((t, x) => t + x.stake, 0)
     const big = a.gs.some((g) => g.ratio >= 2)
     const box = (c) => /^[1-6]$/.test(c) ? `<span class="bt b${esc(c)}">${esc(c)}</span>` : c.includes('=') ? c.split('=').map((n) => `<span class="bt b${esc(n)}">${esc(n)}</span>`).join('<span class="ar">＝</span>') : c.split('-').map((n) => `<span class="bt b${esc(n)}">${esc(n)}</span>`).join('<span class="ar">→</span>')
-    const why0 = (g) => g.why === 'ext' ? `${g.ext}を合わせるより+${pct(g.ratio)}%高い${g.type === '単勝' ? '' : '（低い倍率で計算）'}` : g.why === 'quin' ? `2連単2点を合わせるより+${pct(g.ratio)}%高い` : g.why === 'huge' ? `ズレ+${pct(g.ratio)}%（大口ズレ・試験中）` : g.why === 'low' ? `+${pct(g.ratio)}%・50倍以下なので1段上げ` : g.why === 'high' ? `+${pct(g.ratio)}%・50倍超なので100円` : g.why === 'A' ? `人気先行のA級（${g.badA.map((x) => `${x}号艇`).join('・')}）を外した目` : g.why === 'gap' ? `ズレ+${pct(g.ratio)}%` : `+${pct(g.ratio)}%`
+    const why0 = (g) => g.why === 'fixed' ? g.fixed : g.why === 'ext' ? `${g.ext}を合わせるより+${pct(g.ratio)}%高い${g.type === '単勝' ? '' : '（低い倍率で計算）'}` : g.why === 'quin' ? `2連単2点を合わせるより+${pct(g.ratio)}%高い` : g.why === 'huge' ? `ズレ+${pct(g.ratio)}%（大口ズレ・試験中）` : g.why === 'low' ? `+${pct(g.ratio)}%・50倍以下なので1段上げ` : g.why === 'high' ? `+${pct(g.ratio)}%・50倍超なので100円` : g.why === 'A' ? `人気先行のA級（${g.badA.map((x) => `${x}号艇`).join('・')}）を外した目` : g.why === 'gap' ? `ズレ+${pct(g.ratio)}%` : `+${pct(g.ratio)}%`
     const why = (g) => why0(g) + (g.one ? `＋${g.one}で+100円` : '') + (g.windUp ? `＋風${g.windUp}mで+100円` : '') + (g.a2 ? `＋2着${g.a2}で+100円` : '') + (g.exUp ? '＋頭が展示1位で+100円' : '') + (g.motorUp ? '＋モーターは悪いが展示が良い艇入りで+100円' : '') + (g.nightUp ? '＋ナイター後半で+100円' : '')
     
     const rows = ts.map((t, i) => `
       <div class="tk ${a.off[t.id] ? 'off' : ''}" data-act="tk" data-id="${esc(t.id)}">
         <div class="tkn">${i + 1}</div>
-        <div class="tkm"><div class="tkt">${t.type}${t.part === '基本' || t.part === '2連複' ? '' : ` <span class="tst">${t.g && t.g.why === 'ext' ? '試験中' : t.g && t.g.huge ? '大口ズレ・試験中' : '上乗せ・試験中'}</span>`}</div><div class="tkb">${box(t.combo)}</div>
-          <div class="tks">${f1(t.odds)}倍 ・ ${t.type === '3連単' ? '紐の力が近いのに売れていない' : why(t.g)}</div></div>
+        <div class="tkm"><div class="tkt">${t.type}${t.part === '基本' || t.part === '2連複' ? '' : ` <span class="tst">${t.g && t.g.why === 'fixed' ? '蒲郡特選' : t.g && t.g.why === 'ext' ? '試験中' : t.g && t.g.huge ? '大口ズレ・試験中' : '上乗せ・試験中'}</span>`}</div><div class="tkb">${box(t.combo)}</div>
+          <div class="tks">${t.odds ? f1(t.odds) + '倍 ・ ' : ''}${t.type === '3連単' ? '紐の力が近いのに売れていない' : why(t.g)}</div></div>
         <div class="tkr"><div class="tky ${t.stake > 100 ? 'up' : ''}">${t.stake}円</div><div class="tkc">${a.off[t.id] ? '買わない' : '✓ 買う'}</div></div>
       </div>`).join('')
     return `<div class="ov"><div class="ovc">
@@ -774,7 +777,7 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
   //   3 ズレ+50〜100%・50倍以下あり 約128%/120%  2 ズレ+100%以上・50倍超だけ 142%/107%  1 ズレ+50〜70%・50倍超だけ 137%/67%
   const LV = { 5: '絶対買って', 4: 'ぜひ買って', 3: 'できれば買って', 2: '買っても買わなくても', 1: '楽しみたいなら' }
   function levelOf(ts) {
-    const gs = ts.filter((t) => t.type !== '3連単' && t.g)
+    const gs = ts.filter((t) => t.type !== '3連単' && t.g && t.g.why !== 'fixed')
     if (!gs.length) return 0
     const bg = Math.max(...gs.map((t) => t.g.ratio)), low = gs.some((t) => t.type === '2連単' && t.odds <= 50)
     if (low) return bg >= 2 ? 5 : 3
