@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.1'
+  const VERSION = '10.2'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -382,7 +382,8 @@
         g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100)
       }
       // 12/13追加：風5m以上のレースのズレ目（184%/151%）と、2着がA級の2連単（145%/163%）は+100円（最大300円）
-      if (g.type === '2連複' && isQuin(g)) g.stake = g.ratio >= 2 ? 200 : 100
+      // 12/15：2連複のズレ+100%以上は300円（2期間とも利益が増えた +57,890円・+66,240円、ogr-data/stake2.py）。2連複は最大300円
+      if (g.type === '2連複' && isQuin(g)) g.stake = g.ratio >= 2 ? 300 : 100
       const ok = (g.type === '2連単' && !g.out && g.ratio >= 1.5) || (g.type === '2連複' && isQuin(g))
       if (ok && weak.wind >= 5) { g.windUp = weak.wind; g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100) }
       // 12/14追加（7〜12月で合格）：①頭が「展示番長」で今日の展示が5・6位なら外す（利益5/6・回収率5/6ヶ月で改善）②頭が今日の展示1位なら+100円（4/6・4/6）
@@ -450,14 +451,14 @@
     // 1レース最大5点（ズレの大きい順）：2ヶ月とも利益が増えた（11〜12月 +223,730→+224,530円、10〜11月 +93,470→+96,820円）
     a.gs.slice().sort((p, q) => q.ratio - p.ratio).slice(0, 5).sort((p, q) => (p.type === q.type ? p.combo.localeCompare(q.combo) : (ord[p.type] ?? 9) - (ord[q.type] ?? 9))).forEach((g) => {
       if (g.why === 'ext') out.push({ id: `${g.type}|${g.combo}`, type: g.type, combo: g.combo, odds: g.odds, stake: 100, part: `${g.type}（試験中）`, g })
-      else if (g.type === '2連複') out.push({ id: `Q|${g.combo}`, type: '2連複', combo: g.combo, odds: g.odds, stake: g.stake || (g.ratio >= 2 ? 200 : 100), part: '2連複', g })   // ズレ+100%以上は200円・風5m以上は+100円（12/13）
+      else if (g.type === '2連複') out.push({ id: `Q|${g.combo}`, type: '2連複', combo: g.combo, odds: g.odds, stake: g.stake || (g.ratio >= 2 ? 300 : 100), part: '2連複', g })   // ズレ+100%以上は300円（12/15）・風5m以上は+100円（最大300円）
       else out.push({ id: `2|${g.combo}`, type: '2連単', combo: g.combo, odds: g.odds, stake: g.stake || 100, part: g.huge ? '大口ズレ（試験中）' : '基本', g })
     })
     a.gs.filter((g) => g.himo && g.type === '2連単' && out.some((t) => t.g === g)).sort((p, q) => p.himo.combo.localeCompare(q.himo.combo)).forEach((g) => {
       if (!out.some((t) => t.combo === g.himo.combo)) out.push({ id: `3|${g.himo.combo}`, type: '3連単', combo: g.himo.combo, odds: g.himo.odds, stake: 100, part: '上乗せ（試験中）', g })
     })
     // 12/13追加：レベル5・4のレースは2連単・2連複を+100円（最大300円）。2ヶ月とも回収率が上がった（143→146%、128→132%）
-    if (levelOf(out) >= 4) out.forEach((t) => { if (t.type !== '3連単') { t.stake = Math.min(capOf(t.odds), t.stake + 100); t.lvUp = true } })
+    if (levelOf(out) >= 4) out.forEach((t) => { if (t.type !== '3連単') { t.stake = Math.min(t.type === '2連複' ? 300 : capOf(t.odds), t.stake + 100); t.lvUp = true } })
     return out
   }
   function logAlert(a, bought) {
@@ -577,6 +578,8 @@
     //   2ヶ月とも利益が増えた形：11〜12月 +161,260→+174,550円、10〜11月 +53,020→+75,810円
     if (g.odds <= 50) {
       g.stake = Math.min(300, Math.max(byA, byGap) + 100)
+      // 12/15追加：ズレ+100%以上・50倍以下は400円（レベル5の+100円で500円）。2期間とも利益が増えた（7/10〜12/10 +50,880円・2025/11〜2026/7 +37,820円、ogr-data/stake2.py）
+      if (g.ratio >= 2) g.stake = 400
       g.why = byA >= byGap && byA > 100 ? 'A' : byGap > 100 ? 'gap' : 'low'
     } else {
       g.stake = 100
