@@ -79,7 +79,7 @@ def run(off, V=frozenset(), cut=0.95, upth=1.05):
                 M[mon][0] += 100 * u; M[mon][1] += t['p'] * u
     return M
 
-EC = json.load(open('edge_cross.json'))
+EC = json.load(open(__import__('os').environ.get('EC', 'edge_cross.json')))
 ALL = run(set()); mons = sorted(ALL)
 tc = sum(c for c, b in ALL.values()); tb = sum(b for c, b in ALL.values())
 print(f"今の買い方（全部入り）: 購入{tc:,} 利益{tb-tc:+,} 回収率{tb/tc*100:.1f}%  " + ' '.join(f"{m}{b/c*100:.0f}%" for m, (c, b) in sorted(ALL.items())))

@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '9.9'
+  const VERSION = '10.0'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -223,7 +223,8 @@
       const m = cellLines(c[6]).map((x) => parseFloat(x)).filter((x) => !isNaN(x))
       const g = cellLines(c[4]).map((x) => parseFloat(x)).filter((x) => !isNaN(x))
       const tb4 = (c[2].match(/toban=(\d+)/) || [])[1] || ''
-      boats[b] = { c: cls, m2: m.length > 1 ? m[1] : 0, g2: g.length > 1 ? g[1] : 0, t: tb4 }
+      const l = cellLines(c[5]).map((x) => parseFloat(x)).filter((x) => !isNaN(x))
+      boats[b] = { c: cls, m2: m.length > 1 ? m[1] : 0, g2: g.length > 1 ? g[1] : 0, gw: g.length ? g[0] : 0, lw: l.length ? l[0] : 0, t: tb4 }
     }
     return Object.keys(boats).length >= 5 ? boats : null
   }
@@ -295,22 +296,23 @@
   // 直前情報：展示タイムと部品交換。「大きな整備（クランク・シリンダ・キャリボディ・ピストン）をしたのに展示が真ん中より0.04秒以上遅い艇」を出す
   //   2ヶ月とも、オッズの見立てより2着以内に来ていない（実際÷見立て 0.55・0.67）。この艇を1・2着に入れない2連単に絞ると、2ヶ月とも利益が増えた
   function weakBoats(html) {
-    const ex = {}, parts = {}
+    const ex = {}, parts = {}, tilt = {}, st = {}
     for (const tb of html.match(/<tbody class="is-fs12[^"]*">[\s\S]*?<\/tbody>/g) || []) {
       const row = (tb.match(/<tr[^>]*>([\s\S]*?)<\/tr>/) || [])[1]; if (!row) continue
       const raw = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1])
       const c = raw.map((h) => h.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim())
       const b = (c[0] || '').replace(/[１-６]/g, (x) => String.fromCharCode(x.charCodeAt(0) - 0xFEE0)).slice(0, 1)
       if (!/^[1-6]$/.test(b)) continue
-      const t = parseFloat(c[4]); if (t > 5 && t < 9) ex[b] = t
+      const t = parseFloat(c[4]); if (t > 5 && t < 9) { ex[b] = t; const tl = parseFloat((c[5] || '').replace(/[^\d.-]/g, '')); if (!isNaN(tl)) tilt[b] = tl }
       parts[b] = [...(raw[7] || '').matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').trim()).filter(Boolean)
     }
+    for (const m of html.matchAll(/table1_boatImage1Number[^>]*>\s*(\d)\s*<[\s\S]*?table1_boatImage1Time[^>]*>([^<]*)</g)) if (m[2].trim()) st[m[1]] = m[2].trim()
     const v = Object.values(ex).sort((p, q) => p - q)
     if (v.length < 5) return []
     const med = v.length === 6 ? (v[2] + v[3]) / 2 : v[Math.floor(v.length / 2)]
     const out = Object.keys(ex).filter((b) => ex[b] >= med + 0.04 && (parts[b] || []).some((p) => /クランク|シリンダ|キャリボ|ピストン/.test(p)))
     if (v.length === 6) out.best = Object.keys(ex).reduce((m, b) => (ex[b] < ex[m] ? b : m))
-    out.parts = parts
+    out.parts = parts; out.ex = ex; out.tilt = tilt; out.st = st
     if (v.length === 6) { const od = Object.keys(ex).sort((p, q) => ex[p] - ex[q]); out.rank = {}; od.forEach((b, i) => { out.rank[b] = i + 1 }) }
     const wm = html.match(/is-wind">[\s\S]*?LabelData">([^<]*)</); if (wm) out.wind = parseFloat(wm[1].replace(/[^\d.]/g, '')) || 0
     return out
@@ -329,6 +331,37 @@
   let FORM = null, BAN = new Set(), FUMI = new Set(), HIKAE = new Set()
   ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); const j = await r.json(); FORM = j.d; BAN = new Set(j.ban || []); FUMI = new Set(j.fumi || []); HIKAE = new Set(j.hikae || []) } catch (e) {} })()
   ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/type1.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); TYPE1 = (await r.json()).d } catch (e) {} })()
+
+  // EDGE-BEGIN
+  // 12/15追加（Takuさんの判断）：オッズの見立てを展示・級・勝率・モーター・調子・チルトなどで少しずつ直す計算（ogr-data/appmodel.py）で、
+  //   頭の1着確率が見立ての0.90倍未満に下がる2連単は買わない。7〜12月（前半・後半で互いに判定）：利益 +891,420→+914,990円、回収率 126.6→133.4%（回収率5/6・利益3/6ヶ月で改善）
+  const EDGE_STRONG = ['04', '07', '08', '09', '17', '21', '23', '24']
+  function edgeRatios(EDGE, exacta, boats, w, jcd, rno, formOf) {
+    if (!EDGE || !boats || !['1', '2', '3', '4', '5', '6'].every((b) => boats[b])) return null
+    const ks = Object.keys(exacta).filter((k) => exacta[k] > 0); if (ks.length < 30) return null
+    let tot = 0; const hp = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 }
+    for (const k of ks) { tot += 1 / exacta[k]; hp[k[0]] += 1 / exacta[k] }
+    const ex = (w && w.ex) || {}, tl = (w && w.tilt) || {}, st = (w && w.st) || {}, parts = (w && w.parts) || {}
+    const okex = ['1', '2', '3', '4', '5', '6'].every((b) => ex[b])
+    const mean = okex ? ['1', '2', '3', '4', '5', '6'].reduce((t, b) => t + ex[b], 0) / 6 : 0
+    const best = okex ? ['1', '2', '3', '4', '5', '6'].reduce((m, b) => (ex[b] < ex[m] ? b : m)) : null
+    const pm = [], sc = []
+    for (const b of ['1', '2', '3', '4', '5', '6']) {
+      const x = boats[b], c = x.c, fm = formOf(x.t), sv = st[b] || '', sf = sv.startsWith('F')
+      const mm = sv.match(/^F?L?(\.\d+|\d\.\d+)$/), stv = mm ? parseFloat(mm[1]) : null, p = hp[b] / tot
+      const f = [Math.log(Math.max(p, 1e-4)), b === '2', b === '3', b === '4', b === '5', b === '6', c === 'A1', c === 'A2', c === 'B2',
+        x.gw || 0, x.lw || 0, (x.m2 || 0) / 10, (fm != null ? fm : 0.3) * 10, fm == null,
+        okex ? (mean - ex[b]) * 10 : 0, best === b, tl[b] || 0, stv != null && !sf ? (0.15 - stv) * 10 : 0, sf, !!(parts[b] && parts[b].length),
+        b === '1' && EDGE_STRONG.includes(jcd), b === '1' && rno === 1, b === '1' && rno >= 11, b === '1' && (w && w.wind || 0) >= 5, b === '1' && best === '1', b !== '1' && (tl[b] || 0) >= 2].map(Number)
+      let s = 0; for (let i = 0; i < f.length; i++) s += EDGE.w[i] * (f[i] - EDGE.mu[i]) / EDGE.sd[i]
+      pm.push(p); sc.push(s)
+    }
+    const mx = Math.max(...sc), e = sc.map((v) => Math.exp(v - mx)), z = e.reduce((t, v) => t + v, 0)
+    const out = {}; ['1', '2', '3', '4', '5', '6'].forEach((b, i) => { out[b] = e[i] / z / pm[i] }); return out
+  }
+  // EDGE-END
+  let EDGE = null
+  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/edge.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); EDGE = await r.json() } catch (e) {} })()
   async function scanRace(r) {
     const q = `rno=${r.rno}&jcd=${r.jcd}&hd=${hd}`
     const boats = await boatsOf(r, q)
@@ -377,6 +410,8 @@
       // 12/14外した：2着A級の+100円、調子がA級並みのB1の+100円（6ヶ月の検証で、全部入りの中では回収率を下げる・上乗せ先の目が当たらない）
     })
     if (TYPE1 && boats) gaps.forEach((g) => { if (g.type === '2連単' && !g.out) { const a = g.combo[0], t = boats[a] && boats[a].t; if (t && (TYPE1[t] || '').includes(a)) g.out = '頭が1着型の選手（人気しすぎ）' } })
+    const er = edgeRatios(EDGE, exacta, boats, weak, r.jcd, +r.rno, (t) => (FORM && t && FORM[t] ? FORM[t][0] : null))
+    if (er) gaps.forEach((g) => { if (g.type === '2連単' && !g.out && g.ratio >= 1.5) { const v = er[g.combo[0]]; g.edge = v; if (v < (EDGE.cut || 0.9)) { g.out = `計算で頭の見立てが下がる（×${v.toFixed(2)}）`; g.stake = 100 } } })
     // 12/13追加：同じ組で2連単と2連複の両方に+50%以上のズレがある「矛盾したズレ」は両方買わない（2ヶ月で2連単144点・的中1本、2連複25点・的中0本）
     const qz = new Set(gaps.filter((g) => g.type === '2連複' && g.ratio >= 1.5).map((g) => g.combo.split(/[=-]/).sort().join('')))
     const ez = new Set(gaps.filter((g) => g.type === '2連単' && g.ratio >= 1.5 && g.ratio < 3).map((g) => g.combo.split('-').sort().join('')))
