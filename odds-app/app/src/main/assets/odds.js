@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '9.5'
+  const VERSION = '9.6'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -766,6 +766,7 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
 </header>
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${Math.max(0, Math.round((st.nextAt - now) / 1000))}秒`}</span></div>
 ${rows || '<section class="card"><div class="muted">本日の残りレースはありません</div></section>'}
+<button class="btn ghost ssh" data-act="share-app">このアプリを友達に送る</button>
 <div class="note">締切順に並びます。締切1分前に「買う」か「買わない」が決まり、音で知らせます。「買う」に出た目を、書いてある金額で買うだけです。<br>v${VERSION}</div>
 <div id="ogr-toast" class="toast"></div>${alertHTML()}`
   }
@@ -963,6 +964,8 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     else if (act === 'refresh') { run(true) }
     else if (act === 'share-app') {
       share(`ボートレースの「オッズの差」を自動で見つけるアプリです（Android用）。\n2連単・2連複・3連複が、細かく分けて買うより得な買い目を締切前に知らせてくれます。\nダウンロード：${SHARE_URL}`)
+    } else if (act === 'share-app') {
+      share('エッジオンザボート（競艇アプリ・Android用）\nリンクを押してダウンロード → 開いてインストール\n途中で「この提供元を許可」と出たらオンにして戻ってください\nhttps://github.com/bountykinds8008-oss/root-score/releases/download/boat-edge/BoatEdge.apk')
     } else if (act === 'share-race') {
       const r = findRace(el.dataset.r); const res = r && st.results[el.dataset.r]
       const ts = res && res.gaps ? ticketsOf({ gs: hotOf(res) }) : []
