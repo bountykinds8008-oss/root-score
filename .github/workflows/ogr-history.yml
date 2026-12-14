@@ -1,0 +1,56 @@
+name: 過去5年のオッズと直前情報を集める（ogr-history ブランチに保存）
+on:
+  push:
+    branches: [odds-app]
+    paths: ['ogr-data/history-request.txt']   # 1行目「開始日 終了日 1組の日数」。新しい日から順に集め、保存済みの日は飛ばす
+concurrency: { group: ogr-history, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { chunks: '${{ steps.p.outputs.chunks }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app, sparse-checkout: ogr-data/history-request.txt, sparse-checkout-cone-mode: false }
+      - id: p
+        run: |
+          python3 - <<'PY'
+          import json, os, datetime as dt
+          f, t, n = open('ogr-data/history-request.txt').read().split('\n')[0].split()[:3]
+          p = lambda s: dt.datetime.strptime(s, '%Y%m%d').date()
+          a, b = p(f), p(t); ds = []
+          while b >= a: ds.append(b.strftime('%Y%m%d')); b -= dt.timedelta(days=1)
+          n = int(n); ch = [','.join(ds[i:i + n]) for i in range(0, len(ds), n)]
+          print(len(ds), 'days', len(ch), 'chunks')
+          open(os.environ['GITHUB_OUTPUT'], 'a').write('chunks=' + json.dumps(ch) + '\n')
+          PY
+  get:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 12   # アプリの記録（ogr-live）の分を空けておく
+      matrix: { chunk: '${{ fromJson(needs.plan.outputs.chunks) }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app, sparse-checkout: "ogr-data/sim.py\nogr-data/before.py", sparse-checkout-cone-mode: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - env: { CH: '${{ matrix.chunk }}', TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}' }
+        run: |
+          git clone -q --depth 1 --branch ogr-history "https://x-access-token:${TOKEN}@github.com/${REPO}" /tmp/hist
+          cd /tmp/hist && git config user.name ogr-history && git config user.email ogr-history@users.noreply.github.com && cd - >/dev/null
+          for d in ${CH//,/ }; do
+            y=${d:0:4}
+            (cd /tmp/hist && git pull -q --rebase origin ogr-history || true)
+            if [ -f /tmp/hist/raw/$y/$d.json.gz ]; then echo "skip $d"; continue; fi
+            DATES=$d RAW=1 python ogr-data/sim.py || true
+            [ -f ogr-data/raw/$d.json ] || { echo "no races $d"; continue; }
+            DATES=$d python ogr-data/before.py || true
+            mkdir -p /tmp/hist/raw/$y /tmp/hist/before/$y
+            gzip -9 -c ogr-data/raw/$d.json > /tmp/hist/raw/$y/$d.json.gz
+            [ -f ogr-data/before/$d.json ] && gzip -9 -c ogr-data/before/$d.json > /tmp/hist/before/$y/$d.json.gz
+            rm -f ogr-data/raw/$d.json ogr-data/before/$d.json
+            cd /tmp/hist && git add -A && git commit -qm "過去データ $d" && for i in 1 2 3 4 5 6 7 8 9 10; do git pull -q --rebase origin ogr-history && git push -q origin HEAD:ogr-history && break; sleep $((RANDOM % 20 + i * 5)); done; cd - >/dev/null
+          done
