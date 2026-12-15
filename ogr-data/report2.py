@@ -1,4 +1,4 @@
-# 毎晩：アプリ（odds-app/web/odds.js v10.6）と同じ判定・同じ金額で、締切1分前（と3分前）に買っていたらの成績を出す。
+# 毎晩：アプリ（odds-app/web/odds.js v10.8）と同じ判定・同じ金額で、締切1分前（と3分前）に買っていたらの成績を出す。
 # さらにルールごとに「そのルールが無かったら」の成績も出して、本番でどのルールが効いているかを毎日積み上げる（12/15）
 # live.py の最後に呼ばれ、rep-YYYYMMDD.json の 'app' に書く。出走表（boats）・直前情報（bi）・レース名（title）が無い日は計算しない
 import json, re
@@ -8,7 +8,31 @@ ONE_STRONG = {'04', '07', '08', '09', '17', '21', '23', '24'}
 NIGHT = {'01', '07', '12', '15', '19', '20', '21', '24'}
 RULES = ['頭6・頭B2・2着1号艇を外す', '大整備で展示が悪い艇を外す', '1号艇の上乗せ', '風5m以上の上乗せ', '展示番長を外す', '頭が展示1位の上乗せ', 'ナイター7R以降の上乗せ',
          '控える型と踏み込む型を外す', 'モーター低調で展示上位', '頭1着型を外す', '矛盾したズレを外す', 'スタートの遅い外枠の頭を外す', 'ズレ+100%の400円', '人気先行A級の金額',
-         '1レース最大5点', 'レベル4・5の+100円', 'レベル5を1,000円', '蒲郡特選の5号艇複勝', '券種混合の2連複']
+         '1レース最大5点', 'レベル4・5の+100円', 'レベル5を1,000円', '蒲郡特選の5号艇複勝', '券種混合の2連複', '計算で頭の見立てが下がる頭を外す']
+# 12/16追加：アプリの edgeRatios（racers/edge.json の係数・cut）と同じ計算。要素は appmodel.py の feats
+_EDGE = None
+def edge_ratios(s):
+    global _EDGE
+    import math
+    if _EDGE is None:
+        try:
+            import numpy as np
+            src = (ROOT / 'appmodel.py').read_text(encoding='utf-8'); src = src[src.index('STRONG = ['):src.index('RACES = []')]
+            ns = {'np': np, 'math': math, 're': re}; exec(src, ns)
+            E = json.loads((ROOT / 'racers' / 'edge.json').read_text(encoding='utf-8'))
+            F = (json.loads((ROOT / 'racers' / 'form.json').read_text()) or {}).get('d') or {}
+            _EDGE = (ns['feats'], E, F, np)
+        except Exception: _EDGE = False
+    if not _EDGE: return None, 0
+    feats, E, F, np = _EDGE
+    B = s.get('boats') or {}; bi = s.get('bi') or {}; EX = (s.get('odds') or {}).get('ex') or {}
+    if not all(x in B for x in '123456') or len([v for v in EX.values() if v]) < 30: return None, E.get('cut', 0)
+    q = {k: 1 / v for k, v in EX.items() if v}; t = sum(q.values())
+    pm = np.array([sum(v for k, v in q.items() if k[0] == b) / t for b in '123456'])
+    fo = lambda b: (F.get((B.get(b) or {}).get('t') or '') or [None])[0]
+    X = feats(pm, B, fo, bi.get('ex') or {}, bi.get('tilt') or {}, bi.get('st') or {}, bi.get('parts') or {}, bi.get('wind'), s['jcd'], int(s['r']))
+    sc = ((X - np.array(E['mu'])) / np.array(E['sd'])) @ np.array(E['w']); sc -= sc.max(); p = np.exp(sc); p /= p.sum()
+    return {b: float(p[i] / pm[i]) for i, b in enumerate('123456')}, E.get('cut', 0)
 def load_racers():
     try: F = json.loads((ROOT / 'racers' / 'form.json').read_text())
     except Exception: F = {}
@@ -86,6 +110,11 @@ def tickets(s, R, off=frozenset()):
             avg = sum(pr.values()) / 6
             for g in G:
                 if g['type'] == '2連単' and not g['out'] and g['ratio'] >= 1.5 and g['combo'][0] in '456' and pr[g['combo'][0]] - avg >= 0.02: g['out'] = 'slow'
+    if '計算で頭の見立てが下がる頭を外す' not in off:
+        er, cut = edge_ratios(s)
+        if er and cut:
+            for g in G:
+                if g['type'] == '2連単' and not g['out'] and g['ratio'] >= 1.5 and er[g['combo'][0]] < cut: g['out'] = 'edge'
     O = s.get('odds') or {}; QU, EXA, TRI = O.get('qu') or {}, O.get('ex') or {}, O.get('tri') or {}
     if QU and '券種混合の2連複' not in off:
         have = {g['combo'] for g in G if isQuin(g)}
@@ -146,7 +175,7 @@ def evaluate(data, snap='1'):
 def write(path, data):
     out = path.parent / f'rep-{path.stem}.json'
     rep = json.loads(out.read_text()) if out.exists() else {}
-    rep['app'] = {'one': evaluate(data, '1'), 'three': evaluate(data, '3'), 'ten': evaluate(data, '0'), '_note': 'アプリ v10.6 と同じ判定・金額。rules の diff ＝そのルールがあったことで増えた利益（マイナスなら足を引っぱった）'}
+    rep['app'] = {'one': evaluate(data, '1'), 'three': evaluate(data, '3'), 'ten': evaluate(data, '0'), '_note': 'アプリ v10.8 と同じ判定・金額。rules の diff ＝そのルールがあったことで増えた利益（マイナスなら足を引っぱった）'}
     out.write_text(json.dumps(rep, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print('report2', rep['app']['one']['races'], 'races', rep['app']['one']['cost'], rep['app']['one']['back'], flush=True)
 if __name__ == '__main__':

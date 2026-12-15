@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.7'
+  const VERSION = '10.8'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -422,6 +422,7 @@
     }
     const er = edgeRatios(EDGE, exacta, boats, weak, r.jcd, +r.rno, (t) => (FORM && t && FORM[t] ? FORM[t][0] : null))
     // 12/15夜に外した：計算を作っていない期間（2025/11〜2026/7）で利益が−128,400円になったため。edge.json の cut を0にして止めている（計算の値 g.edge は残す）
+    // 12/16再開（v10.8、Takuさんの判断）：係数を 2024/1/30〜2026/7/9 の12.3万Rで作り直し（ogr-data/appmodel2.py）、cut=0.80。前半・後半で互いに判定して 利益 +61,290円／+224,420円（回収率+1.8／+3.7pt）
     if (er) gaps.forEach((g) => { if (g.type === '2連単' && !g.out && g.ratio >= 1.5) { const v = er[g.combo[0]]; g.edge = v; if (EDGE.cut > 0 && v < EDGE.cut) { g.out = `計算で頭の見立てが下がる（×${v.toFixed(2)}）`; g.stake = 100 } } })
     // 12/13追加：同じ組で2連単と2連複の両方に+50%以上のズレがある「矛盾したズレ」は両方買わない（2ヶ月で2連単144点・的中1本、2連複25点・的中0本）
     const qz = new Set(gaps.filter((g) => g.type === '2連複' && g.ratio >= 1.5).map((g) => g.combo.split(/[=-]/).sort().join('')))
