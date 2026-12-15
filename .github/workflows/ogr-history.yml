@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 12   # アプリの記録（ogr-live）の分を空けておく
+      max-parallel: 18   # アプリの記録（ogr-live）・選手コメントの分を空けておく（12/15に12→18）
       matrix: { chunk: '${{ fromJson(needs.plan.outputs.chunks) }}' }
     steps:
       - uses: actions/checkout@v4
