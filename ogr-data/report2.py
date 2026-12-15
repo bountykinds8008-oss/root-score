@@ -117,7 +117,16 @@ def evaluate(data, snap='1'):
     rules = {}
     for r in RULES:
         w = run(frozenset([r])); rules[r] = {'cost': w['cost'], 'back': w['back'], 'diff': (base['back'] - base['cost']) - (w['back'] - w['cost'])}
-    return {'snap': snap, 'races': len(races), **base, 'rules': rules}
+    # 候補（買い目には入れず、本番の記録で「もし買っていたら」を測る）
+    cand = {}
+    def add(name, n, c, b_):
+        x = cand.setdefault(name, {'n': 0, 'cost': 0, 'back': 0}); x['n'] += n; x['cost'] += c; x['back'] += b_
+    for s in races:
+        for b in s.get('bets', []):
+            if b['t'] == '3連複' and b['r'] >= 1.5 and b['o'] <= 50: add('3連複ズレ+50%以上・50倍まで（100円）', 1, 100, b.get('pay', 0))
+    for s in races:   # 選手コメントは別に集計（若松・唐津の予想紙から。まだ記録には無い）
+        pass
+    return {'snap': snap, 'races': len(races), **base, 'rules': rules, 'cand': cand}
 def write(path, data):
     out = path.parent / f'rep-{path.stem}.json'
     rep = json.loads(out.read_text()) if out.exists() else {}
