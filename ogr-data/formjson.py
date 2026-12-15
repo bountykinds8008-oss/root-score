@@ -76,5 +76,8 @@ for t, xs in SH.items():
     if len(ok) < 15: continue
     sl = [v for c, v in xs if c <= 3][-40:]; da = [v for c, v in xs if c >= 4][-40:]
     stp[t] = [round(stt.mean(ok), 4), round(stt.mean(sl), 4) if len(sl) >= 8 else None, round(stt.mean(da), 4) if len(da) >= 8 else None]
-(ROOT / 'racers' / 'form.json').write_text(json.dumps({'_updated': d1, '_note': '直近30日の2連対率と出走数（8走以上の選手）', 'd': out, 'ban': ban, 'fumi': fumi, 'hikae': hikae, 'st': stp}, separators=(',', ':')))
+# 12/16追加（v10.9）：生年月日（公式の期別成績 official/fan から、YYYYMMDD）。アプリの計算の年齢に使う
+from agefeat import births
+birth = births(ROOT)
+(ROOT / 'racers' / 'form.json').write_text(json.dumps({'_updated': d1, '_note': '直近30日の2連対率と出走数（8走以上の選手）', 'd': out, 'ban': ban, 'fumi': fumi, 'hikae': hikae, 'st': stp, 'birth': birth}, separators=(',', ':')))
 print('form.json', len(out), '人', 'いつものST', len(stp), '人', '展示番長', len(ban), '人', '踏み込む', len(fumi), '控える', len(hikae), d0, '〜', d1)

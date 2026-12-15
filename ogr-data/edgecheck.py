@@ -1,5 +1,5 @@
 # アプリに入れた v10.8 の計算（racers/edge.json、2024/1/30〜2026/7/9 で作成）を、作るのに使っていない期間で確かめる（12/16朝）
-# 使い方：python3 edgecheck.py <ogr-history を展開したフォルダ> <開始日> <終了日>
+# 使い方：python3 edgecheck.py <ogr-history を展開したフォルダ> <開始日> <終了日> [age（v10.9 の edge_age.json で確かめる）]
 import json, re, math, gzip, sys, io, contextlib, datetime as dt
 import numpy as np
 from pathlib import Path
@@ -9,8 +9,16 @@ with contextlib.redirect_stdout(io.StringIO()):
     import kfile, style23
     from oneboost import base, STRONG as STRONG_SET
 src = (HERE / 'appmodel.py').read_text(encoding='utf-8'); src = src[src.index('STRONG = ['):src.index('RACES = []')]
-ns = {'np': np, 'math': math, 're': re}; exec(src, ns); feats = ns['feats']
-E_ = json.loads((HERE / 'racers' / 'edge.json').read_text(encoding='utf-8')); w, mu, sd = (np.array(E_[k]) for k in ('w', 'mu', 'sd'))
+ns = {'np': np, 'math': math, 're': re}; exec(src, ns); feats0 = ns['feats']
+AGE = len(sys.argv) > 4 and sys.argv[4] == 'age'
+from agefeat import births, age_at, age_feats
+BIRTH = births() if AGE else {}
+def feats(pm, B, form_of, exv, tl, st, parts, wind, jcd, rn, tob=None, d=None):
+    X = feats0(pm, B, form_of, exv, tl, st, parts, wind, jcd, rn)
+    if not AGE: return X
+    A = [[float(v) for v in age_feats(b, B[b]['c'], age_at(BIRTH.get((tob or {}).get(b) or ''), d))] for b in '123456']
+    return np.hstack([X, np.array(A)])
+E_ = json.loads((HERE / 'racers' / ('edge_age.json' if len(sys.argv) > 4 and sys.argv[4] == 'age' else 'edge.json')).read_text(encoding='utf-8')); w, mu, sd = (np.array(E_[k]) for k in ('w', 'mu', 'sd'))
 H = Path(sys.argv[1]); D0, D1 = sys.argv[2], sys.argv[3]
 KR = {}; HK = defaultdict(list)
 for f in sorted((HERE / 'official/K').glob('K*.txt')):
@@ -39,7 +47,7 @@ for f in sorted((H / 'raw').glob('*/*.json.gz')):
         q = {k: 1 / v for k, v in ex.items() if v}; s = sum(q.values())
         pm = np.array([sum(v for k, v in q.items() if k[0] == b) / s for b in '123456'])
         bi = BI.get((r['j'], int(r['r']))) or {}
-        X = feats(pm, B, lambda b: form(T.get(b), d), bi.get('ex') or {}, bi.get('tilt') or {}, bi.get('st') or {}, bi.get('parts') or {}, bi.get('wind'), r['j'], int(r['r']))
+        X = feats(pm, B, lambda b: form(T.get(b), d), bi.get('ex') or {}, bi.get('tilt') or {}, bi.get('st') or {}, bi.get('parts') or {}, bi.get('wind'), r['j'], int(r['r']), T, d)
         sc = ((X - mu) / sd) @ w; sc -= sc.max(); p = np.exp(sc); p /= p.sum()
         RATIO[(d, r['j'], int(r['r']))] = p / pm
 PA = ('00000000', '99999999')

@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.8'
+  const VERSION = '10.9'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -328,8 +328,8 @@
   let TYPE1 = null
   // 12/14追加：頭がB1で、直近30日の2連対率が45%以上（調子がA級並み）の2連単は+100円（最大300円）
   //   7〜12月の6ヶ月で、その目の回収率が全体を上回ったのは5ヶ月。1着の実際÷見立ても6ヶ月とも1.02〜1.14
-  let FORM = null, BAN = new Set(), FUMI = new Set(), HIKAE = new Set(), STP = null
-  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); const j = await r.json(); FORM = j.d; STP = j.st || null; BAN = new Set(j.ban || []); FUMI = new Set(j.fumi || []); HIKAE = new Set(j.hikae || []) } catch (e) {} })()
+  let FORM = null, BAN = new Set(), FUMI = new Set(), HIKAE = new Set(), STP = null, BIRTH = {}
+  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); const j = await r.json(); FORM = j.d; STP = j.st || null; BIRTH = j.birth || {}; BAN = new Set(j.ban || []); FUMI = new Set(j.fumi || []); HIKAE = new Set(j.hikae || []) } catch (e) {} })()
   ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/type1.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); TYPE1 = (await r.json()).d } catch (e) {} })()
 
   // EDGE-BEGIN
@@ -353,6 +353,11 @@
         x.gw || 0, x.lw || 0, (x.m2 || 0) / 10, (fm != null ? fm : 0.3) * 10, fm == null,
         okex ? (mean - ex[b]) * 10 : 0, best === b, tl[b] || 0, stv != null && !sf ? (0.15 - stv) * 10 : 0, sf, !!(parts[b] && parts[b].length),
         b === '1' && EDGE_STRONG.includes(jcd), b === '1' && rno === 1, b === '1' && rno >= 11, b === '1' && (w && w.wind || 0) >= 5, b === '1' && best === '1', b !== '1' && (tl[b] || 0) >= 2].map(Number)
+      // 12/16追加（v10.9）：年齢（生年月日は form.json の birth、公式の期別成績から）。ogr-data/agefeat.py の age_feats と同じ並び
+      if (EDGE.age) {
+        const bt = BIRTH[x.t], age = bt ? (Date.UTC(+hd.slice(0, 4), +hd.slice(4, 6) - 1, +hd.slice(6, 8)) - Date.UTC(+bt.slice(0, 4), +bt.slice(4, 6) - 1, +bt.slice(6, 8))) / 864e5 / 365.25 : null, k = age != null
+        f.push(...[k ? (age - 40) / 10 : 0, !k, k && b !== '1' ? (age - 40) / 10 : 0, k && '456'.includes(b) && age < 25, k && b === '1' && age < 30, k && age >= 50 && (c === 'A1' || c === 'A2')].map(Number))
+      }
       let s = 0; for (let i = 0; i < f.length; i++) s += EDGE.w[i] * (f[i] - EDGE.mu[i]) / EDGE.sd[i]
       pm.push(p); sc.push(s)
     }
@@ -361,7 +366,7 @@
   }
   // EDGE-END
   let EDGE = null
-  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/edge.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); EDGE = await r.json() } catch (e) {} })()
+  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/edge_age.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); EDGE = await r.json() } catch (e) {} })()
   async function scanRace(r) {
     const q = `rno=${r.rno}&jcd=${r.jcd}&hd=${hd}`
     const boats = await boatsOf(r, q)
@@ -422,6 +427,8 @@
     }
     const er = edgeRatios(EDGE, exacta, boats, weak, r.jcd, +r.rno, (t) => (FORM && t && FORM[t] ? FORM[t][0] : null))
     // 12/15夜に外した：計算を作っていない期間（2025/11〜2026/7）で利益が−128,400円になったため。edge.json の cut を0にして止めている（計算の値 g.edge は残す）
+    // 12/16（v10.9、Takuさんの判断）：年齢を足して係数を作り直し（ogr-data/appmodel3.py → racers/edge_age.json）、cut=0.85。
+    //   前半・後半で互いに判定して 利益 +189,520円／+297,500円（v10.8 は +61,290円／+224,420円）、2023/5〜12（使っていない期間）+39,610円
     // 12/16再開（v10.8、Takuさんの判断）：係数を 2024/1/30〜2026/7/9 の12.3万Rで作り直し（ogr-data/appmodel2.py）、cut=0.80。前半・後半で互いに判定して 利益 +61,290円／+224,420円（回収率+1.8／+3.7pt）
     if (er) gaps.forEach((g) => { if (g.type === '2連単' && !g.out && g.ratio >= 1.5) { const v = er[g.combo[0]]; g.edge = v; if (EDGE.cut > 0 && v < EDGE.cut) { g.out = `計算で頭の見立てが下がる（×${v.toFixed(2)}）`; g.stake = 100 } } })
     // 12/13追加：同じ組で2連単と2連複の両方に+50%以上のズレがある「矛盾したズレ」は両方買わない（2ヶ月で2連単144点・的中1本、2連複25点・的中0本）
