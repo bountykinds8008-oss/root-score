@@ -1,3 +1,14 @@
 # 選手コメント（場の公式予想紙PDF）。場の名前 URLのひな形 開始日 終了日（12/15）
-wakamatsu https://www.wmb.jp/uploads/cdn/pdf/z_yosou/{d}.pdf 20211201 20261214
-karatsu https://www.boatrace-karatsu.jp/uploads/yosou_pdf/yosou_{d}.pdf 20211201 20261214
+wakamatsu https://www.wmb.jp/uploads/cdn/pdf/z_yosou/{d}.pdf 20211201 20261215
+karatsu https://www.boatrace-karatsu.jp/uploads/yosou_pdf/yosou_{d}.pdf 20211201 20261215
+# 12/16 公式サイトで選手コメント（談話）が載っている場を追加（Takuさん「大体の場で今日のコメントがある」）
+fukuoka https://www.boatrace-fukuoka.com/uploads/yosou_pdf/yosou_comment_{d}.pdf 20211201 20261215
+gamagori https://www.gamagori-kyotei.com/asp/gamagori/kyogi/kyogihtml/pdf_A4/pdf_A4{d}07.pdf 20211201 20261215
+shimonoseki https://www.boatrace-shimonoseki.jp/uploads/cdn/pdf/z_yosou/{d}.pdf 20211201 20261215
+mikuni https://www.boatrace-mikuni.jp/uploads/cdn/pdf/z_yosou/{d}.pdf 20211201 20261215
+hamanako https://www.boatrace-hamanako.jp/uploads/cdn/pdf/z_yosou/{d}.pdf 20211201 20261215
+tokoname https://www.boatrace-tokoname.jp/uploads/cdn/pdf/z_yosou/{d}.pdf 20211201 20261215
+marugame https://www.marugameboat.jp/asp/marugame/pdf_marugame/pdf/{d}.pdf 20211201 20261215
+kojima https://www.kojimaboat.jp/asp/kojima/pdf_kojima/pdf/{d}.pdf 20211201 20261215
+heiwajima https://www.heiwajima.gr.jp/asp/heiwajima/pdf_heiwajima/pdf/{d}.pdf 20211201 20261215
+miyajima https://www.boatrace-miyajima.com/yosousi/dailysport.php?mode=1&date={d}&save=1 20211201 20261215
