@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.5'
+  const VERSION = '10.6'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -473,7 +473,8 @@
     if (levelOf(out) >= 4) out.forEach((t) => { if (t.type !== '3連単' && !(t.g && t.g.why === 'fixed')) { t.stake = Math.min(t.type === '2連複' ? 300 : capOf(t.odds), t.stake + 100); t.lvUp = true } })
     // 12/15追加：レベル5のレースは2連単・2連複をさらに+200円（最大500円）。条件の総当たりで両期間とも約170%と分かった（7/10〜12/10 1,852点170%・2025/11〜2026/7 1,758点168%）
     //   +200円で利益 +244,900円（6/6ヶ月）／+227,880円（7/9ヶ月）（ogr-data/level5.py）
-    if (levelOf(out) === 5) out.forEach((t) => { if (t.type !== '3連単' && !(t.g && t.g.why === 'fixed')) { t.stake = Math.min(500, t.stake + 200); t.lv5Up = true } })
+    // 12/15夜（Takuさんの案）：レベル5は2連単・2連複を全部1,000円に。1,000円で利益 +863,040円（7/10〜12/10、6/6ヶ月）／+736,440円（2025/11〜2026/7、7/9ヶ月）（ogr-data/level5b.py）
+    if (levelOf(out) === 5) out.forEach((t) => { if (t.type !== '3連単' && !(t.g && t.g.why === 'fixed')) { t.stake = 1000; t.lv5Up = true } })
     return out
   }
   function logAlert(a, bought) {
