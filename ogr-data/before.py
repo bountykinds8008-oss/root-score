@@ -34,6 +34,9 @@ def parse(html):
     d = f(r'is-windDirection">\s*<p class="weather1_bodyUnitImage\s*is-wind(\d+)"'); out['dir'] = int(d) if d else None
     out['wave'] = nf(f(r'is-wave">[\s\S]*?LabelData">([^<]*)<'))
     out['sky'] = f(r'is-weather">[\s\S]*?LabelTitle">([^<]*)<')
+    # 12/16追加：気温・水温（冬の寒い日にダッシュ勢が勝ちやすいか、を本当の気温で確かめるため）
+    out['temp'] = nf(f(r'is-direction">[\s\S]*?LabelData">([^<]*)<'))
+    out['wtemp'] = nf(f(r'is-waterTemperature">[\s\S]*?LabelData">([^<]*)<'))
     return out
 def main():
     dates = [d for d in os.environ.get('DATES', '').split(',') if d]

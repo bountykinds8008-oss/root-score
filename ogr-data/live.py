@@ -94,7 +94,10 @@ def weather(h):
     return {'wind': num_(f(r'is-wind">[\s\S]*?LabelData">([^<]*)<')),
             'dir': int(f(r'is-windDirection">\s*<p class="weather1_bodyUnitImage\s*is-wind(\d+)"') or 0) or None,
             'wave': num_(f(r'is-wave">[\s\S]*?LabelData">([^<]*)<')),
-            'sky': f(r'is-weather">[\s\S]*?LabelTitle">([^<]*)<')}
+            'sky': f(r'is-weather">[\s\S]*?LabelTitle">([^<]*)<'),
+            # 12/16追加：気温・水温
+            'temp': num_(f(r'is-direction">[\s\S]*?LabelData">([^<]*)<')),
+            'wtemp': num_(f(r'is-waterTemperature">[\s\S]*?LabelData">([^<]*)<'))}
 
 def main():
     hd = now().strftime('%Y%m%d')
