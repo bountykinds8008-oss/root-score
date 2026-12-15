@@ -29,6 +29,28 @@ def schedule(hd):
             print('raceindex fail', j, e, flush=True)
     return sorted(races, key=lambda x: x['dl'])
 
+RL = {}   # 出走表はレースごとに1回だけ取る（12/15：アプリと同じ判定を毎晩計算するため）
+def racelist(hd, rc):
+    k = (rc['jcd'], rc['r'])
+    if k not in RL:
+        try:
+            h = sim.get(f"{sim.BASE}/racelist?rno={rc['r']}&jcd={rc['jcd']}&hd={hd}")
+            b = sim.racelist(h) or {}
+            tb = {}
+            i = h.find('is-tableFixed__3rdadd'); blk = h[i:h.find('</table>', i)] if i >= 0 else ''
+            for tbd in re.findall(r'<tbody[^>]*>([\s\S]*?)</tbody>', blk):
+                c = re.findall(r'<td[^>]*>([\s\S]*?)</td>', (re.findall(r'<tr[^>]*>([\s\S]*?)</tr>', tbd) or [''])[0])
+                if len(c) >= 7:
+                    n = sim.lines(c[0]); m = re.search(r'toban=(\d+)', c[2])
+                    if n and m: tb[n[0].translate(str.maketrans('１２３４５６', '123456'))] = m.group(1)
+            for x, t in tb.items():
+                if x in b: b[x]['t'] = t
+            tm = re.search(r'title16_titleDetail__add2020">\s*([^<\n]+)', h)
+            RL[k] = {'boats': b, 'title': tm.group(1).strip() if tm else ''}
+        except Exception:
+            return {'boats': {}, 'title': ''}
+    return RL[k]
+
 def snap(hd, rc):
     q = f"rno={rc['r']}&jcd={rc['jcd']}&hd={hd}"
     t0 = time.time()
@@ -45,7 +67,16 @@ def snap(hd, rc):
             'wx': weather(hb),
             # 展示タイム（1号艇が展示1位なら2連単+100円のルールを、毎日の成績で確かめるため）
             'exh': before_ex(hb),
+            # 12/15：アプリと同じ判定を毎晩するため、直前情報（チルト・部品・スタート展示）と出走表（級・勝率・モーター・登録番号）・レース名も残す
+            'bi': before_all(hb), **racelist(hd, rc),
             'odds': {'ex': exa, 'tri': tri, 'tan': ext.parse_tf(htf)[0], 'fuku': ext.parse_tf(htf)[1], 'wide': ext.parse_wide(hk)}}
+
+def before_all(h):
+    try:
+        import before
+        return before.parse(h)
+    except Exception:
+        return {}
 
 def before_ex(h):
     try:
@@ -121,6 +152,10 @@ def main():
         import report; report.write(path, data)
     except Exception as e:
         print('report fail', e, flush=True)
+    try:
+        import report2; report2.write(path, data)   # 12/15：アプリと同じ判定での成績と、ルールごとの効き
+    except Exception as e:
+        print('report2 fail', e, flush=True)
     done = sum(1 for s in data['races'].values() if s.get('res'))
     print('saved', len(data['races']), 'races, with results', done, flush=True)
 
