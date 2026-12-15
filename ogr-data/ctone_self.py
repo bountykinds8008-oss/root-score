@@ -1,10 +1,12 @@
 # Takuさんの指摘（12/16）：言葉そのものではなく「その選手にしては」強気か弱気かで見る
 # 選手ごとに、その日より前のコメントの平均の強さ（口ぐせ）を出し、今日のコメントとの差で分ける（未来の情報は使わない）
 # 同じ日の同じ選手は1回だけ数える（2走の日は同じコメントが2回付くので、平均を作る時は日ごとに1回）
-# 使い方：python3 ctone_self.py <crows_all.pkl>
+# 使い方：python3 ctone_self.py <crows_all.pkl> [場,場,...] [口ぐせを出す最少日数=8]
 import pickle, sys
 from collections import defaultdict
-R = [x for x in pickle.load(open(sys.argv[1], 'rb')) if x['com']]
+VS = set(sys.argv[2].split(',')) if len(sys.argv) > 2 else None
+MINH = int(sys.argv[3]) if len(sys.argv) > 3 else 8
+R = [x for x in pickle.load(open(sys.argv[1], 'rb')) if x['com'] and (VS is None or x['v'] in VS)]
 R.sort(key=lambda x: (x['d'], x['v'], x['r']))
 hist = defaultdict(list); seen = {}; G = defaultdict(lambda: [0, 0, 0.0, 0])
 day_buf = []; cur = None
@@ -16,7 +18,7 @@ for x in R:
     if x['d'] != cur: flush(); cur = x['d']
     h = hist[x['t']]
     day_buf.append((x['t'], x['d'], x['tone']))
-    if len(h) < 8: continue
+    if len(h) < MINH: continue
     m = sum(h[-40:]) / len(h[-40:]); dv = x['tone'] - m
     k = '1:いつもよりかなり弱気(-1.5以下)' if dv <= -1.5 else '2:いつもより弱気(-1.5〜-0.5)' if dv <= -0.5 else '3:いつもどおり' if dv < 0.5 else '4:いつもより強気(+0.5〜1.5)' if dv < 1.5 else '5:いつもよりかなり強気(+1.5以上)'
     hb = '平均的に弱気な選手' if m <= -0.3 else '平均的に強気な選手' if m >= 0.8 else '中くらい'
