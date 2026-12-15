@@ -8,7 +8,7 @@ ONE_STRONG = {'04', '07', '08', '09', '17', '21', '23', '24'}
 NIGHT = {'01', '07', '12', '15', '19', '20', '21', '24'}
 RULES = ['頭6・頭B2・2着1号艇を外す', '大整備で展示が悪い艇を外す', '1号艇の上乗せ', '風5m以上の上乗せ', '展示番長を外す', '頭が展示1位の上乗せ', 'ナイター7R以降の上乗せ',
          '控える型と踏み込む型を外す', 'モーター低調で展示上位', '頭1着型を外す', '矛盾したズレを外す', 'スタートの遅い外枠の頭を外す', 'ズレ+100%の400円', '人気先行A級の金額',
-         '1レース最大5点', 'レベル4・5の+100円', 'レベル5を1,000円', '蒲郡特選の5号艇複勝']
+         '1レース最大5点', 'レベル4・5の+100円', 'レベル5を1,000円', '蒲郡特選の5号艇複勝', '券種混合の2連複']
 def load_racers():
     try: F = json.loads((ROOT / 'racers' / 'form.json').read_text())
     except Exception: F = {}
@@ -86,18 +86,34 @@ def tickets(s, R, off=frozenset()):
             avg = sum(pr.values()) / 6
             for g in G:
                 if g['type'] == '2連単' and not g['out'] and g['ratio'] >= 1.5 and g['combo'][0] in '456' and pr[g['combo'][0]] - avg >= 0.02: g['out'] = 'slow'
-    hot = [g for g in G if (g['type'] == '2連単' and g['ratio'] >= 1.5 and g['odds'] <= 150 and not g['out']) or isQuin(g)]
+    O = s.get('odds') or {}; QU, EXA, TRI = O.get('qu') or {}, O.get('ex') or {}, O.get('tri') or {}
+    if QU and '券種混合の2連複' not in off:
+        have = {g['combo'] for g in G if isQuin(g)}
+        res2f = (s.get('res') or {}).get('2連複') or ['', 0]
+        for k, qo in QU.items():
+            if not qo or qo > 50: continue
+            ck = k.replace('-', '=')
+            if ck in have or any(g['type'] == '2連複' and g['combo'].replace('-', '=') == ck and g['out'] for g in G): continue
+            x, y = ck.split('='); best = 0
+            for p1, p2 in ((x, y), (y, x)):
+                L = [TRI.get(f'{p1}-{p2}-{z}') for z in '123456' if z not in (x, y)] + [EXA.get(f'{p2}-{p1}')]
+                if all(L): best = max(best, qo * sum(1 / v for v in L))
+            if best >= 1.5: G.append(dict(type='2連複', combo=ck, odds=qo, ratio=1.49, pay=res2f[1] if res2f[0].replace('-', '=') == ck else 0, out='', stake=100, mix=1))
+    hot = [g for g in G if (g['type'] == '2連単' and g['ratio'] >= 1.5 and g['odds'] <= 150 and not g['out']) or isQuin(g) or g.get('mix')]
     hot.sort(key=lambda g: -g['ratio'])
     if '1レース最大5点' not in off: hot = hot[:5]
     out = [dict(g) for g in hot]
     lv = 0
     if out:
-        bg = max(g['ratio'] for g in out); low = any(g['type'] == '2連単' and g['odds'] <= 50 for g in out)
+        lvg = [g for g in out if not g.get('mix')] or out
+        bg = max(g['ratio'] for g in lvg); low = any(g['type'] == '2連単' and g['odds'] <= 50 for g in lvg)
         lv = (5 if bg >= 2 else 3) if low else (2 if bg >= 2 else 4 if bg >= 1.7 else 1)
         if lv >= 4 and 'レベル4・5の+100円' not in off:
-            for g in out: g['stake'] = min(300 if g['type'] == '2連複' else capOf(g['odds']), g['stake'] + 100)
+            for g in out:
+                if not g.get('mix'): g['stake'] = min(300 if g['type'] == '2連複' else capOf(g['odds']), g['stake'] + 100)
         if lv == 5 and 'レベル5を1,000円' not in off:
-            for g in out: g['stake'] = 1000
+            for g in out:
+                if not g.get('mix'): g['stake'] = 1000
     if jcd == '07' and re.search('特選|特賞', s.get('title') or '') and '蒲郡特選の5号艇複勝' not in off:
         fk = dict(((s.get('pay') or {}).get('fuku') or []))
         out.append(dict(type='複勝', combo='5', odds=0, ratio=0, pay=fk.get('5', 0), stake=100))

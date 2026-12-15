@@ -69,7 +69,7 @@ def snap(hd, rc):
             'exh': before_ex(hb),
             # 12/15：アプリと同じ判定を毎晩するため、直前情報（チルト・部品・スタート展示）と出走表（級・勝率・モーター・登録番号）・レース名も残す
             'bi': before_all(hb), **racelist(hd, rc),
-            'odds': {'ex': exa, 'tri': tri, 'tan': ext.parse_tf(htf)[0], 'fuku': ext.parse_tf(htf)[1], 'wide': ext.parse_wide(hk)}}
+            'odds': {'ex': exa, 'qu': qu, 'tri': tri, 'tan': ext.parse_tf(htf)[0], 'fuku': ext.parse_tf(htf)[1], 'wide': ext.parse_wide(hk)}}
 
 def before_all(h):
     try:
