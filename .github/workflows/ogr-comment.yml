@@ -1,0 +1,39 @@
+name: 選手コメント（場の公式予想紙PDF）を集めて文字にする（ogr-history ブランチに保存）
+on:
+  push:
+    branches: [odds-app]
+    paths: ['ogr-data/comment-request.txt']   # 1行に「場の名前 URLのひな形({d}=YYYYMMDD) 開始日 終了日」。新しい日から順、無い日は飛ばす
+concurrency: { group: ogr-comment, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix: { line: [1, 2, 3, 4, 5, 6, 7, 8] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app, sparse-checkout: ogr-data/comment-request.txt, sparse-checkout-cone-mode: false }
+      - run: sudo apt-get install -y -q poppler-utils >/dev/null
+      - env: { TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}', N: '${{ matrix.line }}' }
+        run: |
+          L=$(grep -v '^#' ogr-data/comment-request.txt | grep -v '^\s*$' | sed -n "${N}p"); [ -n "$L" ] || exit 0
+          read V U F T <<< "$L"
+          git clone -q --depth 1 --branch ogr-history "https://x-access-token:${TOKEN}@github.com/${REPO}" /tmp/hist
+          cd /tmp/hist && git config user.name ogr-comment && git config user.email ogr-comment@users.noreply.github.com
+          d=$T; n=0; got=0
+          while [ "$d" -ge "$F" ]; do
+            y=${d:0:4}; o=comments/$V/$y/$d.txt.gz
+            if [ ! -f "$o" ]; then
+              url=${U//\{d\}/$d}
+              if curl -sfL -A "Mozilla/5.0" "$url" -o /tmp/c.pdf && head -c 4 /tmp/c.pdf | grep -q '%PDF'; then
+                mkdir -p comments/$V/$y && pdftotext -layout /tmp/c.pdf - | gzip -9 > "$o" && got=$((got+1)); n=$((n+1))
+              fi
+              sleep 1
+            fi
+            if [ $n -ge 40 ]; then git add -A && git commit -qm "選手コメント $V 〜$d" && for i in 1 2 3 4 5 6; do git pull -q --rebase origin ogr-history && git push -q origin HEAD:ogr-history && break; sleep $((RANDOM % 15 + i * 5)); done; n=0; fi
+            d=$(date -d "$d -1 day" +%Y%m%d)
+          done
+          git add -A && git commit -qm "選手コメント $V 〜$F" && for i in 1 2 3 4 5 6; do git pull -q --rebase origin ogr-history && git push -q origin HEAD:ogr-history && break; sleep $((RANDOM % 15 + i * 5)); done
+          echo "$V 取れた日 $got"

@@ -1,0 +1,3 @@
+# 選手コメント（場の公式予想紙PDF）。場の名前 URLのひな形 開始日 終了日（12/15）
+wakamatsu https://www.wmb.jp/uploads/cdn/pdf/z_yosou/{d}.pdf 20211201 20261214
+karatsu https://www.boatrace-karatsu.jp/uploads/yosou_pdf/yosou_{d}.pdf 20211201 20261214
