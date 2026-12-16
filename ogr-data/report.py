@@ -26,7 +26,7 @@ def build(data, snap='3'):
             t, k, o, g, pay = b['t'], b['k'], b['o'], b['r'], b.get('pay', 0)
             if t == '2連単' and 1.5 <= g < 3 and o <= 150:
                 a, c = k.split('-')
-                if a == '6' or c == '1' or ''.join(sorted(k.split('-'))) in qz: continue   # 矛盾したズレは買わない（12/13）
+                if a == '6' or ''.join(sorted(k.split('-'))) in qz: continue   # 矛盾したズレは買わない（12/13）。2着1号艇は12/16 v10.10 から外さない
                 pick.append(b)
             elif t == '2連複' and g >= 1.5 and o <= 150 and '1' in k.replace('-', '=').split('=') and ''.join(sorted(k.replace('-', '=').split('='))) not in ez:
                 pick.append(b)

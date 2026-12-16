@@ -1,4 +1,4 @@
-# 毎晩：アプリ（odds-app/web/odds.js v10.9）と同じ判定・同じ金額で、締切1分前（と3分前）に買っていたらの成績を出す。
+# 毎晩：アプリ（odds-app/web/odds.js v10.10）と同じ判定・同じ金額で、締切1分前（と3分前）に買っていたらの成績を出す。
 # さらにルールごとに「そのルールが無かったら」の成績も出して、本番でどのルールが効いているかを毎日積み上げる（12/15）
 # live.py の最後に呼ばれ、rep-YYYYMMDD.json の 'app' に書く。出走表（boats）・直前情報（bi）・レース名（title）が無い日は計算しない
 import json, re
@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 ONE_STRONG = {'04', '07', '08', '09', '17', '21', '23', '24'}
 NIGHT = {'01', '07', '12', '15', '19', '20', '21', '24'}
+V10 = 10   # 12/16 v10.10：2着1号艇を外す・頭1着型を外す をやめた（10未満にすると v10.9 の判定）
 RULES = ['頭6・頭B2・2着1号艇を外す', '大整備で展示が悪い艇を外す', '1号艇の上乗せ', '風5m以上の上乗せ', '展示番長を外す', '頭が展示1位の上乗せ', 'ナイター7R以降の上乗せ',
          '控える型と踏み込む型を外す', 'モーター低調で展示上位', '頭1着型を外す', '矛盾したズレを外す', 'スタートの遅い外枠の頭を外す', 'ズレ+100%の400円', '人気先行A級の金額',
          '1レース最大5点', 'レベル4・5の+100円', 'レベル5を1,000円', '蒲郡特選の5号艇複勝', '券種混合の2連複', '計算で頭の見立てが下がる頭を外す']
@@ -64,7 +65,7 @@ def tickets(s, R, off=frozenset()):
         g = dict(type=b['t'], combo=b['k'], odds=b['o'], ratio=b['r'], pay=b.get('pay', 0), out='', stake=100)
         if g['type'] == '2連単':
             a, c = g['combo'].split('-')
-            if '頭6・頭B2・2着1号艇を外す' not in off and (a == '6' or (B.get(a) or {}).get('c') == 'B2' or c == '1'): g['out'] = 'x'
+            if '頭6・頭B2・2着1号艇を外す' not in off and (a == '6' or (B.get(a) or {}).get('c') == 'B2' or (c == '1' and V10 < 10)): g['out'] = 'x'
             if g['ratio'] >= 3: g['out'] = 'huge'
             elif g['odds'] <= 50:
                 badA = [x for x in B if bad(x)]
@@ -97,7 +98,7 @@ def tickets(s, R, off=frozenset()):
             if any(big(x) for x in ab): g['out'] = 'motor'
             elif any(hit(x) for x in ab): g['stake'] = min(capOf(g['odds']), g['stake'] + 100)
     for g in G:
-        if g['type'] == '2連単' and not g['out'] and '頭1着型を外す' not in off:
+        if g['type'] == '2連単' and not g['out'] and '頭1着型を外す' not in off and V10 < 10:
             t = (B.get(g['combo'][0]) or {}).get('t')
             if t and g['combo'][0] in (T1.get(t) or ''): g['out'] = 'type1'
     if '矛盾したズレを外す' not in off:
@@ -181,7 +182,7 @@ def evaluate(data, snap='1'):
 def write(path, data):
     out = path.parent / f'rep-{path.stem}.json'
     rep = json.loads(out.read_text()) if out.exists() else {}
-    rep['app'] = {'one': evaluate(data, '1'), 'three': evaluate(data, '3'), 'ten': evaluate(data, '0'), 'half': evaluate(data, 'h'), '_note': 'アプリ v10.9 と同じ判定・金額。rules の diff ＝そのルールがあったことで増えた利益（マイナスなら足を引っぱった）'}
+    rep['app'] = {'one': evaluate(data, '1'), 'three': evaluate(data, '3'), 'ten': evaluate(data, '0'), 'half': evaluate(data, 'h'), '_note': 'アプリ v10.10 と同じ判定・金額。rules の diff ＝そのルールがあったことで増えた利益（マイナスなら足を引っぱった）'}
     out.write_text(json.dumps(rep, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print('report2', rep['app']['one']['races'], 'races', rep['app']['one']['cost'], rep['app']['one']['back'], flush=True)
 if __name__ == '__main__':

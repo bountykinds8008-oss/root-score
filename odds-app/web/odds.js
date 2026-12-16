@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.9'
+  const VERSION = '10.10'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -415,7 +415,8 @@
       }
       // 12/14外した：2着A級の+100円、調子がA級並みのB1の+100円（6ヶ月の検証で、全部入りの中では回収率を下げる・上乗せ先の目が当たらない）
     })
-    if (TYPE1 && boats) gaps.forEach((g) => { if (g.type === '2連単' && !g.out) { const a = g.combo[0], t = boats[a] && boats[a].t; if (t && (TYPE1[t] || '').includes(a)) g.out = '頭が1着型の選手（人気しすぎ）' } })
+    // 12/16（v10.10、Takuさんの判断）：「頭1着型を外す」はやめた。5年分では2着1号艇と合わせてやめると5期間とも利益が増えた（合計+2,224,570円）
+    if (false && TYPE1 && boats) gaps.forEach((g) => { if (g.type === '2連単' && !g.out) { const a = g.combo[0], t = boats[a] && boats[a].t; if (t && (TYPE1[t] || '').includes(a)) g.out = '頭が1着型の選手（人気しすぎ）' } })
     // 12/15追加：頭が4〜6号艇で、その選手の「いつものST」（スロー/ダッシュ別、過去400日）がレースの6人の平均より0.02秒以上遅いなら外す
     //   4〜6号艇でいつもスタートが遅い選手は、見立ての0.74倍／0.72倍しか1着にならない（買われすぎ）。外すと利益 +25,300円（7/10〜12/10）／+29,960円（2025/11〜2026/7）（ogr-data/st5.py・sttest.py）
     if (STP && boats) {
@@ -591,7 +592,7 @@
   // 人気先行のA級：2〜6号艇で、A1・A2なのにモーター2連率30%未満（2ヶ月とも見立てより1〜2割勝っていない）
   const badA = (boats, b) => !!(boats && b !== '1' && boats[b] && /^A/.test(boats[b].c) && boats[b].m2 > 0 && boats[b].m2 < 30)
   // 2連単の勝ちパターンの中身を判定する
-  //   外す：頭が6号艇／ズレ+200%以上／頭がB2／2着が1号艇（2ヶ月とも負けていた形）
+  //   外す：頭が6号艇／ズレ+200%以上／頭がB2（2着1号艇は v10.10 で外すのをやめた）
   //   金額：人気先行のA級がいて、その艇を1・2着に入れない目は200円、さらにズレ+100%以上なら300円
   function judge(g, boats) {
     g.stake = 100; g.out = ''; g.badA = []
@@ -600,7 +601,7 @@
     const [a, b] = g.combo.split('-')
     if (a === '6') g.out = '頭が6号艇'
     else if (boats && boats[a] && boats[a].c === 'B2') g.out = '頭がB2'
-    else if (b === '1') g.out = '2着が1号艇'
+    // 12/16（v10.10、Takuさんの判断）：2着1号艇は外さない。5年分（2021/12〜2026/7、5期間）で外すのをやめると5期間とも利益が増えた（合計+912,780円、ogr-data/validate6.py）
     g.badA = boats ? Object.keys(boats).filter((x) => badA(boats, x)) : []
     // +200%以上は「大口ズレ（試験中）」：2ヶ月で17点・当たり0本だったが、数が少ないので100円で拾っておく
     g.huge = g.ratio >= 3
@@ -915,7 +916,7 @@ ${O ? `<section class="card"><div class="sct">レベル別（1分前・100円ず
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${left}秒`}</span></div>
 <div class="bar">
   <div class="row"><button class="chip win ${S.win ? 'on' : ''}" data-act="win">${S.win ? '★ 勝ちパターンだけ' : '☆ 勝ちパターンだけ'}</button>${S.win ? `<button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button><button class="chip" data-act="early">知らせる：${S.early === 5 ? '5分前（試験中）' : '3分前'}</button>` : ''}</div>
-  ${S.win ? `<div class="winline">2連単 ＋ 2連複（1号艇入り） ・ +50%以上 ・ 150倍まで ・ 締切${S.early === 5 ? '5' : '3'}分前ごろに、1レース分をまとめて大きく知らせます<br><span style="font-weight:400;color:var(--dim)">試験中：紐の力が近いのに1艇だけ2倍以上売れていない3連単を100円上乗せ　／　外す目：頭6号艇・頭B2・2着1号艇・大整備なのに展示が悪い艇の1・2着　／　頭1号艇で「1号艇が売れ方より勝つ8場」か「1号艇が展示1位」なら+100円　／　金額：50倍以下は100円＋（A級条件・ズレ+70%で+100円、ズレ+100%で+200円）・上乗せは50倍以下なら最大500円、50倍超は最大300円</span></div>` : `<div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip ${S.cap ? 'on' : ''}" data-act="cap">${S.cap ? '150倍まで' : '上限なし'}</button><button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
+  ${S.win ? `<div class="winline">2連単 ＋ 2連複（1号艇入り） ・ +50%以上 ・ 150倍まで ・ 締切${S.early === 5 ? '5' : '3'}分前ごろに、1レース分をまとめて大きく知らせます<br><span style="font-weight:400;color:var(--dim)">試験中：紐の力が近いのに1艇だけ2倍以上売れていない3連単を100円上乗せ　／　外す目：頭6号艇・頭B2・大整備なのに展示が悪い艇の1・2着　／　頭1号艇で「1号艇が売れ方より勝つ8場」か「1号艇が展示1位」なら+100円　／　金額：50倍以下は100円＋（A級条件・ズレ+70%で+100円、ズレ+100%で+200円）・上乗せは50倍以下なら最大500円、50倍超は最大300円</span></div>` : `<div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip ${S.cap ? 'on' : ''}" data-act="cap">${S.cap ? '150倍まで' : '上限なし'}</button><button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
   <div class="row"><span class="lbl">基準</span>${[1.15, 1.3, 1.5, 2].map((v) => chip('th', v, `+${pct(v)}%`, Math.abs(S.th - v) < 1e-9)).join('')}</div>`}
 </div>
 ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}分前のレースはありません。締切${SCAN_TO_MIN}分前になると自動でチェックが始まります。下のレースを押すと、今すぐチェックできます。</div></section>`}
