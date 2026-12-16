@@ -43,4 +43,19 @@ for kind, ids in (('note', SRC['note']), ('ameblo', SRC['ameblo'])):
         except Exception as e:
             fails.append(f'{kind}/{i}: {e}')
         time.sleep(2)
-print('new', new, 'fails', len(fails)); [print(' ', x) for x in fails]
+# 記事のページも読む（RSSの本文は途中で切れていることが多い。無料で見られる部分の買い目を取るため）。まだ読んでいない投稿だけ、1回に最大150件
+def page_text(h):
+    h = re.sub(r'(?s)<(script|style|noscript|svg)[^>]*>.*?</\1>', ' ', h)
+    m = re.search(r'(?s)<article[^>]*>(.*?)</article>', h)
+    return text(m.group(1) if m else h)[:15000]
+done = 0
+for f in sorted((ROOT / 'posts').glob('*.jsonl'), reverse=True):
+    L = [json.loads(l) for l in f.read_text(encoding='utf-8').splitlines() if l.strip()]
+    ch = False
+    for x in L:
+        if 'page' in x or done >= 150: continue
+        try: x['page'] = page_text(get(x['link']))
+        except Exception as e: x['page'] = ''; x['page_err'] = str(e)[:200]
+        ch = True; done += 1; time.sleep(2)
+    if ch: f.write_text(''.join(json.dumps(x, ensure_ascii=False) + '\n' for x in L), encoding='utf-8')
+print('new', new, 'pages', done, 'fails', len(fails)); [print(' ', x) for x in fails]
