@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.15'
+  const VERSION = '11.16'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -143,6 +143,16 @@
     const qzs = new Set(Object.entries(qu).filter(([k2, qo]) => { const [p, q] = k2.split('='); const e1 = ex[`${p}-${q}`], e2 = ex[`${q}-${p}`]; return e1 && e2 && qo * (1 / e1 + 1 / e2) >= 1.5 }).map(([k2]) => k2.split('=').sort().join('')))
     const ezs = new Set(out.filter((t) => t.type === '2連単').map((t) => t.k.split('-').sort().join('')))
     for (let i = out.length - 1; i >= 0; i--) { const t = out[i], kk = t.k.split(/[-=]/).slice(0, 2).sort().join(''); if ((t.type !== '2連複' && qzs.has(kk)) || (t.type === '2連複' && ezs.has(kk))) out.splice(i, 1) }   // 矛盾したズレは買わない（v10.16で戻した）
+    // 12/17（タクゾーさん「SLITにエッジの法則を組み込んで、一番良い形に」）：荒れる・堅いの予想で買う目を分ける（ogr-data/slitedge3.py、SLIT記録とオッズが重なる約70日）
+    //   堅いと予想したレース：エッジの2連単のうち頭が1号艇以外だけ（約200%。頭1号艇 約116%・2連複 約117%は買わない）
+    //   荒れると予想したレース：エッジの2連単（約136%）と2連複（約194%）。紐の3連単（試験中）はやめた
+    if (x.sc) {
+      const kata = !(x.sc.are > x.sc.kata)
+      for (let i = out.length - 1; i >= 0; i--) {
+        const t = out[i]
+        if (t.himo || (kata && (t.type !== '2連単' || t.k[0] === '1'))) out.splice(i, 1)
+      }
+    }
     const ord = { '2連単': 0, '3連単': 1, '2連複': 2 }
     // 1レース最大5点（ズレの大きい順。紐の上乗せは元の2連単が残るときだけ）
     const top = out.filter((t) => !t.himo).sort((p, q) => q.g - p.g)   // 1レース最大5点は v10.12 でやめた
@@ -1456,7 +1466,7 @@ ${rows.length ? rows.map((x) => {
     const card = (x, i) => {
       const b = x.buy
       return `<section class="card buy on">
-        <div class="byh"><div><div class="t1"><span class="dim">${i + 1}.</span> <span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span> <span class="tg kt">買う</span></div>
+        <div class="byh"><div><div class="t1"><span class="dim">${i + 1}.</span> <span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span> <span class="tg kt">買う</span>${x.sc ? `<span class="tg ${x.sc.are > x.sc.kata ? 'hd' : 'kt'}">${x.sc.are > x.sc.kata ? '荒れる' : '堅い'}</span>` : ''}<span class="dim">　${b.list.length}点・${b.total}円</span></div>
           <div class="t2">締切 ${x.deadline} ・ <span class="cd" data-dl="${x.dl}">--:--</span></div></div>
           <div class="bys on">${b.score}<small>点</small></div></div>
         <div class="byl">${b.list.map((t) => `<div class="byt"><span class="dim">${t.type}${t.himo ? '（試験中）' : t.huge ? '（試験中）' : ''}</span> <b class="bk">${bt(t.k)}</b> <span class="dim">${f1(t.o)}倍</span> <b>${t.stake}円</b></div>`).join('')}<div class="sm">合計 <b>${b.total}円</b></div></div>
