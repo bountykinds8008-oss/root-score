@@ -1,0 +1,20 @@
+name: 予想家の記事の更新時刻を確かめる
+on:
+  workflow_dispatch:
+    inputs:
+      key: { description: 'note の記事キー（n...）', required: true }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { KEY: '${{ inputs.key }}' }
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          k = os.environ['KEY']
+          r = urllib.request.urlopen(urllib.request.Request(f'https://note.com/api/v3/notes/{k}', headers={'User-Agent': 'Mozilla/5.0'}), timeout=30)
+          d = json.loads(r.read())['data']
+          for kk, v in d.items():
+              if any(w in kk.lower() for w in ('at', 'time', 'date', 'edit', 'updat', 'publish')): print('FIELD', kk, v)
+          print('BODY', (d.get('body') or '')[:1500])
+          PY
