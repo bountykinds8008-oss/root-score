@@ -1,0 +1,32 @@
+name: 予想家の記録（10分ごとに回し続ける）
+# 12/17：GitHub の定時起動（schedule）が来ないことがあるので、1本の中で10分ごとに回す。5時間40分で次の1本を自分で起動、23時で終わり
+on: { workflow_dispatch: {} }
+permissions: { contents: write, actions: write }
+concurrency: { group: tipsters-loop, cancel-in-progress: false }
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          git config user.name "tipsters"; git config user.email "tipsters@users.noreply.github.com"
+          T0=$(date +%s)
+          while true; do
+            H=$(TZ=Asia/Tokyo date +%H)
+            if [ $((10#$H)) -ge 23 ]; then echo "23時で終わり"; exit 0; fi
+            git pull -q --rebase origin odds-app || true
+            timeout 25m python -u ogr-data/tipsters/fetch.py || true
+            python -u ogr-data/tipsters/score.py || true
+            git add ogr-data/tipsters/posts ogr-data/tipsters/ranking.json ogr-data/tipsters/today.json || true
+            if ! git diff --cached --quiet; then
+              git commit -qm "個人の予想家の記録"
+              for i in 1 2 3 4 5 6; do git pull -q --rebase origin odds-app && git push -q origin HEAD:odds-app && break; sleep $((i*5)); done
+            fi
+            if [ $(( $(date +%s) - T0 )) -gt 20400 ]; then gh workflow run tipsters-loop.yml --ref main -R "$GITHUB_REPOSITORY"; exit 0; fi
+            sleep 600
+          done
