@@ -163,6 +163,10 @@ def main():
         import report2; report2.write(path, data)   # 12/15：アプリと同じ判定での成績と、ルールごとの効き
     except Exception as e:
         print('report2 fail', e, flush=True)
+    try:
+        import drift; drift.write(path, data)   # 12/16：1分前のズレが締切でも残っているか
+    except Exception as e:
+        print('drift fail', e, flush=True)
     done = sum(1 for s in data['races'].values() if s.get('res'))
     print('saved', len(data['races']), 'races, with results', done, flush=True)
 
