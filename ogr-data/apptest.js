@@ -37,12 +37,13 @@ const RACES = JSON.parse(fs.readFileSync(path.join(__dirname, 'apptest_races.jso
       st.targets = st.schedule
       paint()
       // 候補→確定で倍率の変化（▼）が出るか：最初のレースを候補で一度描き、倍率を2割下げて確定にする
-      const k0 = T.keyOf(st.schedule[2]); delete st.final[k0]; paint()
+      const ix = Math.max(0, st.schedule.findIndex((r) => T.ticketsOf({ gs: T.hotOf(st.results[T.keyOf(r)]), r }).length)); st.schedule[ix].dl = now + 21000   // 買い目のあるレースを画面の上に
+      const k0 = T.keyOf(st.schedule[ix]); delete st.final[k0]; paint()
       st.results[k0].gaps.forEach((g) => { g.odds = Math.round(g.odds * 0.8 * 10) / 10 }); st.final[k0] = now; paint()
       // 金額の倍率×10が効くか
-      const k5 = T.keyOf(st.schedule[2]); const one = T.ticketsOf({ gs: T.hotOf(st.results[k5]), r: st.schedule[2] }).map((t) => t.stake)
+      const k5 = T.keyOf(st.schedule[ix]); const one = T.ticketsOf({ gs: T.hotOf(st.results[k5]), r: st.schedule[ix] }).map((t) => t.stake)
       const b10 = document.querySelector('[data-act="mult"][data-v="10"]'); if (b10) b10.click()
-      const ten = T.ticketsOf({ gs: T.hotOf(st.results[k5]), r: st.schedule[2] }).map((t) => t.stake)
+      const ten = T.ticketsOf({ gs: T.hotOf(st.results[k5]), r: st.schedule[ix] }).map((t) => t.stake)
       const multOk = !b10 || (one.length > 0 && one.every((v, i) => ten[i] === v * 10))
       const b1 = document.querySelector('[data-act="mult"][data-v="1"]'); if (b1) b1.click()
       // 1日の予算（1万円）：S・Aだけ、S 700円・A 200円になるか

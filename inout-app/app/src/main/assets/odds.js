@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.19'
+  const VERSION = '10.20'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -522,14 +522,12 @@
     // 12/16夜（タクゾーさん「1日1万・2万使うなら、エッジのどこに張るか。長い目で回収率の高いところに集め続ける」）：1日の予算を選ぶと、ランクで金額を決める
     //   S＝2連単でズレ+100%以上か、計算が頭を1.05倍以上に上げた目（5年分 約130%・1日約11点）、A＝2連単ズレ+70%以上・2連複ズレ+100%以上（約129%・約12点）、B＝それ以外（約110%）は買わない
     //   予算1万円で S 700円・A 200円 → 5年分（締切オッズ）で回収率129.4%・1日平均 約+2,900円（負ける日は約6割）
+    // 12/16夜 v10.20（タクゾーさん「SとAだけやりゃいい。回収率を下げるBをなんで薄く買わせるんだ」）：いつでもS・Aの目だけ。Bは出さない
     const BUD = +(S.budget || 0)
-    if (BUD > 0) {
-      const tierOf = (t) => { const g = t.g || {}; if (t.type === '2連単' && ((g.edge || 0) >= 1.05 || g.ratio >= 2)) return 'S'; if ((t.type === '2連単' && g.ratio >= 1.7) || (t.type === '2連複' && g.why !== 'mix' && g.ratio >= 2)) return 'A'; return 'B' }
-      const keep = out.filter((t) => tierOf(t) !== 'B')
-      keep.forEach((t) => { t.tier = tierOf(t); t.stake = Math.max(100, Math.round(BUD * (t.tier === 'S' ? 0.07 : 0.02) / 100) * 100) })
-      return keep
-    }
-    return out
+    const tierOf = (t) => { const g = t.g || {}; if (t.type === '2連単' && ((g.edge || 0) >= 1.05 || g.ratio >= 2)) return 'S'; if ((t.type === '2連単' && g.ratio >= 1.7) || (t.type === '2連複' && g.why !== 'mix' && g.ratio >= 2)) return 'A'; return 'B' }
+    const keep = out.filter((t) => tierOf(t) !== 'B')
+    keep.forEach((t) => { t.tier = tierOf(t); if (BUD > 0) t.stake = Math.max(100, Math.round(BUD * (t.tier === 'S' ? 0.07 : 0.02) / 100) * 100) })
+    return keep
   }
   function logAlert(a, bought) {
     const { r } = a
@@ -892,7 +890,7 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
 </header>
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${Math.max(0, Math.round((st.nextAt - now) / 1000))}秒`}</span></div>
 <div class="row" style="margin:6px 2px"><span class="dim sm" style="margin-right:6px">1日の予算</span>${[0, 10000, 20000, 30000, 50000].map((m) => `<button class="chip ${(+S.budget || 0) === m ? 'on' : ''}" data-act="budget" data-v="${m}">${m ? (m / 10000) + '万円' : 'なし'}</button>`).join('')}</div>
-${+S.budget ? `<div class="sm dim" style="margin:0 2px 6px">回収率の高いS・Aの目だけ（S ${Math.round(S.budget * 0.07)}円・A ${Math.round(S.budget * 0.02)}円）。それ以外は買わない</div>` : `<div class="row" style="margin:6px 2px"><span class="dim sm" style="margin-right:6px">金額</span>${[1, 3, 5, 10].map((m) => `<button class="chip ${(+S.mult || 1) === m ? 'on' : ''}" data-act="mult" data-v="${m}">×${m}</button>`).join('')}</div>`}
+${+S.budget ? `<div class="sm dim" style="margin:0 2px 6px">S・Aの目に予算を配分（S ${Math.round(S.budget * 0.07)}円・A ${Math.round(S.budget * 0.02)}円）</div>` : `<div class="row" style="margin:6px 2px"><span class="dim sm" style="margin-right:6px">金額</span>${[1, 3, 5, 10].map((m) => `<button class="chip ${(+S.mult || 1) === m ? 'on' : ''}" data-act="mult" data-v="${m}">×${m}</button>`).join('')}</div>`}
 ${today}
 ${rows || '<section class="card"><div class="muted">本日の残りレースはありません</div><button class="btn primary ssh" data-act="rev">今日の振り返りを見る</button></section>'}
 <button class="btn ghost ssh" data-act="share-app">このアプリを友達に送る</button>

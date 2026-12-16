@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.13'
+  const VERSION = '11.14'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -108,7 +108,7 @@
       if (mBig(a) || mBig(b)) continue
       if ('456'.includes(a) && B[a] && B[String(+a - 1)] && HIKAE.has(B[a].toban) && FUMI.has(B[String(+a - 1)].toban)) continue   // 控える型の頭で内側が踏み込む型は外す（v10.16で戻した）   // 12/14：控える型の頭で内側が踏み込む型   // 12/14：モーターが悪く大整備したのに展示だけ良い艇の目は外す
       best = Math.max(best, Math.min(g, 3))
-      if (g < 1.5 || g >= 3) continue   // +200%以上（大口ズレ）は12/13で外した
+      if (g < 1.7 || g >= 3) continue   // +200%以上（大口ズレ）は12/13で外した。12/16夜：ボートエッジ v10.20 と同じくS・Aの目だけ（2連単はズレ+70%以上）
       let stake = 100
       if (g < 3) {
         const byA = 100   // 人気先行A級の金額アップはやめた（v10.16）
@@ -137,7 +137,7 @@
       if ([a, b].some((k) => B[k] && POP[B[k].toban] === 'p')) continue   // 人気先行の選手が入る目は買わない（v10.17）
       const g = qo * (1 / e1 + 1 / e2)
       best = Math.max(best, Math.min(g, 3))
-      if (g >= 1.5) out.push({ type: '2連複', k: k2, o: qo, g, stake: g >= 2 ? 300 : 100 })   // ズレ+100%以上は200円（12/13）
+      if (g >= 2) out.push({ type: '2連複', k: k2, o: qo, g, stake: 300 })   // 2連複はズレ+100%以上だけ（v10.20）   // ズレ+100%以上は200円（12/13）
     }
     // 12/13追加：同じ組で2連単と2連複の両方にズレ（矛盾したズレ）は両方買わない
     const qzs = new Set(Object.entries(qu).filter(([k2, qo]) => { const [p, q] = k2.split('='); const e1 = ex[`${p}-${q}`], e2 = ex[`${q}-${p}`]; return e1 && e2 && qo * (1 / e1 + 1 / e2) >= 1.5 }).map(([k2]) => k2.split('=').sort().join('')))
