@@ -1,6 +1,48 @@
 {
- "made": "2026-12-17T05:08:54+09:00",
+ "made": "2026-12-17T05:24:05+09:00",
  "rows": [
+  {
+   "who": "note/ample_laelia7221",
+   "days": 1,
+   "first": "20260907",
+   "last": "20260907",
+   "pts": 24,
+   "roi": 236.2,
+   "hits": 1,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 24,
+     "roi": 236.2
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/kyoteihisyo",
+   "days": 1,
+   "first": "20250711",
+   "last": "20250711",
+   "pts": 2,
+   "roi": 225.0,
+   "hits": 1,
+   "act_exp": 2.494,
+   "years": {
+    "2025": {
+     "pts": 2,
+     "roi": 225.0
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
   {
    "who": "note/haru9632",
    "days": 1,
@@ -23,6 +65,132 @@
    }
   },
   {
+   "who": "note/innige_ai",
+   "days": 1,
+   "first": "20261215",
+   "last": "20261215",
+   "pts": 32,
+   "roi": 163.8,
+   "hits": 3,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 32,
+     "roi": 163.8
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/kachikachi123456",
+   "days": 6,
+   "first": "20261210",
+   "last": "20261215",
+   "pts": 24,
+   "roi": 107.9,
+   "hits": 3,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 24,
+     "roi": 107.9
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/swat2019",
+   "days": 1,
+   "first": "20261210",
+   "last": "20261210",
+   "pts": 24,
+   "roi": 102.1,
+   "hits": 2,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 24,
+     "roi": 102.1
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/kasuruzeromaru",
+   "days": 25,
+   "first": "20261119",
+   "last": "20261214",
+   "pts": 828,
+   "roi": 99.6,
+   "hits": 25,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 828,
+     "roi": 99.6
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/foxamber",
+   "days": 30,
+   "first": "20261114",
+   "last": "20261215",
+   "pts": 475,
+   "roi": 90.2,
+   "hits": 26,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 475,
+     "roi": 90.2
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/izaten_boat0514",
+   "days": 11,
+   "first": "20261203",
+   "last": "20261215",
+   "pts": 811,
+   "roi": 83.0,
+   "hits": 30,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 811,
+     "roi": 83.0
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
    "who": "ameblo/kyoutei-hitoritabi",
    "days": 103,
    "first": "20260823",
@@ -35,6 +203,169 @@
     "2026": {
      "pts": 3276,
      "roi": 78.5
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "ameblo/turnmarkma",
+   "days": 48,
+   "first": "20261023",
+   "last": "20261215",
+   "pts": 13425,
+   "roi": 76.8,
+   "hits": 838,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 13425,
+     "roi": 76.8
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/quiet_oxalis5419",
+   "days": 2,
+   "first": "20261123",
+   "last": "20261124",
+   "pts": 38,
+   "roi": 62.4,
+   "hits": 2,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 38,
+     "roi": 62.4
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/4441069",
+   "days": 38,
+   "first": "20261005",
+   "last": "20261215",
+   "pts": 2035,
+   "roi": 52.1,
+   "hits": 43,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 2035,
+     "roi": 52.1
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "ameblo/tokosuke0708",
+   "days": 46,
+   "first": "20220110",
+   "last": "20261101",
+   "pts": 192,
+   "roi": 51.8,
+   "hits": 8,
+   "act_exp": 1.025,
+   "years": {
+    "2022": {
+     "pts": 40,
+     "roi": 75.0
+    },
+    "2023": {
+     "pts": 31,
+     "roi": 59.0
+    },
+    "2024": {
+     "pts": 33,
+     "roi": 50.9
+    },
+    "2025": {
+     "pts": 55,
+     "roi": 34.9
+    },
+    "2026": {
+     "pts": 33,
+     "roi": 46.1
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/glossy_macaw2209",
+   "days": 3,
+   "first": "20261125",
+   "last": "20261209",
+   "pts": 202,
+   "roi": 28.7,
+   "hits": 5,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 202,
+     "roi": 28.7
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/haiin_keiba",
+   "days": 15,
+   "first": "20261122",
+   "last": "20261210",
+   "pts": 23,
+   "roi": 0.0,
+   "hits": 0,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 23,
+     "roi": 0.0
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/nagaraooji",
+   "days": 58,
+   "first": "20260326",
+   "last": "20260923",
+   "pts": 486,
+   "roi": 0.0,
+   "hits": 0,
+   "act_exp": 0.0,
+   "years": {
+    "2026": {
+     "pts": 486,
+     "roi": 0.0
     }
    },
    "edge": {
