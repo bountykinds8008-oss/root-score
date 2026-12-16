@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.9'
+  const VERSION = '11.10'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -1256,7 +1256,7 @@
         <div class="why"><b>${mode === 'are' ? '荒れる理由' : '堅い理由'}</b>${(mode === 'are' ? s.whyAre : s.whyKata).map((w) => `<div>・${esc(w)}</div>`).join('') || '<div class="dim">特になし</div>'}</div>
         ${mode === 'kata' && s.whyAre.length ? `<div class="why"><b>ただし注意</b>${s.whyAre.slice(0, 3).map((w) => `<div>・${esc(w)}</div>`).join('')}</div>` : ''}
         ${s.mkr.length ? `<div class="sm dim">${s.mkr.map(esc).join('　')}</div>` : '<div class="sm dim">オッズはまだ出ていません</div>'}
-        <div class="sm dim">点数の内訳：頭荒れ ${s.head}・紐荒れ ${s.himo}・堅さ ${s.kata}${s.hasBefore ? '' : '（直前情報はまだ）'}</div>
+        <div class="sm dim">判定：<b>${s.are > s.kata ? '荒れる' : '堅い'}</b>（荒れ度 ${s.are}・堅さ ${s.kata} の大きい方）　点数の内訳：頭荒れ ${s.head}・紐荒れ ${s.himo}・堅さ ${s.kata}${s.hasBefore ? '' : '（直前情報はまだ）'}</div>
         <a class="btn ghost" href="${BASE}/racelist?rno=${x.rno}&amp;jcd=${x.jcd}&amp;hd=${hd}" data-act="none">公式の出走表を開く</a>
       </div>
     </details>`
@@ -1393,10 +1393,12 @@
       <div class="sm dim">赤＝100%未満、緑＝100%超え（プラス）。毎晩23:45に全レースの予想と結果を自動で記録しています。</div>
     </div>`
   }
+  // 12/16夜（タクゾーさん「硬いも荒れるも来るかもしれない、なんて予想があるか」）：1レースにつき「荒れ」か「堅い」のどちらか1つに決める。荒れ度と堅さの大きい方
+  function sideAre(x) { return x.sc.are > x.sc.kata }
   function resultHTML() {
     const all = Object.values(ar.races).filter((x) => x.sc && !x.cancel)
-    const areTop = new Set([...all].sort((a, b) => b.sc.are - a.sc.are).slice(0, ARE_TOP).map(keyOf))
-    const kataTop = new Set([...all].sort((a, b) => b.sc.kata - a.sc.kata).slice(0, KATA_TOP).map(keyOf))
+    const areTop = new Set([...all].filter(sideAre).sort((a, b) => b.sc.are - a.sc.are).slice(0, ARE_TOP).map(keyOf))
+    const kataTop = new Set([...all].filter((x) => !sideAre(x)).sort((a, b) => b.sc.kata - a.sc.kata).slice(0, KATA_TOP).map(keyOf))
     const done = all.filter((x) => x.res)
     const st_ = (arr) => {
       const n = arr.length
@@ -1472,7 +1474,7 @@ ${rows.length ? rows.map((x) => {
     for (const x of list) if (x.buy) x.buy.ready = x.dl - now <= NEAR
     const buyRows = list.filter((x) => x.buy).sort((a, b) => (b.buy.ready - a.buy.ready) || (a.buy.ready ? (b.buy.score - a.buy.score || b.buy.gap - a.buy.gap || b.buy.total - a.buy.total) : a.dl - b.dl))
     const nBuy = buyRows.filter((x) => x.buy.ready && x.buy.score >= 70).length
-    let sorted = mode === 'are' ? [...list].sort((a, b) => b.sc.are - a.sc.are).slice(0, ARE_TOP) : [...list].sort((a, b) => b.sc.kata - a.sc.kata).slice(0, KATA_TOP)
+    let sorted = mode === 'are' ? [...list].filter(sideAre).sort((a, b) => b.sc.are - a.sc.are).slice(0, ARE_TOP) : [...list].filter((x) => !sideAre(x)).sort((a, b) => b.sc.kata - a.sc.kata).slice(0, KATA_TOP)
     if (mode === 'are' && S.combo) sorted = [...list].filter((x) => x.sc.combos && x.sc.combos.length).sort((a, b) => b.sc.are - a.sc.are).slice(0, ARE_TOP)
     if (S.sort === 'time') sorted = sorted.sort((a, b) => a.dl - b.dl)
     const prog = ar.busy && ar.total ? `<div class="pg"><i style="width:${Math.round((ar.done / ar.total) * 100)}%"></i></div>` : ''
@@ -1503,8 +1505,8 @@ ${mode !== 'are' && mode !== 'kata' ? '' : `<div class="note">${mode === 'are'
     const now = Date.now()
     const list = Object.values(ar.races).filter((x) => x.sc && !x.cancel && x.dl > now && x.list)
     const tops = [
-      ...[...list].sort((a, b) => b.sc.are - a.sc.are).slice(0, 10).map((x) => [x, `荒れそう ${x.sc.are}点（${x.sc.type}）`]),
-      ...[...list].sort((a, b) => b.sc.kata - a.sc.kata).slice(0, 10).map((x) => [x, `堅そう ${x.sc.kata}点`]),
+      ...[...list].filter(sideAre).sort((a, b) => b.sc.are - a.sc.are).slice(0, 10).map((x) => [x, `荒れそう ${x.sc.are}点（${x.sc.type}）`]),
+      ...[...list].filter((x) => !sideAre(x)).sort((a, b) => b.sc.kata - a.sc.kata).slice(0, 10).map((x) => [x, `堅そう ${x.sc.kata}点`]),
     ]
     for (const [x, msg] of tops) {
       const k = keyOf(x) + msg[0]
