@@ -43,7 +43,8 @@ for kind, ids in (('note', SRC['note']), ('ameblo', SRC['ameblo'])):
         except Exception as e:
             fails.append(f'{kind}/{i}: {e}')
         time.sleep(2)
-# 記事のページも読む（RSSの本文は途中で切れていることが多い。無料で見られる部分の買い目を取るため）。まだ読んでいない投稿だけ、1回に最大150件
+# 記事のページも読む（RSSの本文は途中で切れていることが多い。無料で見られる部分の買い目を取るため）。まだ読んでいない投稿だけ、新しい順に1回に最大150件
+# 読んだ時刻を page_got に残す（記事はあとから書き足されることがあるので、採点は「締切前に読めた中身」だけ使う）
 def page_text(h):
     h = re.sub(r'(?s)<(script|style|noscript|svg)[^>]*>.*?</\1>', ' ', h)
     m = re.search(r'(?s)<article[^>]*>(.*?)</article>', h)
@@ -54,7 +55,7 @@ for f in sorted((ROOT / 'posts').glob('*.jsonl'), reverse=True):
     ch = False
     for x in L:
         if 'page' in x or done >= 150: continue
-        try: x['page'] = page_text(get(x['link']))
+        try: x['page'] = page_text(get(x['link'])); x['page_got'] = dt.datetime.now(JST).isoformat(timespec='seconds')
         except Exception as e: x['page'] = ''; x['page_err'] = str(e)[:200]
         ch = True; done += 1; time.sleep(2)
     if ch: f.write_text(''.join(json.dumps(x, ensure_ascii=False) + '\n' for x in L), encoding='utf-8')
