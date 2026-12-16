@@ -81,7 +81,8 @@ for p in P:
     day = p['day']; jcd = p['jcd']; r = p['r']
     if p['needdl']:
         dl = bdl(day).get((jcd, r))
-        if not dl: drop['締切不明'] += 1; continue
+        if not dl:   # 番組表が取れない（公式のダウンロードは今アクセス拒否）→ どの場でもそれより早くは締め切らない時刻（モーニングの1Rが8:25ごろ、1Rごとに23分以上）
+            mi = 8 * 60 + 25 + (r - 1) * 23; dl = (mi // 60, mi % 60)
         if dt.datetime.fromisoformat(p['seen']) >= dt.datetime(int(day[:4]), int(day[4:6]), int(day[6:]), *dl, tzinfo=JST) - dt.timedelta(minutes=1):
             drop['締切後'] += 1; continue
     res = kres(day).get((jcd, r))
