@@ -1,0 +1,45 @@
+name: 予想家の過去の記事を取る
+on:
+  workflow_dispatch:
+    inputs:
+      who: { description: '1人だけなら note/ID か ameblo/ID（空なら全員）', required: false, default: '' }
+permissions:
+  contents: write
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs: { m: '${{ steps.m.outputs.m }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - id: m
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          w = os.environ.get('WHO', '').strip()
+          s = json.load(open('ogr-data/tipsters/sources.json'))
+          L = [w] if w else [f'note/{i}' for i in s['note']] + [f'ameblo/{i}' for i in s['ameblo']]
+          print('m=' + json.dumps(L))
+          PY
+        env: { WHO: '${{ inputs.who }}' }
+  get:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 30
+      matrix: { who: '${{ fromJSON(needs.list.outputs.m) }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: odds-app }
+      - run: python -u ogr-data/tipsters/backfill.py "${{ matrix.who }}"
+      - name: 保存
+        if: always()
+        run: |
+          git config user.name "tipsters"
+          git config user.email "tipsters@users.noreply.github.com"
+          git add ogr-data/tipsters/archive || true
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "予想家の過去の記事 ${{ matrix.who }}"
+          for i in 1 2 3 4 5 6 7 8 9 10; do git pull --rebase origin odds-app && git push origin HEAD:odds-app && break; sleep $((i*5+RANDOM%10)); done
