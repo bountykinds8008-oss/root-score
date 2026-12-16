@@ -50,9 +50,9 @@ def note():
             if len(body) < 50:
                 try: body = max(body, page_text(get(link)), key=len)
                 except Exception: pass
-            save(c.get('name') or '', link, pub, body[:20000]); time.sleep(1)
+            save(c.get('name') or '', link, pub, body[:20000]); time.sleep(0.5)
         if old or d.get('isLastPage') or not C: break
-        page += 1; time.sleep(1)
+        page += 1; time.sleep(0.5)
 def ameblo():
     page = 1; seenlinks = set()
     while page < 400:
@@ -77,9 +77,9 @@ def ameblo():
             tm = re.search(r'(?s)<title>(.*?)</title>', e); title = (tm.group(1) if tm else '').split('｜')[0]
             b = re.search(r'(?s)id="entryBody"[^>]*>(.*?)(?:<div[^>]*class="[^"]*(?:skin-entryFoot|js-entryFoot|_2Xl1Wpzd)|<footer|id="reblogArea")', e)
             body = text(b.group(1)) if b else page_text(e)
-            save(title, u, pub, body[:20000]); time.sleep(1)
+            save(title, u, pub, body[:20000]); time.sleep(0.5)
         if old and old == len([u for u in L if u not in have]): break
-        page += 1; time.sleep(1)
+        page += 1; time.sleep(0.5)
         if time.time() - t0 > 5.5 * 3600: break
 try:
     note() if src == 'note' else ameblo()
