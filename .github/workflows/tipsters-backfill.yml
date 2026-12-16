@@ -18,7 +18,12 @@ jobs:
           import json, os
           w = os.environ.get('WHO', '').strip()
           s = json.load(open('ogr-data/tipsters/sources.json'))
-          L = [w] if w else [f'note/{i}' for i in s['note']] + [f'ameblo/{i}' for i in s['ameblo']]
+          if w == 'more':
+              m = json.load(open('ogr-data/tipsters/sources_more.json'))
+              L = [f'note/{i}' for i in m['note']] + [f'ameblo/{i}' for i in m['ameblo']]
+          else:
+              L = [w] if w else [f'note/{i}' for i in s['note']] + [f'ameblo/{i}' for i in s['ameblo']]
+          L = L[:250]
           print('m=' + json.dumps(L))
           PY
         env: { WHO: '${{ inputs.who }}' }
