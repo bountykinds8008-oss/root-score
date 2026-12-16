@@ -95,8 +95,12 @@ for p in P:
 print('目', len(rows), '除いた', dict(drop), flush=True)
 pickle.dump(rows, open(CACHE / 'picks5.pkl', 'wb'))
 W = defaultdict(lambda: {'d': set(), 'pts': 0, 'back': 0, 'hits': 0, 'exp': 0.0, 'eh': 0, 'edge': [0, 0, 0], 'y': defaultdict(lambda: [0, 0])})
+NOW = dt.datetime.now(JST).date()
+def per(w, n):   # 直近 n 日の成績（12/17：ランキングは直近1〜2年で決める）
+    L = [x for x in w['rows'] if (NOW - dt.date(int(x[0][:4]), int(x[0][4:6]), int(x[0][6:]))).days <= n]
+    return {'pts': len(L), 'roi': round(sum(x[1] for x in L) / len(L), 1) if L else None}
 for who, day, jcd, r, typ, c, hit, b, o, ed, g, inR in rows:
-    w = W[who]; w['d'].add(day); w['pts'] += 1; w['back'] += b; w['hits'] += hit
+    w = W[who]; w.setdefault('rows', []).append((day, b)); w['d'].add(day); w['pts'] += 1; w['back'] += b; w['hits'] += hit
     y = w['y'][day[:4]]; y[0] += 1; y[1] += b
     if o: w['exp'] += 0.75 / o; w['eh'] += hit
     if ed: w['edge'][0] += 1; w['edge'][1] += b; w['edge'][2] += hit
@@ -105,7 +109,8 @@ for who, w in W.items():
     out.append({'who': who, 'days': len(w['d']), 'first': min(w['d']), 'last': max(w['d']), 'pts': w['pts'], 'roi': round(w['back'] / w['pts'], 1),
                 'hits': w['hits'], 'act_exp': round(w['eh'] / w['exp'], 3) if w['exp'] else None,
                 'years': {k: {'pts': v[0], 'roi': round(v[1] / v[0], 1)} for k, v in sorted(w['y'].items())},
+                'y1': per(w, 365), 'y2': per(w, 730),
                 'edge': {'pts': w['edge'][0], 'roi': round(w['edge'][1] / w['edge'][0], 1) if w['edge'][0] else None, 'hits': w['edge'][2]}})
-out.sort(key=lambda x: -x['roi'])
+out.sort(key=lambda x: (x['y2']['pts'] < 300, -(x['y2']['roi'] or 0)))   # 直近2年で300点以上の人を、直近2年の回収率の順に
 (ROOT / 'ranking5.json').write_text(json.dumps({'made': dt.datetime.now(JST).isoformat(timespec='seconds'), 'rows': out}, ensure_ascii=False, indent=1), encoding='utf-8')
-for x in out: print(x['who'], x['days'], '日', x['pts'], '点', x['roi'], '%', '実際÷見込み', x['act_exp'], 'エッジ重なり', x['edge'], x['first'], '〜', x['last'])
+for x in out: print(x['who'], '2年', x['y2'], '1年', x['y1'], '全', x['pts'], '点', x['roi'], '%', '実際÷見込み', x['act_exp'], 'エッジ重なり', x['edge'], x['first'], '〜', x['last'])

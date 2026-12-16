@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 JST = dt.timezone(dt.timedelta(hours=9))
 UA = 'Mozilla/5.0 (compatible; boatrace-tipster-score/1.0; personal research, low frequency)'
-SINCE = dt.datetime(2021, 11, 30, tzinfo=JST)
+SINCE = dt.datetime(2024, 12, 1, tzinfo=JST)   # 12/17 タクゾーさん：見るのは直近1〜2年（予想家は腕が上がる。昔のプラスは関係ない）
 def get(url):
     req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ja'})
     with urllib.request.urlopen(req, timeout=40) as r: return r.read().decode('utf-8', 'replace')
