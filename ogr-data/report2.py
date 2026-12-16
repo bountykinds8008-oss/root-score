@@ -6,10 +6,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 ONE_STRONG = {'04', '07', '08', '09', '17', '21', '23', '24'}
 NIGHT = {'01', '07', '12', '15', '19', '20', '21', '24'}
-V10 = 15   # 12/16夜 v10.20：S・Aの目だけ（Bは買わない）。 12/16夜 v10.17：人気先行の選手（選手ごとの人気と実力のずれ、racers/popbias.json）が入る目は外す。 12/16夜 v10.16（回収率で決め直し）：控える型・矛盾を戻す、150倍まで、条件+100は「ズレ+100%以上」「2着1号艇」だけ、券種混合・レベル4・5の+100・1号艇・風・展示1位・人気先行A級をやめた。 12/16夜 v10.13：条件の+100円（1〜4R・ズレ+100%以上・2連単50倍以下・2着1号艇）。 12/16夜 v10.11：頭6を買う・大村を買わない・2連単は300倍まで・最大5点／矛盾／遅い外枠／控える型／ナイター上乗せ／400円をやめた。 12/16 v10.10：2着1号艇を外す・頭1着型を外す をやめた（10未満にすると v10.9 の判定）
+V10 = 16   # 12/17 v10.22：SLITの荒れる・堅いで分ける（頭1の2連単は買わない、2連複は荒れるレースだけ）。 12/16夜 v10.20：S・Aの目だけ（Bは買わない）。 12/16夜 v10.17：人気先行の選手（選手ごとの人気と実力のずれ、racers/popbias.json）が入る目は外す。 12/16夜 v10.16（回収率で決め直し）：控える型・矛盾を戻す、150倍まで、条件+100は「ズレ+100%以上」「2着1号艇」だけ、券種混合・レベル4・5の+100・1号艇・風・展示1位・人気先行A級をやめた。 12/16夜 v10.13：条件の+100円（1〜4R・ズレ+100%以上・2連単50倍以下・2着1号艇）。 12/16夜 v10.11：頭6を買う・大村を買わない・2連単は300倍まで・最大5点／矛盾／遅い外枠／控える型／ナイター上乗せ／400円をやめた。 12/16 v10.10：2着1号艇を外す・頭1着型を外す をやめた（10未満にすると v10.9 の判定）
 RULES = ['頭6・頭B2・2着1号艇を外す', '大整備で展示が悪い艇を外す', '1号艇の上乗せ', '風5m以上の上乗せ', '展示番長を外す', '頭が展示1位の上乗せ', 'ナイター7R以降の上乗せ',
          '控える型と踏み込む型を外す', 'モーター低調で展示上位', '頭1着型を外す', '矛盾したズレを外す', 'スタートの遅い外枠の頭を外す', 'ズレ+100%の400円', '人気先行A級の金額',
-         '1レース最大5点', 'レベル4・5の+100円', 'レベル5を1,000円', '蒲郡特選の5号艇複勝', '券種混合の2連複', '計算で頭の見立てが下がる頭を外す', '条件の+100円', '人気先行の選手を外す', 'S・Aだけ']
+         '1レース最大5点', 'レベル4・5の+100円', 'レベル5を1,000円', '蒲郡特選の5号艇複勝', '券種混合の2連複', '計算で頭の見立てが下がる頭を外す', '条件の+100円', '人気先行の選手を外す', 'S・Aだけ', 'SLITの荒れる・堅い']
 # 12/16追加：アプリの edgeRatios（racers/edge.json の係数・cut）と同じ計算。要素は appmodel.py の feats
 _EDGE = None; _HD = ''
 def edge_ratios(s):
@@ -172,6 +172,10 @@ def tickets(s, R, off=frozenset()):
             if (g['type'] == '2連単' and g['ratio'] >= 1.7) or (g['type'] == '2連複' and not g.get('mix') and g['ratio'] >= 2): return 'A'
             return 'B'
         out = [g for g in out if tier(g) != 'B']
+        if V10 >= 16 and 'SLITの荒れる・堅い' not in off:   # 12/17 v10.22：頭1号艇の2連単は買わない、2連複は荒れるレースだけ（slitproxy.py）
+            import slitproxy
+            are = slitproxy.verdict((s.get('odds') or {}).get('tri') or {}, 100, 30)
+            out = [g for g in out if not (g['type'] == '2連単' and g['combo'][0] == '1') and not (g['type'] == '2連複' and are is False)]
         return out, lv
     if jcd == '07' and re.search('特選|特賞', s.get('title') or '') and '蒲郡特選の5号艇複勝' not in off:
         fk = dict(((s.get('pay') or {}).get('fuku') or []))
@@ -206,7 +210,7 @@ def evaluate(data, snap='1'):
 def write(path, data):
     out = path.parent / f'rep-{path.stem}.json'
     rep = json.loads(out.read_text()) if out.exists() else {}
-    rep['app'] = {'one': evaluate(data, '1'), 'three': evaluate(data, '3'), 'ten': evaluate(data, '0'), 'half': evaluate(data, 'h'), 'twenty': evaluate(data, 't'), '_note': 'アプリ v10.20 と同じ判定・金額。rules の diff ＝そのルールがあったことで増えた利益（マイナスなら足を引っぱった）'}
+    rep['app'] = {'one': evaluate(data, '1'), 'three': evaluate(data, '3'), 'ten': evaluate(data, '0'), 'half': evaluate(data, 'h'), 'twenty': evaluate(data, 't'), '_note': 'アプリ v10.22 と同じ判定・金額。rules の diff ＝そのルールがあったことで増えた利益（マイナスなら足を引っぱった）'}
     out.write_text(json.dumps(rep, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print('report2', rep['app']['one']['races'], 'races', rep['app']['one']['cost'], rep['app']['one']['back'], flush=True)
 if __name__ == '__main__':

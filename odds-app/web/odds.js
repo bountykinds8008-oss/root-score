@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.21'
+  const VERSION = '10.22'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -525,9 +525,28 @@
     // 12/16夜 v10.20（タクゾーさん「SとAだけやりゃいい。回収率を下げるBをなんで薄く買わせるんだ」）：いつでもS・Aの目だけ。Bは出さない
     const BUD = +(S.budget || 0)
     const tierOf = (t) => { const g = t.g || {}; if (t.type === '2連単' && ((g.edge || 0) >= 1.05 || g.ratio >= 2)) return 'S'; if ((t.type === '2連単' && g.ratio >= 1.7) || (t.type === '2連複' && g.why !== 'mix' && g.ratio >= 2)) return 'A'; return 'B' }
-    const keep = out.filter((t) => tierOf(t) !== 'B')
+    // 12/17 v10.22（タクゾーさん「入れましょう」）：SLITと同じ「荒れる・堅い」の分け方。頭1号艇の2連単は買わない、2連複は荒れるレースだけ
+    //   荒れる・堅いは、SLITの採点のうちオッズ（3連単）で決まる部分で判定（ogr-data/slitproxy.py、実際のSLITとの一致89.5%）。5年分 135.1%→142.7%
+    const res0 = a.r ? st.results[keyOf(a.r)] : null
+    const areR = slitAre(res0 && res0.odds && res0.odds.trifecta)
+    const keep = out.filter((t) => tierOf(t) !== 'B' && !(t.type === '2連単' && t.combo[0] === '1') && !(t.type === '2連複' && areR === false))
     keep.forEach((t) => { t.tier = tierOf(t); if (BUD > 0) t.stake = Math.max(100, Math.round(BUD * (t.tier === 'S' ? 0.07 : 0.02) / 100) * 100) })
     return keep
+  }
+  // SLITの「荒れる（true）／堅い（false）」をオッズだけで（are.js の採点のオッズの部分。選手・展示などの点は一定の値：頭・紐100、堅さ30）
+  function slitAre(tri) {
+    const ent = Object.entries(tri || {}).filter(([, o]) => o > 0)
+    if (ent.length < 60) return null
+    const clamp = (v) => Math.max(0, Math.min(100, v)), lin = (x, x0, x1) => clamp(((x - x0) / (x1 - x0)) * 100)
+    const favPts = (o) => { const x = Math.log(o), pts = [[Math.log(7), 100], [Math.log(10), 97], [Math.log(15), 82], [Math.log(20), 66], [Math.log(40), 25], [Math.log(80), 0]]; if (x <= pts[0][0]) return 100; for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0) } return 0 }
+    let tot = 0, w1 = 0, hi = 0; for (const [k, o] of ent) { tot += 1 / o; if (k[0] === '1') w1 += 1 / o; if (o >= 80) hi += 1 / o }
+    const p1 = w1 / tot, pmk = hi / tot, fav = Math.min(...ent.map(([, o]) => o)), one = ent.filter(([k]) => k[0] === '1').map(([, o]) => o), fav1 = one.length ? Math.min(...one) : null
+    const mHead = lin(0.75 - p1, 0, 0.55) * 0.7 + lin(Math.log(fav), Math.log(4), Math.log(40)) * 0.3
+    const mHimo = fav1 ? lin(Math.log(fav1), Math.log(5), Math.log(30)) : 0
+    const mKata = favPts(fav) * 0.75 + lin(p1, 0.45, 0.78) * 0.25
+    const headS = 100 * 0.55 + mHead * 0.45, himoS = 100 * 0.55 + mHimo * 0.45 * (p1 >= 0.45 ? 1 : 0.4)
+    const are = lin(0.932 * pmk, 0.06, 0.38) * 0.75 + Math.max(headS, himoS) * 0.25, kata = mKata * 0.75 + 30 * 0.25
+    return are > kata
   }
   function logAlert(a, bought) {
     const { r } = a
@@ -1337,7 +1356,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     try { navigator.vibrate && navigator.vibrate([600, 150, 600, 150, 600, 150, 900]) } catch (e) {}
   }
 
-  window.__ogr = { st, paint, ring, T: { computeGaps, judge, ticketsOf, hotOf, levelOf, inoutPlan, keyOf, setPop: (x) => { POP = x } } }   // T＝出す前の自動チェック用（ogr-data/apptest.js）
+  window.__ogr = { st, paint, ring, T: { computeGaps, judge, ticketsOf, hotOf, levelOf, inoutPlan, keyOf, slitAre, setPop: (x) => { POP = x } } }   // T＝出す前の自動チェック用（ogr-data/apptest.js）
   keepAwake()
   paint()
   run(false)
