@@ -68,6 +68,7 @@ def parse(post):
             k = (cur['v'], cur['r'])
             if k in picks and cur['dl']: picks[k]['dl'] = cur['dl']
         elif (m.group('t') or m.group('box')) and cur['v'] and cur['r']:
+            if re.match(r'\s*[\d,]{3,}\s?円', txt[m.end():m.end() + 16]): continue   # 12/17「6-1-3 20,660円」＝結果（答え合わせ）なので予想ではない
             k = (cur['v'], cur['r']); p = picks.setdefault(k, {'dl': cur['dl'], 't': {}})
             if m.group('box'):
                 ds = re.sub(r'\D', '', m.group('box')); typ = '3連単'; combos = {'-'.join(x) for x in itertools.permutations(ds, 3)}
