@@ -64,4 +64,16 @@ for f in sorted((ROOT / 'posts').glob('*.jsonl'), reverse=True):
         except Exception as e: x['page'] = ''; x['page_err'] = str(e)[:200]
         ch = True; done += 1; time.sleep(2)
     if ch: f.write_text(''.join(json.dumps(x, ensure_ascii=False) + '\n' for x in L), encoding='utf-8')
-print('new', new, 'pages', done, 'fails', len(fails)); [print(' ', x) for x in fails]
+# 12/17：書き換えの確認。22時以降の回で、今日の投稿のページをもう一度読んで page_late に残す（締切前に読んだ page と比べる：verify.py）
+late = 0
+if dt.datetime.now(JST).hour >= 22:
+    f = ROOT / 'posts' / f"{dt.datetime.now(JST).strftime('%Y%m%d')}.jsonl"
+    if f.exists():
+        L = [json.loads(l) for l in f.read_text(encoding='utf-8').splitlines() if l.strip()]
+        for x in L:
+            if 'page_late' in x or not x.get('page_got') or late >= 400: continue
+            try: x['page_late'] = page_text(get(x['link'])); x['page_late_got'] = dt.datetime.now(JST).isoformat(timespec='seconds')
+            except Exception as e: x['page_late'] = ''; x['page_err'] = str(e)[:200]
+            late += 1; time.sleep(1)
+        f.write_text(''.join(json.dumps(x, ensure_ascii=False) + '\n' for x in L), encoding='utf-8')
+print('new', new, 'pages', done, 'late', late, 'fails', len(fails)); [print(' ', x) for x in fails]
