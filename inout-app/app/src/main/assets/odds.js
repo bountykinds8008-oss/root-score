@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.17'
+  const VERSION = '10.18'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -22,7 +22,7 @@
   }
 
   // ---------- 設定（端末に保存） ----------
-  const DEF = { th: 1.5, type: 'all', sound: true, cap: true, win: true, early: 3 }
+  const DEF = { th: 1.5, type: 'all', sound: true, cap: true, win: true, early: 3, mult: 1 }
   let S = { ...DEF }
   try { S = { ...DEF, ...JSON.parse(localStorage.getItem('ogr_settings') || '{}') } } catch (e) {}
   const save = () => { try { localStorage.setItem('ogr_settings', JSON.stringify(S)) } catch (e) {} }
@@ -517,6 +517,8 @@
       const up = (!mix && t.g.ratio >= 2) + (t.type === '2連単' && t.combo.split('-')[1] === '1')   // 12/16夜 v10.16：1〜4R・50倍以下の+100円はやめた（回収率で決め直し）
       if (up) { t.stake += 100 * up; t.condUp = up }
     })
+    // 12/16夜（タクゾーさん「点数が少ない分、100円じゃなく1,000円にすりゃいい」）：金額の倍率（×1・×3・×5・×10）。回収率は変わらず、利益が倍率分になる
+    const M = +(S.mult || 1); if (M > 1) out.forEach((t) => { t.stake *= M })
     return out
   }
   function logAlert(a, bought) {
@@ -879,6 +881,7 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
   <div><button class="btn tbh" data-act="rev">振り返り</button>${hasTB() ? '<button class="btn tbh" data-act="tb">テレボート</button>' : ''}<button class="btn primary" data-act="refresh"${st.busy ? ' disabled' : ''}>${st.busy ? '<span class="spin"></span>更新中' : '更新'}</button></div>
 </header>
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${Math.max(0, Math.round((st.nextAt - now) / 1000))}秒`}</span></div>
+<div class="row" style="margin:6px 2px"><span class="dim sm" style="margin-right:6px">金額</span>${[1, 3, 5, 10].map((m) => `<button class="chip ${(+S.mult || 1) === m ? 'on' : ''}" data-act="mult" data-v="${m}">×${m}</button>`).join('')}</div>
 ${today}
 ${rows || '<section class="card"><div class="muted">本日の残りレースはありません</div><button class="btn primary ssh" data-act="rev">今日の振り返りを見る</button></section>'}
 <button class="btn ghost ssh" data-act="share-app">このアプリを友達に送る</button>
@@ -1211,6 +1214,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     else if (act === 'main') { st.view = 'main'; paint() }
     else if (act === 'flip') { const d = LOG[st.dayKey] || []; const x = d.find((y) => y.id === el.dataset.id); if (x) { x.buy = !x.buy; saveLog(); paint() } }
     else if (act === 'refresh') { run(true) }
+    else if (act === 'mult') { S.mult = +el.dataset.v || 1; save(); paint() }
     else if (act === 'share-app') {
       share(`ボートレースの「オッズの差」を自動で見つけるアプリです（Android用）。\n2連単・2連複・3連複が、細かく分けて買うより得な買い目を締切前に知らせてくれます。\nダウンロード：${SHARE_URL}`)
     } else if (act === 'share-app') {
