@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.16'
+  const VERSION = '11.17'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -79,12 +79,48 @@
   let FORM = null, BAN = new Set(), FUMI = new Set(), HIKAE = new Set()   // 直近30日の2連対率（頭がB1で45%以上なら+100円、12/14）
   ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); const j = await r.json(); FORM = j.d; BAN = new Set(j.ban || []); FUMI = new Set(j.fumi || []); HIKAE = new Set(j.hikae || []) } catch (e) {} })()
   ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/type1.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); TYPE1 = (await r.json()).d } catch (e) {} })()
+  // 12/17：ボートエッジと同じ「計算」（頭の見立てを直す。racers/edge_age.json の係数・cut）をSLITにも入れた。odds.js の edgeRatios をそのまま写したもの
+  const EDGE_STRONG = ['04', '07', '08', '09', '17', '21', '23', '24']
+  let EDGE = null, BIRTH = {}
+  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/edge_age.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); EDGE = await r.json() } catch (e) {} })()
+  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); BIRTH = (await r.json()).birth || {} } catch (e) {} })()
+  function edgeRatios(EDGE, exacta, boats, w, jcd, rno, formOf) {
+    if (!EDGE || !boats || !['1', '2', '3', '4', '5', '6'].every((b) => boats[b])) return null
+    const ks = Object.keys(exacta).filter((k) => exacta[k] > 0); if (ks.length < 30) return null
+    let tot = 0; const hp = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 }
+    for (const k of ks) { tot += 1 / exacta[k]; hp[k[0]] += 1 / exacta[k] }
+    const ex = (w && w.ex) || {}, tl = (w && w.tilt) || {}, st = (w && w.st) || {}, parts = (w && w.parts) || {}
+    const okex = ['1', '2', '3', '4', '5', '6'].every((b) => ex[b])
+    const mean = okex ? ['1', '2', '3', '4', '5', '6'].reduce((t, b) => t + ex[b], 0) / 6 : 0
+    const best = okex ? ['1', '2', '3', '4', '5', '6'].reduce((m, b) => (ex[b] < ex[m] ? b : m)) : null
+    const pm = [], sc = []
+    for (const b of ['1', '2', '3', '4', '5', '6']) {
+      const x = boats[b], c = x.c, fm = formOf(x.t), sv = st[b] || '', sf = sv.startsWith('F')
+      const mm = sv.match(/^F?L?(\.\d+|\d\.\d+)$/), stv = mm ? parseFloat(mm[1]) : null, p = hp[b] / tot
+      const f = [Math.log(Math.max(p, 1e-4)), b === '2', b === '3', b === '4', b === '5', b === '6', c === 'A1', c === 'A2', c === 'B2',
+        x.gw || 0, x.lw || 0, (x.m2 || 0) / 10, (fm != null ? fm : 0.3) * 10, fm == null,
+        okex ? (mean - ex[b]) * 10 : 0, best === b, tl[b] || 0, stv != null && !sf ? (0.15 - stv) * 10 : 0, sf, !!(parts[b] && parts[b].length),
+        b === '1' && EDGE_STRONG.includes(jcd), b === '1' && rno === 1, b === '1' && rno >= 11, b === '1' && (w && w.wind || 0) >= 5, b === '1' && best === '1', b !== '1' && (tl[b] || 0) >= 2].map(Number)
+      // 12/16追加（v10.9）：年齢（生年月日は form.json の birth、公式の期別成績から）。ogr-data/agefeat.py の age_feats と同じ並び
+      if (EDGE.age) {
+        const bt = BIRTH[x.t], age = bt ? (Date.UTC(+hd.slice(0, 4), +hd.slice(4, 6) - 1, +hd.slice(6, 8)) - Date.UTC(+bt.slice(0, 4), +bt.slice(4, 6) - 1, +bt.slice(6, 8))) / 864e5 / 365.25 : null, k = age != null
+        f.push(...[k ? (age - 40) / 10 : 0, !k, k && b !== '1' ? (age - 40) / 10 : 0, k && '456'.includes(b) && age < 25, k && b === '1' && age < 30, k && age >= 50 && (c === 'A1' || c === 'A2')].map(Number))
+      }
+      let s = 0; for (let i = 0; i < f.length; i++) s += EDGE.w[i] * (f[i] - EDGE.mu[i]) / EDGE.sd[i]
+      pm.push(p); sc.push(s)
+    }
+    const mx = Math.max(...sc), e = sc.map((v) => Math.exp(v - mx)), z = e.reduce((t, v) => t + v, 0)
+    const out = {}; ['1', '2', '3', '4', '5', '6'].forEach((b, i) => { out[b] = e[i] / z / pm[i] }); return out
+  }
   function buyOf(x) {
     const ex = x.ex || {}, qu = x.qu || {}, tri = x.tri || {}
     if (!Object.keys(ex).length || !Object.keys(tri).length) return null
     // 12/16夜：買い目はボートエッジ（v10.13）と同じ決まりにそろえた（同じレースでアプリごとに買い目が違う、という中途半端をなくす）
     if (String(x.jcd) === '24') return { score: 0, gap: 0, list: [], total: 0 }   // 大村は買わない
     const B = {}; for (const b of (x.list && x.list.boats) || []) B[String(b.boat)] = b
+    const EB = {}; for (const [k, b] of Object.entries(B)) EB[k] = { c: b.cls, gw: b.gWin || 0, lw: b.lWin || 0, m2: b.m2 || 0, t: b.toban }
+    const bi0 = x.before || {}
+    const ER = edgeRatios(EDGE, ex, EB, { ex: bi0.ex || {}, tilt: bi0.tilt || {}, st: bi0.stt || {}, parts: bi0.parts || {}, wind: bi0.wind }, String(x.jcd), +x.rno, (t) => (FORM && t && FORM[t] ? FORM[t][0] : null))
     const badA = (k) => k !== '1' && B[k] && /^A/.test(B[k].cls) && B[k].m2 > 0 && B[k].m2 < 30
     const hasBad = Object.keys(B).some(badA)
     // 大きな整備（クランク・シリンダ・キャリボディ・ピストン）をしたのに展示が真ん中より0.04秒以上遅い艇は、2連単の1・2着に入れない
@@ -108,7 +144,10 @@
       if (mBig(a) || mBig(b)) continue
       if ('456'.includes(a) && B[a] && B[String(+a - 1)] && HIKAE.has(B[a].toban) && FUMI.has(B[String(+a - 1)].toban)) continue   // 控える型の頭で内側が踏み込む型は外す（v10.16で戻した）   // 12/14：控える型の頭で内側が踏み込む型   // 12/14：モーターが悪く大整備したのに展示だけ良い艇の目は外す
       best = Math.max(best, Math.min(g, 3))
-      if (g < 1.7 || g >= 3) continue   // +200%以上（大口ズレ）は12/13で外した。12/16夜：ボートエッジ v10.20 と同じくS・Aの目だけ（2連単はズレ+70%以上）
+      if (g < 1.5 || g >= 3) continue   // +200%以上（大口ズレ）は12/13で外した
+      const ea = ER ? ER[a] : null
+      if (EDGE && EDGE.cut > 0 && ea != null && ea < EDGE.cut) continue   // 計算で頭の見立てが大きく下がる目は外す（ボートエッジと同じ）
+      if (!(g >= 1.7 || (ea || 0) >= 1.05)) continue   // S・Aの目だけ：ズレ+70%以上か、計算が頭を1.05倍以上に上げた目（ボートエッジ v10.20 と同じ）
       let stake = 100
       if (g < 3) {
         const byA = 100   // 人気先行A級の金額アップはやめた（v10.16）
