@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.20'
+  const VERSION = '10.21'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -602,8 +602,10 @@
   }
   let audio = null
   try { audio = new (window.AudioContext || window.webkitAudioContext)() } catch (e) {}
+  // 12/16夜（タクゾーさん）：音とバイブはエッジオンザボートだけ。オッズの差・KINGの買い時・インもアウトもは鳴らさない（画面だけ）
+  const NOISY = SIMPLE && !INOUT
   function beep(big) {
-    if (!S.sound || !audio) return
+    if (!NOISY || !S.sound || !audio) return
     try {
       if (audio.state === 'suspended') audio.resume()
       const t = audio.currentTime
@@ -1321,7 +1323,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
       if (!had) ring()
     } else if (found.length) {
       beep()
-      try { navigator.vibrate && navigator.vibrate([300, 120, 300]) } catch (e) {}
+      try { NOISY && navigator.vibrate && navigator.vibrate([300, 120, 300]) } catch (e) {}
       const top = found.sort((a, b) => b.g.ratio - a.g.ratio)[0]
       toast(`${top.r.venue}${top.r.rno}R ${top.g.type} ${top.g.combo}　+${pct(top.g.ratio)}%`)
     }
@@ -1329,6 +1331,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
   }
 
   function ring() {
+    if (!NOISY) return   // KINGの中（買い時のタブ）でも、タブを勝手に切り替えたり鳴らしたりしない
     try { if (window.parent && window.parent !== window) window.parent.postMessage({ king: 'alert' }, '*') } catch (e) {}   // KING競艇の中で動いているとき
     beep(true)
     try { navigator.vibrate && navigator.vibrate([600, 150, 600, 150, 600, 150, 900]) } catch (e) {}

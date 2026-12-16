@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.14'
+  const VERSION = '11.15'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -1085,7 +1085,7 @@
       saveDay()
       if (arrived.length) {
         const x = arrived[0]
-        try { navigator.vibrate && navigator.vibrate(120) } catch (e) {}
+        // 12/16夜：SLITはバイブを鳴らさない（音とバイブはエッジオンザボートだけ）
         toast(`展示が出ました：${x.venue}${x.rno}R　荒れ ${x.preEx.are}→${x.sc.are}・堅さ ${x.preEx.kata}→${x.sc.kata}`)
       }
       paint()
@@ -1517,7 +1517,6 @@ ${mode !== 'are' && mode !== 'kata' ? '' : `<div class="note">${mode === 'are'
       const k = keyOf(x) + msg[0]
       if (x.dl - now <= 10 * 60e3 && !notified.has(k)) {
         notified.add(k)
-        try { navigator.vibrate && navigator.vibrate([250, 100, 250]) } catch (e) {}
         toast(`まもなく締切：${x.venue}${x.rno}R　${msg}`)
         break
       }
