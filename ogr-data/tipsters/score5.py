@@ -13,12 +13,26 @@ import parse, kpay, report2, fan
 JST = dt.timezone(dt.timedelta(hours=9))
 CACHE = Path(sys.argv[1]); POPY = sys.argv[2]
 # --- 過去の記事から予想を読む（archive は got=pub。締切が書いてない当日8時以降は needdl）
-P = []
+# 12/17：書き換える人を外す。投稿時刻はレース前なのに、題名が「的中」「報告」「結果」になっている記事がある人は、
+#   レース後に中身を書き換えている（note の投稿時刻は最初に出した時刻のまま）→ その人の過去の記事は全部使わない
+def early(q):   # 締切前の投稿と言える予想か（締切の書いていない当日の予想は、どの場でもそれより早く締め切らない時刻と比べる）
+    if not q['needdl']: return True
+    d = q['day']; mi = 8 * 60 + 25 + (q['r'] - 1) * 23
+    return dt.datetime.fromisoformat(q['seen']) < dt.datetime(int(d[:4]), int(d[4:6]), int(d[6:]), mi // 60, mi % 60, tzinfo=JST)
+EDIT = re.compile(r'的中|報告|結果|払い?戻|回収|㊗|🎯|おめでと|ご馳走|ごちそう')
+P = []; CHEAT = defaultdict(int)
 for f in sorted((ROOT / 'archive').glob('*.jsonl')):
     for l in f.read_text(encoding='utf-8').splitlines():
-        if l.strip():
-            try: P.extend(parse.parse(json.loads(l)))
-            except Exception as e: print('parse fail', f.name, e)
+        if not l.strip(): continue
+        try:
+            x = json.loads(l)
+            if EDIT.search(x.get('title') or ''):
+                if any(early(q) for q in parse.parse({**x, 'title': ''})): CHEAT[f"{x['src']}/{x['id']}"] += 1
+                continue
+            P.extend(parse.parse(x))
+        except Exception as e: print('parse fail', f.name, e)
+print('書き換えの跡がある人', len(CHEAT), dict(CHEAT), flush=True)
+P = [p for p in P if p['who'] not in CHEAT]
 M = {}
 for p in P:
     k = (p['who'], p['day'], p['jcd'], p['r'], p['type'], p['needdl'])
@@ -106,7 +120,7 @@ for who, day, jcd, r, typ, c, hit, b, o, ed, g, inR in rows:
     if ed: w['edge'][0] += 1; w['edge'][1] += b; w['edge'][2] += hit
 out = []
 for who, w in W.items():
-    out.append({'who': who, 'days': len(w['d']), 'first': min(w['d']), 'last': max(w['d']), 'pts': w['pts'], 'roi': round(w['back'] / w['pts'], 1),
+    out.append({'who': who, 'cheat': CHEAT.get(who, 0), 'days': len(w['d']), 'first': min(w['d']), 'last': max(w['d']), 'pts': w['pts'], 'roi': round(w['back'] / w['pts'], 1),
                 'hits': w['hits'], 'act_exp': round(w['eh'] / w['exp'], 3) if w['exp'] else None,
                 'years': {k: {'pts': v[0], 'roi': round(v[1] / v[0], 1)} for k, v in sorted(w['y'].items())},
                 'y1': per(w, 365), 'y2': per(w, 730),

@@ -58,7 +58,10 @@ def parse(post):
     cur = {'v': None, 'r': None, 'dl': None}; picks = {}
     for m in TOK.finditer(txt):
         if m.group('v'): cur = {'v': VEN[m.group('v')], 'r': None, 'dl': None}
-        elif m.group('r'): cur = {**cur, 'r': int(re.sub(r'\D', '', m.group('r'))), 'dl': None}
+        elif m.group('r'):
+            cur = {**cur, 'r': int(re.sub(r'\D', '', m.group('r'))), 'dl': None}
+            t2 = re.match(r'\s?/?\s?(\d{1,2})[:：](\d{2})(?!\d)', txt[m.end():m.end() + 8])   # 「11R 20:04」「3R9:38」：Rのすぐ後の時刻は締切
+            if t2 and 7 <= int(t2.group(1)) <= 23: cur['dl'] = (int(t2.group(1)), int(t2.group(2)))
         elif m.group('dl'):
             h, mi = (m.group('h1'), m.group('m1')) if m.group('h1') else (m.group('h2'), m.group('m2'))
             if 7 <= int(h) <= 22: cur = {**cur, 'dl': (int(h), int(mi))}

@@ -1,125 +1,29 @@
 {
- "made": "2026-12-17T05:24:05+09:00",
+ "made": "2026-12-17T06:07:49+09:00",
  "rows": [
   {
-   "who": "note/ample_laelia7221",
-   "days": 1,
-   "first": "20260907",
-   "last": "20260907",
-   "pts": 24,
-   "roi": 236.2,
-   "hits": 1,
-   "act_exp": null,
-   "years": {
-    "2026": {
-     "pts": 24,
-     "roi": 236.2
-    }
-   },
-   "edge": {
-    "pts": 0,
-    "roi": null,
-    "hits": 0
-   }
-  },
-  {
-   "who": "note/kyoteihisyo",
-   "days": 1,
-   "first": "20250711",
-   "last": "20250711",
-   "pts": 2,
-   "roi": 225.0,
-   "hits": 1,
-   "act_exp": 2.494,
-   "years": {
-    "2025": {
-     "pts": 2,
-     "roi": 225.0
-    }
-   },
-   "edge": {
-    "pts": 0,
-    "roi": null,
-    "hits": 0
-   }
-  },
-  {
-   "who": "note/haru9632",
-   "days": 1,
-   "first": "20261212",
-   "last": "20261212",
-   "pts": 16,
-   "roi": 221.2,
-   "hits": 1,
-   "act_exp": null,
-   "years": {
-    "2026": {
-     "pts": 16,
-     "roi": 221.2
-    }
-   },
-   "edge": {
-    "pts": 0,
-    "roi": null,
-    "hits": 0
-   }
-  },
-  {
-   "who": "note/innige_ai",
-   "days": 1,
-   "first": "20261215",
+   "who": "note/major_turtle2862",
+   "cheat": 0,
+   "days": 13,
+   "first": "20261203",
    "last": "20261215",
-   "pts": 32,
-   "roi": 163.8,
-   "hits": 3,
+   "pts": 7068,
+   "roi": 212.1,
+   "hits": 438,
    "act_exp": null,
    "years": {
     "2026": {
-     "pts": 32,
-     "roi": 163.8
+     "pts": 7068,
+     "roi": 212.1
     }
    },
-   "edge": {
-    "pts": 0,
-    "roi": null,
-    "hits": 0
-   }
-  },
-  {
-   "who": "note/kachikachi123456",
-   "days": 6,
-   "first": "20261210",
-   "last": "20261215",
-   "pts": 24,
-   "roi": 107.9,
-   "hits": 3,
-   "act_exp": null,
-   "years": {
-    "2026": {
-     "pts": 24,
-     "roi": 107.9
-    }
+   "y1": {
+    "pts": 7068,
+    "roi": 212.1
    },
-   "edge": {
-    "pts": 0,
-    "roi": null,
-    "hits": 0
-   }
-  },
-  {
-   "who": "note/swat2019",
-   "days": 1,
-   "first": "20261210",
-   "last": "20261210",
-   "pts": 24,
-   "roi": 102.1,
-   "hits": 2,
-   "act_exp": null,
-   "years": {
-    "2026": {
-     "pts": 24,
-     "roi": 102.1
-    }
+   "y2": {
+    "pts": 7068,
+    "roi": 212.1
    },
    "edge": {
     "pts": 0,
@@ -129,39 +33,27 @@
   },
   {
    "who": "note/kasuruzeromaru",
-   "days": 25,
-   "first": "20261119",
+   "cheat": 0,
+   "days": 26,
+   "first": "20261117",
    "last": "20261214",
-   "pts": 828,
-   "roi": 99.6,
-   "hits": 25,
+   "pts": 865,
+   "roi": 99.5,
+   "hits": 27,
    "act_exp": null,
    "years": {
     "2026": {
-     "pts": 828,
-     "roi": 99.6
+     "pts": 865,
+     "roi": 99.5
     }
    },
-   "edge": {
-    "pts": 0,
-    "roi": null,
-    "hits": 0
-   }
-  },
-  {
-   "who": "note/foxamber",
-   "days": 30,
-   "first": "20261114",
-   "last": "20261215",
-   "pts": 475,
-   "roi": 90.2,
-   "hits": 26,
-   "act_exp": null,
-   "years": {
-    "2026": {
-     "pts": 475,
-     "roi": 90.2
-    }
+   "y1": {
+    "pts": 865,
+    "roi": 99.5
+   },
+   "y2": {
+    "pts": 865,
+    "roi": 99.5
    },
    "edge": {
     "pts": 0,
@@ -171,6 +63,7 @@
   },
   {
    "who": "note/izaten_boat0514",
+   "cheat": 0,
    "days": 11,
    "first": "20261203",
    "last": "20261215",
@@ -184,6 +77,74 @@
      "roi": 83.0
     }
    },
+   "y1": {
+    "pts": 811,
+    "roi": 83.0
+   },
+   "y2": {
+    "pts": 811,
+    "roi": 83.0
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/ample_laelia7221",
+   "cheat": 0,
+   "days": 16,
+   "first": "20260907",
+   "last": "20261212",
+   "pts": 1042,
+   "roi": 82.5,
+   "hits": 29,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 1042,
+     "roi": 82.5
+    }
+   },
+   "y1": {
+    "pts": 1042,
+    "roi": 82.5
+   },
+   "y2": {
+    "pts": 1042,
+    "roi": 82.5
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/limber_oxalis364",
+   "cheat": 0,
+   "days": 14,
+   "first": "20261202",
+   "last": "20261215",
+   "pts": 15396,
+   "roi": 81.7,
+   "hits": 803,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 15396,
+     "roi": 81.7
+    }
+   },
+   "y1": {
+    "pts": 15396,
+    "roi": 81.7
+   },
+   "y2": {
+    "pts": 15396,
+    "roi": 81.7
+   },
    "edge": {
     "pts": 0,
     "roi": null,
@@ -192,6 +153,7 @@
   },
   {
    "who": "ameblo/kyoutei-hitoritabi",
+   "cheat": 0,
    "days": 103,
    "first": "20260823",
    "last": "20261214",
@@ -205,6 +167,14 @@
      "roi": 78.5
     }
    },
+   "y1": {
+    "pts": 3276,
+    "roi": 78.5
+   },
+   "y2": {
+    "pts": 3276,
+    "roi": 78.5
+   },
    "edge": {
     "pts": 0,
     "roi": null,
@@ -213,6 +183,7 @@
   },
   {
    "who": "ameblo/turnmarkma",
+   "cheat": 0,
    "days": 48,
    "first": "20261023",
    "last": "20261215",
@@ -226,6 +197,164 @@
      "roi": 76.8
     }
    },
+   "y1": {
+    "pts": 13425,
+    "roi": 76.8
+   },
+   "y2": {
+    "pts": 13425,
+    "roi": 76.8
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/just_fowl3846",
+   "cheat": 0,
+   "days": 16,
+   "first": "20261124",
+   "last": "20261215",
+   "pts": 1266,
+   "roi": 68.6,
+   "hits": 82,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 1266,
+     "roi": 68.6
+    }
+   },
+   "y1": {
+    "pts": 1266,
+    "roi": 68.6
+   },
+   "y2": {
+    "pts": 1266,
+    "roi": 68.6
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/nagaraooji",
+   "cheat": 0,
+   "days": 58,
+   "first": "20260326",
+   "last": "20260923",
+   "pts": 486,
+   "roi": 0.0,
+   "hits": 0,
+   "act_exp": 0.0,
+   "years": {
+    "2026": {
+     "pts": 486,
+     "roi": 0.0
+    }
+   },
+   "y1": {
+    "pts": 486,
+    "roi": 0.0
+   },
+   "y2": {
+    "pts": 486,
+    "roi": 0.0
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/kyoteihisyo",
+   "cheat": 0,
+   "days": 1,
+   "first": "20250711",
+   "last": "20250711",
+   "pts": 2,
+   "roi": 225.0,
+   "hits": 1,
+   "act_exp": 2.494,
+   "years": {
+    "2025": {
+     "pts": 2,
+     "roi": 225.0
+    }
+   },
+   "y1": {
+    "pts": 0,
+    "roi": null
+   },
+   "y2": {
+    "pts": 2,
+    "roi": 225.0
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/haru9632",
+   "cheat": 0,
+   "days": 1,
+   "first": "20261212",
+   "last": "20261212",
+   "pts": 16,
+   "roi": 221.2,
+   "hits": 1,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 16,
+     "roi": 221.2
+    }
+   },
+   "y1": {
+    "pts": 16,
+    "roi": 221.2
+   },
+   "y2": {
+    "pts": 16,
+    "roi": 221.2
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/swat2019",
+   "cheat": 0,
+   "days": 1,
+   "first": "20261210",
+   "last": "20261210",
+   "pts": 24,
+   "roi": 102.1,
+   "hits": 2,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 24,
+     "roi": 102.1
+    }
+   },
+   "y1": {
+    "pts": 24,
+    "roi": 102.1
+   },
+   "y2": {
+    "pts": 24,
+    "roi": 102.1
+   },
    "edge": {
     "pts": 0,
     "roi": null,
@@ -234,6 +363,7 @@
   },
   {
    "who": "note/quiet_oxalis5419",
+   "cheat": 0,
    "days": 2,
    "first": "20261123",
    "last": "20261124",
@@ -247,26 +377,13 @@
      "roi": 62.4
     }
    },
-   "edge": {
-    "pts": 0,
-    "roi": null,
-    "hits": 0
-   }
-  },
-  {
-   "who": "note/4441069",
-   "days": 38,
-   "first": "20261005",
-   "last": "20261215",
-   "pts": 2035,
-   "roi": 52.1,
-   "hits": 43,
-   "act_exp": null,
-   "years": {
-    "2026": {
-     "pts": 2035,
-     "roi": 52.1
-    }
+   "y1": {
+    "pts": 38,
+    "roi": 62.4
+   },
+   "y2": {
+    "pts": 38,
+    "roi": 62.4
    },
    "edge": {
     "pts": 0,
@@ -276,6 +393,7 @@
   },
   {
    "who": "ameblo/tokosuke0708",
+   "cheat": 0,
    "days": 46,
    "first": "20220110",
    "last": "20261101",
@@ -305,6 +423,14 @@
      "roi": 46.1
     }
    },
+   "y1": {
+    "pts": 33,
+    "roi": 46.1
+   },
+   "y2": {
+    "pts": 88,
+    "roi": 39.1
+   },
    "edge": {
     "pts": 0,
     "roi": null,
@@ -313,18 +439,27 @@
   },
   {
    "who": "note/glossy_macaw2209",
+   "cheat": 0,
    "days": 3,
    "first": "20261125",
    "last": "20261209",
-   "pts": 202,
-   "roi": 28.7,
-   "hits": 5,
+   "pts": 210,
+   "roi": 36.8,
+   "hits": 6,
    "act_exp": null,
    "years": {
     "2026": {
-     "pts": 202,
-     "roi": 28.7
+     "pts": 210,
+     "roi": 36.8
     }
+   },
+   "y1": {
+    "pts": 210,
+    "roi": 36.8
+   },
+   "y2": {
+    "pts": 210,
+    "roi": 36.8
    },
    "edge": {
     "pts": 0,
@@ -333,40 +468,28 @@
    }
   },
   {
-   "who": "note/haiin_keiba",
-   "days": 15,
-   "first": "20261122",
-   "last": "20261210",
-   "pts": 23,
-   "roi": 0.0,
-   "hits": 0,
+   "who": "note/army837",
+   "cheat": 0,
+   "days": 1,
+   "first": "20261215",
+   "last": "20261215",
+   "pts": 96,
+   "roi": 7.2,
+   "hits": 1,
    "act_exp": null,
    "years": {
     "2026": {
-     "pts": 23,
-     "roi": 0.0
+     "pts": 96,
+     "roi": 7.2
     }
    },
-   "edge": {
-    "pts": 0,
-    "roi": null,
-    "hits": 0
-   }
-  },
-  {
-   "who": "note/nagaraooji",
-   "days": 58,
-   "first": "20260326",
-   "last": "20260923",
-   "pts": 486,
-   "roi": 0.0,
-   "hits": 0,
-   "act_exp": 0.0,
-   "years": {
-    "2026": {
-     "pts": 486,
-     "roi": 0.0
-    }
+   "y1": {
+    "pts": 96,
+    "roi": 7.2
+   },
+   "y2": {
+    "pts": 96,
+    "roi": 7.2
    },
    "edge": {
     "pts": 0,
