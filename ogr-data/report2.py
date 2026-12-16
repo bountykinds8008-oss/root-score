@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 ONE_STRONG = {'04', '07', '08', '09', '17', '21', '23', '24'}
 NIGHT = {'01', '07', '12', '15', '19', '20', '21', '24'}
-V10 = 10   # 12/16 v10.10：2着1号艇を外す・頭1着型を外す をやめた（10未満にすると v10.9 の判定）
+V10 = 11   # 12/16夜 v10.11：頭6を買う・大村を買わない・2連単は300倍まで・最大5点／矛盾／遅い外枠／控える型／ナイター上乗せ／400円をやめた。 12/16 v10.10：2着1号艇を外す・頭1着型を外す をやめた（10未満にすると v10.9 の判定）
 RULES = ['頭6・頭B2・2着1号艇を外す', '大整備で展示が悪い艇を外す', '1号艇の上乗せ', '風5m以上の上乗せ', '展示番長を外す', '頭が展示1位の上乗せ', 'ナイター7R以降の上乗せ',
          '控える型と踏み込む型を外す', 'モーター低調で展示上位', '頭1着型を外す', '矛盾したズレを外す', 'スタートの遅い外枠の頭を外す', 'ズレ+100%の400円', '人気先行A級の金額',
          '1レース最大5点', 'レベル4・5の+100円', 'レベル5を1,000円', '蒲郡特選の5号艇複勝', '券種混合の2連複', '計算で頭の見立てが下がる頭を外す']
@@ -58,6 +58,7 @@ def capOf(o): return 500 if o <= 50 else 300
 def tickets(s, R, off=frozenset()):
     BAN, FUMI, HIKAE, STP, T1 = R
     B = s.get('boats') or {}; w = weak_of(s.get('bi') or {}); jcd = s['jcd']; rno = s['r']
+    if jcd == '24' and V10 >= 11: return [], 0   # 大村は買わない（5年分の5期間すべてで利益が増えた）
     bad = lambda x: x != '1' and x in B and str(B[x].get('c', '')).startswith('A') and 0 < (B[x].get('m2') or 0) < 30
     G = []
     for b in s.get('bets', []):
@@ -65,14 +66,14 @@ def tickets(s, R, off=frozenset()):
         g = dict(type=b['t'], combo=b['k'], odds=b['o'], ratio=b['r'], pay=b.get('pay', 0), out='', stake=100)
         if g['type'] == '2連単':
             a, c = g['combo'].split('-')
-            if '頭6・頭B2・2着1号艇を外す' not in off and (a == '6' or (B.get(a) or {}).get('c') == 'B2' or (c == '1' and V10 < 10)): g['out'] = 'x'
+            if '頭6・頭B2・2着1号艇を外す' not in off and ((a == '6' and V10 < 11) or (B.get(a) or {}).get('c') == 'B2' or (c == '1' and V10 < 10)): g['out'] = 'x'
             if g['ratio'] >= 3: g['out'] = 'huge'
             elif g['odds'] <= 50:
                 badA = [x for x in B if bad(x)]
                 byA = (3 if g['ratio'] >= 2 else 2) if badA and not bad(a) and not bad(c) and '人気先行A級の金額' not in off else 1
                 byG = 3 if g['ratio'] >= 2 else 2 if g['ratio'] >= 1.7 else 1
                 g['stake'] = min(300, max(byA, byG) * 100 + 100)
-                if g['ratio'] >= 2 and 'ズレ+100%の400円' not in off: g['stake'] = 400
+                if g['ratio'] >= 2 and 'ズレ+100%の400円' not in off and V10 < 11: g['stake'] = 400
         G.append(g)
     isQuin = lambda g: g['type'] == '2連複' and not g['out'] and g['ratio'] >= 1.5 and g['odds'] <= 150 and '1' in g['combo'].replace('-', '=').split('=')
     for g in G:
@@ -87,8 +88,8 @@ def tickets(s, R, off=frozenset()):
             a1 = g['combo'][0]; rk = w['rank'].get(a1); t1 = (B.get(a1) or {}).get('t')
             if rk and rk >= 5 and t1 in BAN and '展示番長を外す' not in off: g['out'] = 'ban'; g['stake'] = 100
             elif rk == 1 and '頭が展示1位の上乗せ' not in off: g['stake'] = min(capOf(g['odds']), g['stake'] + 100)
-        if ok and g['type'] == '2連単' and not g['out'] and jcd in NIGHT and rno >= 7 and 'ナイター7R以降の上乗せ' not in off: g['stake'] = min(capOf(g['odds']), g['stake'] + 100)
-        if ok and g['type'] == '2連単' and not g['out'] and g['combo'][0] in '456' and '控える型と踏み込む型を外す' not in off:
+        if ok and g['type'] == '2連単' and not g['out'] and jcd in NIGHT and rno >= 7 and 'ナイター7R以降の上乗せ' not in off and V10 < 11: g['stake'] = min(capOf(g['odds']), g['stake'] + 100)
+        if ok and g['type'] == '2連単' and not g['out'] and g['combo'][0] in '456' and '控える型と踏み込む型を外す' not in off and V10 < 11:
             a1 = g['combo'][0]; t1 = (B.get(a1) or {}).get('t'); ti = (B.get(str(int(a1) - 1)) or {}).get('t')
             if t1 in HIKAE and ti in FUMI: g['out'] = 'hikae'
         if ok and g['type'] == '2連単' and not g['out'] and w['rank'] and 'モーター低調で展示上位' not in off:
@@ -101,13 +102,13 @@ def tickets(s, R, off=frozenset()):
         if g['type'] == '2連単' and not g['out'] and '頭1着型を外す' not in off and V10 < 10:
             t = (B.get(g['combo'][0]) or {}).get('t')
             if t and g['combo'][0] in (T1.get(t) or ''): g['out'] = 'type1'
-    if '矛盾したズレを外す' not in off:
+    if '矛盾したズレを外す' not in off and V10 < 11:
         key = lambda g: ''.join(sorted(re.split('[=-]', g['combo'])))
         qz = {key(g) for g in G if g['type'] == '2連複' and g['ratio'] >= 1.5}; ez = {key(g) for g in G if g['type'] == '2連単' and 1.5 <= g['ratio'] < 3}
         for g in G:
             if g['type'] == '2連単' and not g['out'] and g['ratio'] >= 1.5 and key(g) in qz: g['out'] = 'contra'
             if g['type'] == '2連複' and key(g) in ez: g['out'] = 'contra'
-    if STP and len(B) == 6 and 'スタートの遅い外枠の頭を外す' not in off:
+    if STP and len(B) == 6 and 'スタートの遅い外枠の頭を外す' not in off and V10 < 11:
         pr = {}
         for x in '123456':
             v = STP.get((B.get(x) or {}).get('t') or '')
@@ -134,9 +135,9 @@ def tickets(s, R, off=frozenset()):
                 L = [TRI.get(f'{p1}-{p2}-{z}') for z in '123456' if z not in (x, y)] + [EXA.get(f'{p2}-{p1}')]
                 if all(L): best = max(best, qo * sum(1 / v for v in L))
             if best >= 1.5: G.append(dict(type='2連複', combo=ck, odds=qo, ratio=1.49, pay=res2f[1] if res2f[0].replace('-', '=') == ck else 0, out='', stake=100, mix=1))
-    hot = [g for g in G if (g['type'] == '2連単' and g['ratio'] >= 1.5 and g['odds'] <= 150 and not g['out']) or isQuin(g) or g.get('mix')]
+    hot = [g for g in G if (g['type'] == '2連単' and g['ratio'] >= 1.5 and g['odds'] <= (300 if V10 >= 11 else 150) and not g['out']) or isQuin(g) or g.get('mix')]
     hot.sort(key=lambda g: -g['ratio'])
-    if '1レース最大5点' not in off: hot = hot[:5]
+    if '1レース最大5点' not in off and V10 < 11: hot = hot[:5]
     out = [dict(g) for g in hot]
     lv = 0
     if out:
@@ -182,7 +183,7 @@ def evaluate(data, snap='1'):
 def write(path, data):
     out = path.parent / f'rep-{path.stem}.json'
     rep = json.loads(out.read_text()) if out.exists() else {}
-    rep['app'] = {'one': evaluate(data, '1'), 'three': evaluate(data, '3'), 'ten': evaluate(data, '0'), 'half': evaluate(data, 'h'), 'twenty': evaluate(data, 't'), '_note': 'アプリ v10.10 と同じ判定・金額。rules の diff ＝そのルールがあったことで増えた利益（マイナスなら足を引っぱった）'}
+    rep['app'] = {'one': evaluate(data, '1'), 'three': evaluate(data, '3'), 'ten': evaluate(data, '0'), 'half': evaluate(data, 'h'), 'twenty': evaluate(data, 't'), '_note': 'アプリ v10.12 と同じ判定・金額。rules の diff ＝そのルールがあったことで増えた利益（マイナスなら足を引っぱった）'}
     out.write_text(json.dumps(rep, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print('report2', rep['app']['one']['races'], 'races', rep['app']['one']['cost'], rep['app']['one']['back'], flush=True)
 if __name__ == '__main__':

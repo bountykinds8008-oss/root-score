@@ -24,13 +24,14 @@ def build(data, snap='3'):
         pick = []
         for b in bets:
             t, k, o, g, pay = b['t'], b['k'], b['o'], b['r'], b.get('pay', 0)
-            if t == '2連単' and 1.5 <= g < 3 and o <= 150:
+            if s.get('jcd') == '24': continue   # 12/16夜 v10.12：大村は買わない
+            if t == '2連単' and 1.5 <= g < 3 and o <= 300:   # 12/16夜：300倍まで
                 a, c = k.split('-')
-                if a == '6' or ''.join(sorted(k.split('-'))) in qz: continue   # 矛盾したズレは買わない（12/13）。2着1号艇は12/16 v10.10 から外さない
+                if False: continue   # 12/16夜 v10.12：頭6・矛盾したズレも買う   # 矛盾したズレは買わない（12/13）。2着1号艇は12/16 v10.10 から外さない
                 pick.append(b)
-            elif t == '2連複' and g >= 1.5 and o <= 150 and '1' in k.replace('-', '=').split('=') and ''.join(sorted(k.replace('-', '=').split('='))) not in ez:
+            elif t == '2連複' and g >= 1.5 and o <= 150 and '1' in k.replace('-', '=').split('='):   # 12/16夜：矛盾したズレも買う
                 pick.append(b)
-        pick = sorted(pick, key=lambda b: -b['r'])[:5]   # 1レース最大5点（12/13）
+        pick = sorted(pick, key=lambda b: -b['r'])   # 12/16夜 v10.12：1レース最大5点をやめた
         if pick:
             bg = max(b['r'] for b in pick); low = any(b['t'] == '2連単' and b['o'] <= 50 for b in pick)
             L = (5 if bg >= 2 else 3) if low else (2 if bg >= 2 else 4 if bg >= 1.7 else 1)

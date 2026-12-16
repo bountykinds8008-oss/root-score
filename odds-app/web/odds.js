@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.11'
+  const VERSION = '10.12'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -13,7 +13,7 @@
   let INTERVAL_SEC = 60
   const MAX_ODDS = 150
   // 勝ちパターン（1ヶ月のシミュレーションで回収率127.6%）：2連単・+50%以上・150倍まで
-  const WIN = { type: '2連単', th: 1.5, max: 150, alertMin: 3.5 }
+  const WIN = { type: '2連単', th: 1.5, max: 300, alertMin: 3.5 }   // 12/16夜 v10.12：2連単は300倍まで（5年分で+548,400円）
   const VENUES = {
     '01': '桐生', '02': '戸田', '03': '江戸川', '04': '平和島', '05': '多摩川', '06': '浜名湖',
     '07': '蒲郡', '08': '常滑', '09': '津', '10': '三国', '11': 'びわこ', '12': '住之江',
@@ -401,9 +401,10 @@
         else if (rk === 1) { g.exUp = true; g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100) }
       }
       // 12/14追加（7〜12月で利益5/6・回収率5/6ヶ月改善）：ナイター場（桐生・蒲郡・住之江・丸亀・下関・若松・芦屋・大村）の7R以降の2連単は+100円
-      if (ok && g.type === '2連単' && !g.out && ['01', '07', '12', '15', '19', '20', '21', '24'].includes(r.jcd) && r.rno >= 7) { g.nightUp = true; g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100) }
+      // 12/16夜 v10.12：ナイター7R以降の上乗せはやめた
+      if (false && ok && g.type === '2連単' && !g.out && ['01', '07', '12', '15', '19', '20', '21', '24'].includes(r.jcd) && r.rno >= 7) { g.nightUp = true; g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100) }
       // 12/14追加（7〜12月で利益6/6・回収率6/6ヶ月改善）：頭が4〜6号艇で本番のスタートが展示より遅れがちな「控える型」、かつ内側の艇が「踏み込む型」なら外す
-      if (ok && g.type === '2連単' && !g.out && boats && '456'.includes(g.combo[0])) {
+      if (false && ok && g.type === '2連単' && !g.out && boats && '456'.includes(g.combo[0])) {   // 12/16夜 v10.12：控える型・踏み込む型はやめた
         const a1 = g.combo[0], t1 = boats[a1] && boats[a1].t, ti = boats[String(+a1 - 1)] && boats[String(+a1 - 1)].t
         if (t1 && ti && HIKAE.has(t1) && FUMI.has(ti)) { g.out = 'スタートを控える型で、内側が踏み込む型'; g.stake = 100 }
       }
@@ -422,7 +423,7 @@
     if (false && TYPE1 && boats) gaps.forEach((g) => { if (g.type === '2連単' && !g.out) { const a = g.combo[0], t = boats[a] && boats[a].t; if (t && (TYPE1[t] || '').includes(a)) g.out = '頭が1着型の選手（人気しすぎ）' } })
     // 12/15追加：頭が4〜6号艇で、その選手の「いつものST」（スロー/ダッシュ別、過去400日）がレースの6人の平均より0.02秒以上遅いなら外す
     //   4〜6号艇でいつもスタートが遅い選手は、見立ての0.74倍／0.72倍しか1着にならない（買われすぎ）。外すと利益 +25,300円（7/10〜12/10）／+29,960円（2025/11〜2026/7）（ogr-data/st5.py・sttest.py）
-    if (STP && boats) {
+    if (false && STP && boats) {   // 12/16夜 v10.12：スタートの遅い外枠の頭を外すのはやめた
       const pr = {}; ['1', '2', '3', '4', '5', '6'].forEach((b) => { const t = boats[b] && boats[b].t, v = t && STP[t]; if (v) pr[b] = (+b <= 3 ? v[1] : v[2]) || v[0] })
       if (Object.keys(pr).length === 6) {
         const avg = Object.values(pr).reduce((t, v) => t + v, 0) / 6
@@ -438,7 +439,8 @@
     // 12/13追加：同じ組で2連単と2連複の両方に+50%以上のズレがある「矛盾したズレ」は両方買わない（2ヶ月で2連単144点・的中1本、2連複25点・的中0本）
     const qz = new Set(gaps.filter((g) => g.type === '2連複' && g.ratio >= 1.5).map((g) => g.combo.split(/[=-]/).sort().join('')))
     const ez = new Set(gaps.filter((g) => g.type === '2連単' && g.ratio >= 1.5 && g.ratio < 3).map((g) => g.combo.split('-').sort().join('')))
-    gaps.forEach((g) => {
+    if (r.jcd === '24') gaps.forEach((g) => { g.out = '大村は買わない' })   // 12/16夜 v10.12：5年分の5期間すべてで、大村を買わないほうが利益が増えた（合計+277,990円）
+    if (false) gaps.forEach((g) => {   // 12/16夜 v10.12：矛盾したズレも買う
       const k = g.combo.split(/[=-]/).sort().join('')
       if (g.type === '2連単' && !g.out && g.ratio >= 1.5 && qz.has(k)) g.out = '2連複にも同じ組のズレ（矛盾）'
       if (g.type === '2連複' && ez.has(k)) g.out = '2連単にも同じ組のズレ（矛盾）'
@@ -483,7 +485,8 @@
     const out = []
     const ord = { '2連単': 0, '2連複': 1, '単勝': 2, '複勝': 3, '拡連複': 4 }
     // 1レース最大5点（ズレの大きい順）：2ヶ月とも利益が増えた（11〜12月 +223,730→+224,530円、10〜11月 +93,470→+96,820円）
-    a.gs.filter((g) => g.why !== 'fixed').sort((p, q) => (q.sortR || q.ratio) - (p.sortR || p.ratio)).slice(0, 5).sort((p, q) => (p.type === q.type ? p.combo.localeCompare(q.combo) : (ord[p.type] ?? 9) - (ord[q.type] ?? 9))).forEach((g) => {
+    a.gs.filter((g) => g.why !== 'fixed').sort((p, q) => (q.sortR || q.ratio) - (p.sortR || p.ratio)).sort(   // 12/16夜 v10.12：1レース最大5点はやめた
+      (p, q) => (p.type === q.type ? p.combo.localeCompare(q.combo) : (ord[p.type] ?? 9) - (ord[q.type] ?? 9))).forEach((g) => {
       if (g.why === 'ext') out.push({ id: `${g.type}|${g.combo}`, type: g.type, combo: g.combo, odds: g.odds, stake: 100, part: `${g.type}（試験中）`, g })
       else if (g.type === '2連複') out.push({ id: `Q|${g.combo}`, type: '2連複', combo: g.combo, odds: g.odds, stake: g.stake || (g.ratio >= 2 ? 300 : 100), part: g.why === 'mix' ? '券種混合の2連複' : '2連複', g })   // ズレ+100%以上は300円（12/15）・風5m以上は+100円（最大300円）
       else out.push({ id: `2|${g.combo}`, type: '2連単', combo: g.combo, odds: g.odds, stake: g.stake || 100, part: g.huge ? '大口ズレ（試験中）' : '基本', g })
@@ -602,8 +605,7 @@
     if (g.type === '2連複') { g.why = 'quin'; return }
     if (g.type !== '2連単') return
     const [a, b] = g.combo.split('-')
-    if (a === '6') g.out = '頭が6号艇'
-    else if (boats && boats[a] && boats[a].c === 'B2') g.out = '頭がB2'
+    if (boats && boats[a] && boats[a].c === 'B2') g.out = '頭がB2'   // 12/16夜 v10.12：頭6号艇も買う（5年分で+199,320円）
     // 12/16（v10.10、Takuさんの判断）：2着1号艇は外さない。5年分（2021/12〜2026/7、5期間）で外すのをやめると5期間とも利益が増えた（合計+912,780円、ogr-data/validate6.py）
     g.badA = boats ? Object.keys(boats).filter((x) => badA(boats, x)) : []
     // +200%以上は「大口ズレ（試験中）」：2ヶ月で17点・当たり0本だったが、数が少ないので100円で拾っておく
@@ -618,7 +620,7 @@
     if (g.odds <= 50) {
       g.stake = Math.min(300, Math.max(byA, byGap) + 100)
       // 12/15追加：ズレ+100%以上・50倍以下は400円（レベル5の+100円で500円）。2期間とも利益が増えた（7/10〜12/10 +50,880円・2025/11〜2026/7 +37,820円、ogr-data/stake2.py）
-      if (g.ratio >= 2) g.stake = 400
+      // 12/16夜 v10.12：400円はやめた（レベル5の1,000円と重なって効果0）
       g.why = byA >= byGap && byA > 100 ? 'A' : byGap > 100 ? 'gap' : 'low'
     } else {
       g.stake = 100
@@ -919,7 +921,7 @@ ${O ? `<section class="card"><div class="sct">レベル別（1分前・100円ず
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${left}秒`}</span></div>
 <div class="bar">
   <div class="row"><button class="chip win ${S.win ? 'on' : ''}" data-act="win">${S.win ? '★ 勝ちパターンだけ' : '☆ 勝ちパターンだけ'}</button>${S.win ? `<button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button><button class="chip" data-act="early">知らせる：${S.early === 5 ? '5分前（試験中）' : '3分前'}</button>` : ''}</div>
-  ${S.win ? `<div class="winline">2連単 ＋ 2連複（1号艇入り） ・ +50%以上 ・ 150倍まで ・ 締切${S.early === 5 ? '5' : '3'}分前ごろに、1レース分をまとめて大きく知らせます<br><span style="font-weight:400;color:var(--dim)">試験中：紐の力が近いのに1艇だけ2倍以上売れていない3連単を100円上乗せ　／　外す目：頭6号艇・頭B2・大整備なのに展示が悪い艇の1・2着　／　頭1号艇で「1号艇が売れ方より勝つ8場」か「1号艇が展示1位」なら+100円　／　金額：50倍以下は100円＋（A級条件・ズレ+70%で+100円、ズレ+100%で+200円）・上乗せは50倍以下なら最大500円、50倍超は最大300円</span></div>` : `<div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip ${S.cap ? 'on' : ''}" data-act="cap">${S.cap ? '150倍まで' : '上限なし'}</button><button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
+  ${S.win ? `<div class="winline">2連単 ＋ 2連複（1号艇入り） ・ +50%以上 ・ 2連単300倍・2連複150倍まで ・ 締切${S.early === 5 ? '5' : '3'}分前ごろに、1レース分をまとめて大きく知らせます<br><span style="font-weight:400;color:var(--dim)">試験中：紐の力が近いのに1艇だけ2倍以上売れていない3連単を100円上乗せ　／　外す目：頭B2・大村・大整備なのに展示が悪い艇の1・2着　／　頭1号艇で「1号艇が売れ方より勝つ8場」か「1号艇が展示1位」なら+100円　／　金額：50倍以下は100円＋（A級条件・ズレ+70%で+100円、ズレ+100%で+200円）・上乗せは50倍以下なら最大500円、50倍超は最大300円</span></div>` : `<div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip ${S.cap ? 'on' : ''}" data-act="cap">${S.cap ? '150倍まで' : '上限なし'}</button><button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
   <div class="row"><span class="lbl">基準</span>${[1.15, 1.3, 1.5, 2].map((v) => chip('th', v, `+${pct(v)}%`, Math.abs(S.th - v) < 1e-9)).join('')}</div>`}
 </div>
 ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}分前のレースはありません。締切${SCAN_TO_MIN}分前になると自動でチェックが始まります。下のレースを押すと、今すぐチェックできます。</div></section>`}
