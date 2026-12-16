@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.16'
+  const VERSION = '10.17'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -331,6 +331,9 @@
   // 12/13追加：そのコースで「1着型」（1着率が平均の1.25倍超・2・3着率は平均未満）の選手が頭の2連単は外す
   //   2ヶ月：消した目の回収率 102%/72%（全体146%/132%）。利益 +386,310→+386,510円、+185,510→+202,910円
   let TYPE1 = null
+  // 12/16夜 v10.17（タクゾーさんの最初の案：見た目や名前で人気が先に立つ選手）：選手ごとの「人気と実力のずれ」で人気先行（男女それぞれ下位2割）の選手が入る目は買わない（ogr-data/popbias5.py、racers/popbias.json）
+  let POP = {}
+  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/popbias.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); POP = (await r.json()).d || {} } catch (e) {} })()
   // 12/14追加：頭がB1で、直近30日の2連対率が45%以上（調子がA級並み）の2連単は+100円（最大300円）
   //   7〜12月の6ヶ月で、その目の回収率が全体を上回ったのは5ヶ月。1着の実際÷見立ても6ヶ月とも1.02〜1.14
   let FORM = null, BAN = new Set(), FUMI = new Set(), HIKAE = new Set(), STP = null, BIRTH = {}
@@ -462,6 +465,7 @@
     // 単勝・複勝・拡連複（試験中）は12/13で外した：締切3分前の記録で2日続けて回収率5割台
     // 12/15追加（ズレ以外の買い目）：蒲郡の特選・特賞（9〜12R）は5号艇の複勝を100円。2022〜2026年の5年とも回収率104〜140%（合計121%、2,075レース）（ogr-data/k5.py）
     if (r.jcd === '07' && /特選|特賞/.test(titleCache[keyOf(r)] || '')) gaps.push({ type: '複勝', combo: '5', odds: 0, syn: 0, ratio: 0, legs: [], legType: '', stake: 100, why: 'fixed', fixed: '蒲郡の特選・特賞は5号艇の複勝（5年とも104〜140%）' })
+    if (boats) gaps.forEach((g) => { if ((g.type === '2連単' || g.type === '2連複') && !g.out && g.combo.split(/[=-]/).some((b) => boats[b] && POP[boats[b].t] === 'p')) g.out = '人気先行の選手が入っている' })
     return { update: updateTime(h3t) || updateTime(h2), gaps, boats, at: Date.now(), odds: { exacta, trifecta, trio } }
   }
 
@@ -1316,7 +1320,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     try { navigator.vibrate && navigator.vibrate([600, 150, 600, 150, 600, 150, 900]) } catch (e) {}
   }
 
-  window.__ogr = { st, paint, ring, T: { computeGaps, judge, ticketsOf, hotOf, levelOf, inoutPlan, keyOf } }   // T＝出す前の自動チェック用（ogr-data/apptest.js）
+  window.__ogr = { st, paint, ring, T: { computeGaps, judge, ticketsOf, hotOf, levelOf, inoutPlan, keyOf, setPop: (x) => { POP = x } } }   // T＝出す前の自動チェック用（ogr-data/apptest.js）
   keepAwake()
   paint()
   run(false)

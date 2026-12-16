@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.12'
+  const VERSION = '11.13'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -74,6 +74,8 @@
   //   点数＝ズレ+50%で70点。そこから上は+200%（3倍）で100点までゆるやかに上がる（以前は+72%で満点になり、上位がみな100点で差が出なかった）。金額はオッズの差と同じ考え方（50倍以下は1段上げ・最大300円、50倍超は100円）
   // 12/13追加：そのコースで「1着型」の選手が頭の2連単は外す（ogr-data/racers/type1.json）
   let TYPE1 = null
+  let POP = {}   // 12/16夜：人気先行の選手（ボートエッジ v10.17 と同じ）
+  ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/popbias.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); POP = (await r.json()).d || {} } catch (e) {} })()
   let FORM = null, BAN = new Set(), FUMI = new Set(), HIKAE = new Set()   // 直近30日の2連対率（頭がB1で45%以上なら+100円、12/14）
   ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/form.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); const j = await r.json(); FORM = j.d; BAN = new Set(j.ban || []); FUMI = new Set(j.fumi || []); HIKAE = new Set(j.hikae || []) } catch (e) {} })()
   ;(async () => { try { const r = await fetch('https://raw.githubusercontent.com/bountykinds8008-oss/root-score/odds-app/ogr-data/racers/type1.json?t=' + Math.floor(Date.now() / 36e5), { cache: 'no-store' }); TYPE1 = (await r.json()).d } catch (e) {} })()
@@ -96,7 +98,8 @@
       const legs = ['1', '2', '3', '4', '5', '6'].filter((y) => y !== a && y !== b).map((y) => tri[`${a}-${b}-${y}`])
       if (legs.some((o) => !o) || eo > 150) continue   // 150倍まで（v10.16）
       const g = eo * legs.reduce((t, o) => t + 1 / o, 0)
-      if ((B[a] && B[a].cls === 'B2') || weak.includes(a) || weak.includes(b)) continue   // 頭6・2着1号艇・頭1着型は外さない（v10.10・v10.12）
+      if ((B[a] && B[a].cls === 'B2') || weak.includes(a) || weak.includes(b)) continue
+      if ([a, b].some((k) => B[k] && POP[B[k].toban] === 'p')) continue   // 人気先行の選手が入る目は買わない（v10.17）   // 頭6・2着1号艇・頭1着型は外さない（v10.10・v10.12）
       // 12/14追加：頭が展示番長で今日の展示5・6位なら外す／頭が今日の展示1位なら+100円（下で）
       const exRank = (k) => exv.length === 6 ? Object.keys(bi.ex).sort((p, q) => bi.ex[p] - bi.ex[q]).indexOf(k) + 1 : 0
       if (exRank(a) >= 5 && B[a] && B[a].toban && BAN.has(B[a].toban)) continue
@@ -131,6 +134,7 @@
       const [a, b] = k2.split('=')
       const e1 = ex[`${a}-${b}`], e2 = ex[`${b}-${a}`]
       if (!e1 || !e2 || qo > 150 || (a !== '1' && b !== '1')) continue
+      if ([a, b].some((k) => B[k] && POP[B[k].toban] === 'p')) continue   // 人気先行の選手が入る目は買わない（v10.17）
       const g = qo * (1 / e1 + 1 / e2)
       best = Math.max(best, Math.min(g, 3))
       if (g >= 1.5) out.push({ type: '2連複', k: k2, o: qo, g, stake: g >= 2 ? 300 : 100 })   // ズレ+100%以上は200円（12/13）
