@@ -118,6 +118,12 @@ def main():
         except Exception as e:
             print('snap fail', key, e, flush=True)
     started = set(data['races'])
+    stop = threading.Event()
+    def publisher():   # 12/16夜：30分ごとに結果を取ってアプリの「今日」の数字を更新
+        while not stop.wait(1800):
+            try: finish(data, path, hd, lock, publish=True)
+            except Exception as e: print('publisher fail', e, flush=True)
+    threading.Thread(target=publisher, daemon=True).start()
     keys = lambda rc: [f"{rc['jcd']}-{rc['r']}@{n}" for n, _, _ in SNAPS]
     last_save = time.time()
     while time.time() < end:
@@ -140,35 +146,56 @@ def main():
     if races and all(k in started for rc in races for k in keys(rc)):
         wait_to = min(end, max(rc['dl'] for rc in races) + 720)
         while time.time() < wait_to: time.sleep(20)
-    # 結果（締切から10分以上たったレース）
-    for key, s in data['races'].items():
+    stop.set()
+    finish(data, path, hd, lock)
+
+def finish(data, path, hd, lock, publish=False):
+    """結果（締切から10分以上たったレース）を取り、保存してレポートを作る。publish=True なら途中でもリポジトリに上げる（12/16夜：アプリの「今日」の数字を30分ごとに更新）"""
+    with lock: items = list(data['races'].items())
+    for key, s in items:
         if s.get('res') or time.time() < s['dl'] + 600: continue
         try:
             html = sim.get(f"{sim.BASE}/raceresult?rno={s['r']}&jcd={s['jcd']}&hd={hd}")
             res = sim.results(html)
             if res:
-                s['res'] = {t: list(v) for t, v in res.items()}
-                s['pay'] = ext.parse_pay(html)
-                for b in s['bets']:
-                    hit = res.get(b['t'], ('', 0)); b['pay'] = hit[1] if hit[0] == b['k'] else 0
+                with lock:
+                    s['res'] = {t: list(v) for t, v in res.items()}
+                    s['pay'] = ext.parse_pay(html)
+                    for b in s['bets']:
+                        hit = res.get(b['t'], ('', 0)); b['pay'] = hit[1] if hit[0] == b['k'] else 0
         except Exception as e:
             print('result fail', key, e, flush=True)
+    with lock: txt = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
     path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    path.write_text(txt, encoding='utf-8')
+    snap = json.loads(txt)
     try:
-        import report; report.write(path, data)
+        import report; report.write(path, snap)
     except Exception as e:
         print('report fail', e, flush=True)
     try:
-        import report2; report2.write(path, data)   # 12/15：アプリと同じ判定での成績と、ルールごとの効き
+        import report2; report2.write(path, snap)   # 12/15：アプリと同じ判定での成績と、ルールごとの効き
     except Exception as e:
         print('report2 fail', e, flush=True)
     try:
-        import drift; drift.write(path, data)   # 12/16：1分前のズレが締切でも残っているか
+        import drift; drift.write(path, snap)   # 12/16：1分前のズレが締切でも残っているか
     except Exception as e:
         print('drift fail', e, flush=True)
-    done = sum(1 for s in data['races'].values() if s.get('res'))
-    print('saved', len(data['races']), 'races, with results', done, flush=True)
+    done = sum(1 for s in snap['races'].values() if s.get('res'))
+    print('saved', len(snap['races']), 'races, with results', done, flush=True)
+    if publish:
+        import subprocess
+        g = ['git', '-c', 'user.name=ogr-live', '-c', 'user.email=ogr-live@users.noreply.github.com']
+        try:
+            subprocess.run(g + ['add', str(path.parent)], check=True, timeout=60)
+            if subprocess.run(g + ['diff', '--cached', '--quiet']).returncode == 0: return
+            subprocess.run(g + ['commit', '-q', '-m', 'オッズの差 1分前の記録（途中）'], check=True, timeout=60)
+            for _ in range(4):
+                if subprocess.run(g + ['pull', '-q', '--rebase', 'origin', 'odds-app'], timeout=120).returncode == 0 and subprocess.run(g + ['push', '-q', 'origin', 'HEAD:odds-app'], timeout=120).returncode == 0: break
+                time.sleep(10)
+            print('published', flush=True)
+        except Exception as e:
+            print('publish fail', e, flush=True)
 
 if __name__ == '__main__':
     main()
