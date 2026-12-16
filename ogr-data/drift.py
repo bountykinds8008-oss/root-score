@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import report
-SNAPS = ['3', '1', 'h', '0']
+SNAPS = ['3', '1', 'h', 't', '0']
 def syn(L): return 1 / sum(1 / v for v in L)
 def gmap(O):
     ex, qu, tri = O.get('ex') or {}, O.get('qu') or {}, O.get('tri') or {}
@@ -64,7 +64,7 @@ def summary():
         for snap, T in (json.loads(f.read_text()).get('drift') or {}).items():
             for k, x in T.items():
                 y = S.setdefault((snap, k), [0, 0, 0, 0]); y[0] += x['n']; y[1] += x['kept']; y[2] += x['cost']; y[3] += x['back']
-    names = {'3': '3分前', '1': '1分前', 'h': '35秒前', '0': '10秒前'}
+    names = {'3': '3分前', '1': '1分前', 'h': '35秒前（アプリの確定）', 't': '20秒前', '0': '10秒前'}
     for (snap, k), (n, kept, c, b) in sorted(S.items(), key=lambda t: (SNAPS.index(t[0][0]), t[0][1])):
         print(f"{names[snap]} {k}: {n}点 締切でも残った{kept / n * 100:.0f}% 回収率{b / c * 100:.0f}%")
 if __name__ == '__main__':

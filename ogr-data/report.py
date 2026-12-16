@@ -58,7 +58,9 @@ def build(data, snap='3'):
 
 def write(path, data):
     rep = build(data)
-    rep['one'] = build(data, '1')   # 締切1分前に選んだ場合（ボートエッジの判定時刻）
+    rep['one'] = build(data, '1')
+    rep['half'] = build(data, 'h')   # 12/16 v10.11：アプリが確定する締切約32秒前に近い
+    rep['twenty'] = build(data, 't')   # 約20秒前（手で押せる最後）   # 締切1分前に選んだ場合（ボートエッジの判定時刻）
     rep['close'] = build(data, 'c')   # 締切後の確定オッズで選んだ場合（12/14から）
     rep['close'].pop('rows', None)
     out = path.parent / f'rep-{path.stem}.json'

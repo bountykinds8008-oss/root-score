@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.10'
+  const VERSION = '10.11'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -30,6 +30,9 @@
   const SIMPLE = (() => { try { return !!(window.Android && window.Android.mode && window.Android.mode() === 'simple') || /[?&]simple/.test(location.search) } catch (e) { return false } })()
   // ボートエッジは締切1分前に決める（12/13 Taku決定）：30秒ごとに更新し、締切1分36秒前〜で「買う／買わない」を確定して知らせる
   const ALERT_MIN = SIMPLE ? 1.6 : null
+  // 12/16（v10.11、Taku「20秒前なら入力しておいて確認して押すだけならできる」）：1分前は「候補」として出し、締切約32秒前にもう一度オッズを取って「確定」する（約22〜25秒前に出る）
+  //   1分前に見えたズレは締切までに86%が消えていた（12/12・13・15、ogr-data/drift.py）ので、なるべく締切に近いオッズで決める
+  const FINAL_SEC = 32
   if (SIMPLE) { S.win = true; S.early = 3; INTERVAL_SEC = 30 }
 
   // ---------- 読み取り ----------
@@ -461,7 +464,7 @@
   const keyOf = (r) => `${r.jcd}-${r.rno}`
   const st = {
     schedule: [], schedAt: 0, targets: [], manual: [], results: {}, prev: {},
-    status: '読み込み中…', busy: false, nextAt: 0, checking: new Set(),
+    status: '読み込み中…', busy: false, nextAt: 0, checking: new Set(), final: {}, finalBusy: new Set(), handled: {},
   }
   const notified = new Set()
   // ---------- 1日の記録（買った・見送った）と結果 ----------
@@ -727,7 +730,7 @@
         <div class="tkr"><div class="tky ${t.stake > 100 ? 'up' : ''}">${t.stake}円</div><div class="tkc">${a.off[t.id] ? '買わない' : '✓ 買う'}</div></div>
       </div>`).join('')
     return `<div class="ov"><div class="ovc">
-      <div class="ovlv">${lvTag(levelOf(ts))}</div>      ${big ? '<div class="ovbig">大ズレあり</div>' : ''}<div class="ovt">買い目 ${st.alerts.length > 1 ? `<span class="dim">（このあと${st.alerts.length - 1}レース）</span>` : ''}</div>
+      <div class="ovlv">${lvTag(levelOf(ts))}</div>      ${big ? '<div class="ovbig">大ズレあり</div>' : ''}<div class="ovt">${a.final ? '買い目（確定）' : '買い目の候補（締切20秒前ごろに確定）'} ${st.alerts.length > 1 ? `<span class="dim">（このあと${st.alerts.length - 1}レース）</span>` : ''}</div>
       <div class="ovv">${esc(r.venue)} ${r.rno}R</div>
       <div class="ovcd">締切まで <span class="cd" data-dl="${r.dl}">--:--</span></div>
       <div class="tks2">上から順に入れてください。押すと「買わない」に切り替わります</div>
@@ -825,11 +828,11 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
       if (mins > SCAN_TO_MIN) return `<div class="srow wait">${head}<div class="sv dim">締切${SCAN_TO_MIN}分前から判定</div></div>`
       if (!res || !res.gaps) return `<div class="srow wait">${head}<div class="sv dim"><span class="spin"></span>判定中</div></div>`
       const ts = ticketsOf({ gs: hotOf(res) })
-      const fin = mins <= ALERT_MIN
-      if (!ts.length) return `<div class="srow ${fin ? 'no' : 'wait'}">${head}<div class="sv">${fin ? '<b class="nob">買わない</b>' : '<span class="dim">今のところ 買う目なし（締切1分前に決定）</span>'}</div></div>`
+      const fin = !!st.final[k]
+      if (!ts.length) return `<div class="srow ${fin ? 'no' : 'wait'}">${head}<div class="sv">${fin ? '<b class="nob">買わない</b>' : '<span class="dim">今のところ 買う目なし（締切20秒前ごろに確定）</span>'}</div></div>`
       const total = ts.reduce((t, x) => t + x.stake, 0)
       return `<section class="card sbuy ${fin ? 'fin' : ''}">${head}
-        <div class="sst">${fin ? '<b class="yes">買う</b>' : '<b class="pre">買う候補</b>'}${lvTag(levelOf(ts))}<span class="stot">${ts.length}点・${total}円</span></div>
+        <div class="sst">${fin ? '<b class="yes">買う（確定）</b>' : '<b class="pre">買う候補（20秒前ごろに確定）</b>'}${lvTag(levelOf(ts))}<span class="stot">${ts.length}点・${total}円</span></div>
         ${ts.map((t) => `<div class="stk2"><span class="stt">${nm[t.type] || t.type}</span><span class="stb">${box(t.combo)}</span><b class="sty">${t.stake}円</b></div>`).join('')}
         <button class="btn ghost ssh" data-act="share-race" data-r="${esc(k)}">この買い目を送る</button>
       </section>`
@@ -848,7 +851,7 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
 ${today}
 ${rows || '<section class="card"><div class="muted">本日の残りレースはありません</div><button class="btn primary ssh" data-act="rev">今日の振り返りを見る</button></section>'}
 <button class="btn ghost ssh" data-act="share-app">このアプリを友達に送る</button>
-<div class="note">締切順に並びます。締切1分前に「買う」か「買わない」が決まり、音で知らせます。「買う」に出た目を、書いてある金額で買うだけです。<br>v${VERSION}</div>
+<div class="note">締切順に並びます。締切1分半前に「候補」を出し、締切20秒前ごろに「買う」か「買わない」を確定して、もう一度音で知らせます。「買う」に出た目を、書いてある金額で買うだけです。<br>v${VERSION}</div>
 <div id="ogr-toast" class="toast"></div>${alertHTML()}`
   }
   // ---------- 振り返り（レースが終わった後に、その日の成績とClaudeのひとことを見る。12/14） ----------
@@ -1058,6 +1061,23 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
       e.textContent = `${Math.floor(s / 60)}:${p2(s % 60)}`
       e.className = 'cd' + (s <= 300 ? ' soon' : '')
     })
+    if (SIMPLE) st.schedule.forEach((r) => {   // 締切約32秒前の確定（v10.11）
+      const k = keyOf(r), sec = (r.dl - now) / 1000
+      if (sec > FINAL_SEC || sec < 12 || st.final[k] || st.finalBusy.has(k)) return
+      st.finalBusy.add(k)
+      checkOne(r).then((res) => {
+        st.final[k] = Date.now(); st.finalBusy.delete(k)
+        const hot = res && res.gaps ? hotOf(res) : []
+        const a = st.alerts.find((y) => keyOf(y.r) === k)
+        if (a) {
+          if (hot.length) { a.gs = hot; a.boats = res.boats; a.final = true; logAlert(a, null); ring() }
+          else { st.alerts = st.alerts.filter((y) => y !== a); beep(); toast(`${r.venue}${r.rno}R は「買わない」に変わりました`) }
+        } else if (hot.length && S.win && !(st.handled[k] && hot.every((g) => st.handled[k].includes(g.type + g.combo)))) {   // 候補の時に押したあと、確定で目が増えた・変わった時だけもう一度出す
+          const b = { r, boats: res.boats, gs: hot, off: {}, final: true }; st.alerts.push(b); st.alerts.sort((p, q) => p.r.dl - q.r.dl); logAlert(b, null); ring()
+        }
+        paint()
+      }).catch(() => { st.finalBusy.delete(k) })
+    })
     const n = document.getElementById('ogr-next')
     if (n && !st.busy) n.textContent = `次の自動更新まで ${Math.max(0, Math.round((st.nextAt - now) / 1000))}秒`
   }
@@ -1079,7 +1099,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     else if (act === 'tk') { const a = st.alerts[0]; if (a) { a.off = a.off || {}; a.off[el.dataset.id] = !a.off[el.dataset.id]; paint() } }
     else if (act === 'early') { S.early = S.early === 3 ? 5 : 3; save(); paint() }
     else if (act === 'win') { S.win = !S.win; save(); paint() }
-    else if (act === 'al-done' || act === 'al-skip') { const a = st.alerts.shift(); if (a) logAlert(a, act === 'al-done'); paint(); if (st.alerts.length) ring() }
+    else if (act === 'al-done' || act === 'al-skip') { const a = st.alerts.shift(); if (a) { logAlert(a, act === 'al-done'); st.handled[keyOf(a.r)] = a.gs.map((g) => g.type + g.combo) } paint(); if (st.alerts.length) ring() }
     else if (act === 'day') { st.view = 'day'; st.dayKey = el.dataset.d || hd; window.scrollTo(0, 0); paint(); loadRep(st.dayKey); const d = LOG[st.dayKey]; if (d && await fillResults(d, st.dayKey)) paint() }
     else if (act === 'rev') { st.view = 'rev'; st.dayKey = el.dataset.d || hd; window.scrollTo(0, 0); paint() }
     else if (act === 'main') { st.view = 'main'; paint() }
