@@ -77,10 +77,13 @@ def parse(post):
             ok = pub < dt.datetime(day.year, day.month, day.day, *p['dl'], tzinfo=pub.tzinfo)
         else:
             ok = pub.date() < day or (pub.date() == day and pub.hour < 8)
-        if not ok: continue
+        nd = False
+        if not ok:
+            if pub.date() != day: continue
+            nd = True   # 当日8時以降に読んだ、締切の書いていない予想：本番記録の締切時刻と比べて score.py で決める
         for typ, cs in p['t'].items():
             if len(cs) > 60: continue   # 「全」だらけなど、予想と言えないほど多い目は除く
-            out.append({'who': f"{post['src']}/{post['id']}", 'day': day.strftime('%Y%m%d'), 'jcd': v, 'r': r, 'type': typ, 'combos': sorted(cs), 'pub': post['pub'], 'seen': pub.isoformat(), 'link': post['link']})
+            out.append({'who': f"{post['src']}/{post['id']}", 'day': day.strftime('%Y%m%d'), 'jcd': v, 'r': r, 'type': typ, 'combos': sorted(cs), 'pub': post['pub'], 'seen': pub.isoformat(), 'needdl': nd, 'link': post['link']})
     return out
 def all_picks():
     P = []
@@ -90,7 +93,7 @@ def all_picks():
     # 同じ人・同じレース・同じ券種は1つにまとめる（あとから出した分も締切前なら足す）
     M = {}
     for p in P:
-        k = (p['who'], p['day'], p['jcd'], p['r'], p['type'])
+        k = (p['who'], p['day'], p['jcd'], p['r'], p['type'], p['needdl'])
         if k in M: M[k]['combos'] = sorted(set(M[k]['combos']) | set(p['combos']))
         else: M[k] = p
     return list(M.values())

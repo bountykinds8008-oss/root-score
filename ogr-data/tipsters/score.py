@@ -40,6 +40,9 @@ def main():
     for p in picks:
         d = live(p['day']); s = d and d['races'].get(f"{p['jcd']}-{p['r']}@c")
         ed = edge(p['day'], p['jcd'], p['r']) if d else set()
+        if p.get('needdl'):   # 締切の書いていない当日の予想は、こちらが読んだ時刻が本当の締切の1分以上前のときだけ
+            s1 = d and (d['races'].get(f"{p['jcd']}-{p['r']}@1") or s)
+            if not s1 or dt.datetime.fromisoformat(p['seen']).timestamp() > s1['dl'] - 60: continue
         if p['day'] == today:
             todays.append({**p, 'edge': sorted(c for c in p['combos'] if (p['type'], c) in ed)})
         if not s or not s.get('res') or p['type'] not in s['res']: continue
