@@ -1,31 +1,27 @@
-# レースの格（A1の人数で代用：4人以上＝SG・G1級）と女子戦（6人とも女子）で、ズレの出方と回収率を比べる
-import json
+# 開催の種類（SG・G1級・女子戦・ルーキー・一般）を公式成績（K）の開催名から決める（12/16夜、タクゾーさん「人気の開催はズレが締切で消える」）
+import re, glob
 from pathlib import Path
-from collections import defaultdict
-import fan
-SEX = {}
-for fn in ['official/fan/fan2604.txt', 'official/fan/fan2610.txt']:
-    for x in fan.load(fn): SEX[x['toban']] = x['sex']
-for name, lo, hi in [('11〜12月', '20261110', '20261210'), ('10〜11月', '20261010', '20261109')]:
-    S = defaultdict(lambda: [0, 0, 0, 0, 0])
-    for f in sorted(Path('raw').glob('*.json')):
-        if not lo <= f.stem <= hi: continue
-        for r in json.loads(f.read_text())['races']:
-            if not r.get('b') or not r.get('ex') or not r.get('t') or not r['res'].get('2連単'): continue
-            ex, tri, B, T, w2 = r['ex'], r['tri'], r['b'], r['t'], r['res']['2連単']
-            if not all(x in B for x in '123456'): continue
-            na1 = sum(B[b]['c'] == 'A1' for b in '123456')
-            women = all(SEX.get(T.get(b)) == 2 for b in '123456')
-            k = '女子戦（6人とも女子）' if women else 'A1が4人以上（SG・G1級）' if na1 >= 4 else 'A1が2〜3人' if na1 >= 2 else 'A1が0〜1人（一般戦）'
-            x = S[k]; x[0] += 1
-            n = 0
-            for pair, eo in ex.items():
-                a, bb = pair.split('-'); legs = [tri.get(f'{a}-{bb}-{y}') for y in '123456' if y not in (a, bb)]
-                if None in legs or eo > 150: continue
-                g = eo * sum(1 / o for o in legs)
-                if g < 1.5 or g >= 3 or a == '6' or bb == '1' or B[a]['c'] == 'B2': continue
-                n += 1; x[2] += 100; x[3] += w2[1] if w2[0] == pair else 0; x[4] += w2[0] == pair
-            x[1] += n > 0
-    print(name)
-    for k, (races, withgap, c, b, h) in sorted(S.items()):
-        print(f'  {k}: {races}レース ズレのあるレース{withgap/races*100:.0f}% ／ ズレ目 {c//100}点 的中{h} 回収率{b/max(c,1)*100:.0f}%')
+D = r'[０-９0-9]+'
+SG = re.compile(rf'^第{D}回(ボートレース(クラシック|オールスター|メモリアル|ダービー)|グランプリ|グランドチャンピオン|オーシャンカップ|チャレンジカップ|ＳＧ)')
+G1 = re.compile(r'開設.*周年記念|地区選手権|ダイヤモンドカップ|ＢＢＣトーナメント|ヤングダービー|レディースチャンピオン|マスターズチャンピオン|クイーンズクライマックス|高松宮記念|レディースオールスター|全日本王者決定戦|競艇王チャレンジカップ|京極賞|赤城雷神杯|太閤賞|鳳凰賞|海の王者決定戦|全日本覇者決定戦|中国地区|四国地区|九州地区|近畿地区|関東地区|東海地区')
+W = re.compile(r'レディース|ヴィーナス|クイーン|女子|プリンセス')
+def kind(title):
+    t = title.strip()
+    if SG.search(t): return 'SG'
+    if G1.search(t) and not re.search(r'ウィンボ|ボートピア|オラレ|ＢＴＳ|エディウィン|ミニボ|チケットショップ|ペラボ|外向', t): return 'G1級'
+    if W.search(t) and '男女' not in t: return '女子戦'
+    if 'ルーキー' in t: return 'ルーキー'
+    return '一般'
+def table(kdir=Path(__file__).resolve().parent / 'official/K'):
+    out = {}
+    for f in sorted(Path(kdir).glob('K*.txt')):
+        d = '20' + f.stem[1:]; j = None; L = f.read_text(encoding='utf-8').splitlines()
+        for i, l in enumerate(L):
+            m = re.match(r'^(\d\d)KBGN', l)
+            if m: j = m.group(1)
+            if '＊＊＊　競走成績　＊＊＊' in l and j: out[(d, j)] = (kind(L[i + 2]), L[i + 2].strip())
+    return out
+if __name__ == '__main__':
+    import collections
+    T = table(); print(collections.Counter(k for k, t in T.values()))
+    for k in ('SG', 'G1級', '女子戦'): print(k, sorted({t for kk, t in T.values() if kk == k})[:12])

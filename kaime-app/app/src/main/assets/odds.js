@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.12'
+  const VERSION = '10.13'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -501,6 +501,14 @@
     //   +200円で利益 +244,900円（6/6ヶ月）／+227,880円（7/9ヶ月）（ogr-data/level5.py）
     // 12/15夜（Takuさんの案）：レベル5は2連単・2連複を全部1,000円に。1,000円で利益 +863,040円（7/10〜12/10、6/6ヶ月）／+736,440円（2025/11〜2026/7、7/9ヶ月）（ogr-data/level5b.py）
     if (levelOf(out) === 5) out.forEach((t) => { if (t.type !== '3連単' && !(t.g && (t.g.why === 'fixed' || t.g.why === 'mix'))) { t.stake = 1000; t.lv5Up = true } })
+    // 12/16夜 v10.13（タクゾーさん）：土台の目が次の条件に当てはまれば、1つにつき+100円（5年分の5期間すべてで利益が増えた）
+    //   1〜4R +1,875,280円／ズレ+100%以上 +724,800円／2連単50倍以下 +822,740円／2着1号艇の2連単 +146,350円（ogr-data/BASE.md 12/16夜）
+    out.forEach((t) => {
+      if (!t.g || t.g.why === 'fixed' || t.type === '3連単') return
+      const mix = t.g.why === 'mix'
+      const up = (a.r && +a.r.rno <= 4) + (!mix && t.g.ratio >= 2) + (t.type === '2連単' && t.odds <= 50) + (t.type === '2連単' && t.combo.split('-')[1] === '1')
+      if (up) { t.stake += 100 * up; t.condUp = up }
+    })
     return out
   }
   function logAlert(a, bought) {
@@ -537,7 +545,9 @@
   async function fillResults(day, dhd) {
     const need = [...new Set(day.filter((x) => !x.res && x.dl < Date.now() - 8 * 60e3).map((x) => `${x.jcd}|${x.rno}`))]
     if (!need.length) return false
-    await pool(need, 2, async (k) => {
+    // 12/16夜：「今日の結果」が重い（レースごとに結果ページを取るので、全部そろうまで画面が変わらなかった）→ 4本ずつ取り、3レースごとに画面を更新
+    let done = 0; st.resProg = `結果を取得中 0/${need.length}`; paint()
+    await pool(need, 4, async (k) => {
       const [jcd, rno] = k.split('|')
       try {
         const html = await get(`${BASE}/raceresult?rno=${rno}&jcd=${jcd}&hd=${dhd}`)
@@ -545,8 +555,10 @@
         const stop = /レース中止|返還/.test(html) && !res
         if (res || stop) day.filter((x) => `${x.jcd}|${x.rno}` === k).forEach((x) => { x.res = res || { stop: 1 } })
       } catch (e) {}
+      done++; st.resProg = done < need.length ? `結果を取得中 ${done}/${need.length}` : ''
+      if (done % 3 === 0) paint()
     })
-    saveLog(); return true
+    st.resProg = ''; saveLog(); return true
   }
   const payOf = (x) => {
     if (!x.res) return 0
@@ -797,6 +809,7 @@
     return `
 <header><div><h1>${k === hd ? '今日' : lbl(k)}の結果</h1><div class="brand">DAILY REPORT</div></div><div><button class="btn primary" data-act="main">◀ 戻る</button></div></header>
 <div class="row">${days.slice(0, 14).map((d) => `<button class="chip ${d === k ? 'on' : ''}" data-act="day" data-d="${d}">${d === hd ? '今日' : lbl(d)}</button>`).join('') || ''}</div>
+${st.resProg ? `<div class="stat"><span><span class="spin"></span>${esc(st.resProg)}</span></div>` : ''}
 ${repHTML(k)}
 ${sumCard('買った分（自分で「買った」を押した分）', bought, true)}
 <div class="two">${sumCard('基本（2連単）', bought.filter((x) => x.part === '基本'))}${sumCard('2連複', bought.filter((x) => x.part === '2連複'))}${sumCard('試験中（上乗せ・大口ズレ・単勝・複勝・拡連複）', bought.filter((x) => x.part !== '基本' && x.part !== '2連複'))}</div>
@@ -829,7 +842,7 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
       const head = `<div class="sh"><span class="venue">${esc(r.venue)}</span> <span class="rno">${r.rno}R</span><span class="dim">締切 ${r.deadline}</span><span class="cd" data-dl="${r.dl}">--:--</span></div>`
       if (mins > SCAN_TO_MIN) return `<div class="srow wait">${head}<div class="sv dim">締切${SCAN_TO_MIN}分前から判定</div></div>`
       if (!res || !res.gaps) return `<div class="srow wait">${head}<div class="sv dim"><span class="spin"></span>判定中</div></div>`
-      const ts = ticketsOf({ gs: hotOf(res) })
+      const ts = ticketsOf({ gs: hotOf(res), r })
       const fin = !!st.final[k]
       if (!ts.length) return `<div class="srow ${fin ? 'no' : 'wait'}">${head}<div class="sv">${fin ? '<b class="nob">買わない</b>' : '<span class="dim">今のところ 買う目なし（締切20秒前ごろに確定）</span>'}</div></div>`
       const total = ts.reduce((t, x) => t + x.stake, 0)
@@ -1113,7 +1126,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
       share('エッジオンザボート（競艇アプリ・Android用）\nリンクを押すとChromeでダウンロードが始まります → 終わったら開いてインストール\n途中で「この提供元を許可」と出たらオンにして戻ってください\nhttps://github.com/bountykinds8008-oss/root-score/releases/download/boat-edge/BoatEdge.apk?openExternalBrowser=1')
     } else if (act === 'share-race') {
       const r = findRace(el.dataset.r); const res = r && st.results[el.dataset.r]
-      const ts = res && res.gaps ? ticketsOf({ gs: hotOf(res) }) : []
+      const ts = res && res.gaps ? ticketsOf({ gs: hotOf(res), r }) : []
       if (r && ts.length) {
         const tot = ts.reduce((a, x) => a + x.stake, 0)
         share(`【エッジオンザボート】${r.venue} ${r.rno}R（締切 ${r.deadline}）${levelOf(ts) ? ` レベル${levelOf(ts)}` : ''}\n` + ts.map((t) => `${t.type} ${t.combo.replace(/-/g, '→')}  ${t.stake}円`).join('\n') + `\n${ts.length}点・合計${tot}円`)

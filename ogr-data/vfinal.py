@@ -156,6 +156,6 @@ def runv(v):
             if t['type'] == '複勝': continue
             M[s['_d'][:6]][0] += t['stake']; M[s['_d'][:6]][1] += t['pay'] * t['stake'] // 100
     return M
-A0 = runv(10); A1 = runv(11); c0, b0 = tot(A0); c1, b1 = tot(A1); mons = sorted(A0)
+A0 = runv(11); A1 = runv(12); c0, b0 = tot(A0); c1, b1 = tot(A1); mons = sorted(A0)
 up = sum(1 for m in mons if A1[m][1] - A1[m][0] > A0[m][1] - A0[m][0])
-print(f'v10.11 利益{b0-c0:+,} 回収率{b0/c0*100:.1f}% 買い{c0:,} → v10.12 利益{b1-c1:+,} 回収率{b1/c1*100:.1f}% 買い{c1:,} 差{(b1-c1)-(b0-c0):+,} 増えた月{up}/{len(mons)}')
+print(f'v10.12 利益{b0-c0:+,} 回収率{b0/c0*100:.1f}% 買い{c0:,} → v10.13 利益{b1-c1:+,} 回収率{b1/c1*100:.1f}% 買い{c1:,} 差{(b1-c1)-(b0-c0):+,} 増えた月{up}/{len(mons)}')
