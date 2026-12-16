@@ -75,7 +75,8 @@ def main():
     rows.sort(key=lambda x: (not x['judged'], -x['roi']))
     (ROOT / 'ranking.json').write_text(json.dumps({'made': dt.datetime.now().isoformat(timespec='seconds'), 'min_pts': MIN_PTS, 'rows': rows},
                                                   ensure_ascii=False, indent=1), encoding='utf-8')
-    top = {r['who'] for r in rows if r['judged'] and r['roi'] > 100}
+    LINE = 107   # 12/17 タクゾーさん：載せるのは107%以上だけ（100%前後はブレで負ける）
+    top = {r['who'] for r in rows if r['judged'] and r['roi'] >= LINE}
     for t in todays: t['top'] = t['who'] in top
     (ROOT / 'today.json').write_text(json.dumps({'day': today, 'picks': todays}, ensure_ascii=False, indent=1), encoding='utf-8')
     print('人', len(rows), '今日の予想', len(todays), 'エッジと重なり', sum(1 for t in todays if t['edge']))

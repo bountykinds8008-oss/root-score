@@ -127,5 +127,6 @@ for who, w in W.items():
                 'y1': per(w, 365), 'y2': per(w, 730),
                 'edge': {'pts': w['edge'][0], 'roi': round(w['edge'][1] / w['edge'][0], 1) if w['edge'][0] else None, 'hits': w['edge'][2]}})
 out.sort(key=lambda x: (x['y2']['pts'] < 300, -(x['y2']['roi'] or 0)))   # 直近2年で300点以上の人を、直近2年の回収率の順に
+out = [x for x in out if x['y2']['pts'] >= 300 and (x['y2']['roi'] or 0) >= 107]   # 12/17 タクゾーさん：直近2年300点以上で107%以上の人だけ載せる
 (ROOT / 'ranking5.json').write_text(json.dumps({'made': dt.datetime.now(JST).isoformat(timespec='seconds'), 'rows': out}, ensure_ascii=False, indent=1), encoding='utf-8')
 for x in out: print(x['who'], '2年', x['y2'], '1年', x['y1'], '全', x['pts'], '点', x['roi'], '%', '実際÷見込み', x['act_exp'], 'エッジ重なり', x['edge'], x['first'], '〜', x['last'])
