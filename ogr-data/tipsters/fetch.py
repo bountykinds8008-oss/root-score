@@ -8,6 +8,9 @@ ROOT = Path(__file__).resolve().parent
 JST = dt.timezone(dt.timedelta(hours=9))
 UA = 'Mozilla/5.0 (compatible; boatrace-tipster-score/1.0; personal research, low frequency)'
 SRC = json.loads((ROOT / 'sources.json').read_text(encoding='utf-8'))
+if (ROOT / 'sources_more.json').exists():   # 12/17：検索で増やした予想家（discover.py）
+    _m = json.loads((ROOT / 'sources_more.json').read_text(encoding='utf-8'))
+    for _k in ('note', 'ameblo'): SRC[_k] = SRC[_k] + [i for i in _m.get(_k, []) if i not in SRC[_k]]
 def get(url):
     req = urllib.request.Request(url, headers={'User-Agent': UA})
     with urllib.request.urlopen(req, timeout=30) as r: return r.read().decode('utf-8', 'replace')
@@ -42,7 +45,7 @@ for kind, ids in (('note', SRC['note']), ('ameblo', SRC['ameblo'])):
                 with out.open('a', encoding='utf-8') as fo: fo.write(json.dumps(rec, ensure_ascii=False) + '\n')
         except Exception as e:
             fails.append(f'{kind}/{i}: {e}')
-        time.sleep(2)
+        time.sleep(1)
 # 記事のページも読む（RSSの本文は途中で切れていることが多い。無料で見られる部分の買い目を取るため）。まだ読んでいない投稿だけ、新しい順に1回に最大150件
 # 読んだ時刻を page_got に残す（記事はあとから書き足されることがあるので、採点は「締切前に読めた中身」だけ使う）
 def page_text(h):

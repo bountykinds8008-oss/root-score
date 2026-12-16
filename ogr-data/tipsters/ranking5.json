@@ -1,0 +1,47 @@
+{
+ "made": "2026-12-17T05:08:54+09:00",
+ "rows": [
+  {
+   "who": "note/haru9632",
+   "days": 1,
+   "first": "20261212",
+   "last": "20261212",
+   "pts": 16,
+   "roi": 221.2,
+   "hits": 1,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 16,
+     "roi": 221.2
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "ameblo/kyoutei-hitoritabi",
+   "days": 103,
+   "first": "20260823",
+   "last": "20261214",
+   "pts": 3276,
+   "roi": 78.5,
+   "hits": 788,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 3276,
+     "roi": 78.5
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  }
+ ]
+}

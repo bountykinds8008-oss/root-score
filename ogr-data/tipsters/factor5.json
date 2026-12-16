@@ -1,0 +1,38 @@
+[
+ {
+  "who": "note/haru9632",
+  "pts": 16,
+  "roi": 221.2,
+  "odds_pts": 0,
+  "roi_odds": null,
+  "base_roi": null,
+  "edge": {
+   "pts": 0,
+   "roi": null
+  },
+  "not_edge": {
+   "pts": 0,
+   "roi": null
+  },
+  "head1": 75,
+  "cells": []
+ },
+ {
+  "who": "ameblo/kyoutei-hitoritabi",
+  "pts": 3276,
+  "roi": 78.5,
+  "odds_pts": 0,
+  "roi_odds": null,
+  "base_roi": null,
+  "edge": {
+   "pts": 0,
+   "roi": null
+  },
+  "not_edge": {
+   "pts": 0,
+   "roi": null
+  },
+  "head1": 64,
+  "cells": []
+ }
+]
