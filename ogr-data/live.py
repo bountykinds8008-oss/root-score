@@ -119,8 +119,12 @@ def main():
             print('snap fail', key, e, flush=True)
     started = set(data['races'])
     keys = lambda rc: [f"{rc['jcd']}-{rc['r']}@{n}" for n, _, _ in SNAPS]
+    last_save = time.time()
     while time.time() < end:
         t = time.time()
+        if t - last_save >= 600:   # 12/16：10分ごとに途中まで保存（時間切れで止められても、その区間の記録が消えないように）
+            with lock: txt = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
+            path.parent.mkdir(exist_ok=True); path.write_text(txt, encoding='utf-8'); last_save = t
         for rc in races:
             for n, a, b in SNAPS:
                 key = f"{rc['jcd']}-{rc['r']}@{n}"
