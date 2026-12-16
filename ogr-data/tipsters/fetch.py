@@ -50,7 +50,9 @@ def page_text(h):
     m = re.search(r'(?s)<article[^>]*>(.*?)</article>', h)
     return text(m.group(1) if m else h)[:15000]
 done = 0
+lim = (dt.datetime.now(JST) - dt.timedelta(days=1)).strftime('%Y%m%d')   # 12/17：採点に使えるのは前の日と今日の投稿だけなので、それより古いページは読まない
 for f in sorted((ROOT / 'posts').glob('*.jsonl'), reverse=True):
+    if f.stem < lim: continue
     L = [json.loads(l) for l in f.read_text(encoding='utf-8').splitlines() if l.strip()]
     ch = False
     for x in L:
