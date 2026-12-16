@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.18'
+  const VERSION = '10.19'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -22,7 +22,7 @@
   }
 
   // ---------- 設定（端末に保存） ----------
-  const DEF = { th: 1.5, type: 'all', sound: true, cap: true, win: true, early: 3, mult: 1 }
+  const DEF = { th: 1.5, type: 'all', sound: true, cap: true, win: true, early: 3, mult: 1, budget: 0 }
   let S = { ...DEF }
   try { S = { ...DEF, ...JSON.parse(localStorage.getItem('ogr_settings') || '{}') } } catch (e) {}
   const save = () => { try { localStorage.setItem('ogr_settings', JSON.stringify(S)) } catch (e) {} }
@@ -519,6 +519,16 @@
     })
     // 12/16夜（タクゾーさん「点数が少ない分、100円じゃなく1,000円にすりゃいい」）：金額の倍率（×1・×3・×5・×10）。回収率は変わらず、利益が倍率分になる
     const M = +(S.mult || 1); if (M > 1) out.forEach((t) => { t.stake *= M })
+    // 12/16夜（タクゾーさん「1日1万・2万使うなら、エッジのどこに張るか。長い目で回収率の高いところに集め続ける」）：1日の予算を選ぶと、ランクで金額を決める
+    //   S＝2連単でズレ+100%以上か、計算が頭を1.05倍以上に上げた目（5年分 約130%・1日約11点）、A＝2連単ズレ+70%以上・2連複ズレ+100%以上（約129%・約12点）、B＝それ以外（約110%）は買わない
+    //   予算1万円で S 700円・A 200円 → 5年分（締切オッズ）で回収率129.4%・1日平均 約+2,900円（負ける日は約6割）
+    const BUD = +(S.budget || 0)
+    if (BUD > 0) {
+      const tierOf = (t) => { const g = t.g || {}; if (t.type === '2連単' && ((g.edge || 0) >= 1.05 || g.ratio >= 2)) return 'S'; if ((t.type === '2連単' && g.ratio >= 1.7) || (t.type === '2連複' && g.why !== 'mix' && g.ratio >= 2)) return 'A'; return 'B' }
+      const keep = out.filter((t) => tierOf(t) !== 'B')
+      keep.forEach((t) => { t.tier = tierOf(t); t.stake = Math.max(100, Math.round(BUD * (t.tier === 'S' ? 0.07 : 0.02) / 100) * 100) })
+      return keep
+    }
     return out
   }
   function logAlert(a, bought) {
@@ -864,7 +874,7 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
           if (!fin && t.odds && st.cand[ck] == null) st.cand[ck] = t.odds
           const c0 = st.cand[ck], ch = fin && c0 && t.odds ? Math.round((t.odds / c0 - 1) * 100) : null
           const od = t.odds ? `<span class="sod">${f1(t.odds)}倍${ch != null && ch !== 0 ? `<i class="${ch < 0 ? 'dn' : 'up'}">${ch < 0 ? '▼' : '▲'}${Math.abs(ch)}%</i>` : ''}</span>` : ''
-          return `<div class="stk2"><span class="stt">${nm[t.type] || t.type}</span><span class="stb">${box(t.combo)}</span>${od}<b class="sty">${t.stake}円</b></div>`
+          return `<div class="stk2"><span class="stt">${t.tier ? `<b class="tier t${t.tier}">${t.tier}</b>` : ''}${nm[t.type] || t.type}</span><span class="stb">${box(t.combo)}</span>${od}<b class="sty">${t.stake}円</b></div>`
         }).join('')}
         ${fin ? '<div class="sm dim">倍率は確定の時点のもの。払戻は締切後の倍率で、ズレ目は締切までにさらに下がりやすい（▼＝候補の時より下がった）</div>' : ''}
         <button class="btn ghost ssh" data-act="share-race" data-r="${esc(k)}">この買い目を送る</button>
@@ -881,7 +891,8 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
   <div><button class="btn tbh" data-act="rev">振り返り</button>${hasTB() ? '<button class="btn tbh" data-act="tb">テレボート</button>' : ''}<button class="btn primary" data-act="refresh"${st.busy ? ' disabled' : ''}>${st.busy ? '<span class="spin"></span>更新中' : '更新'}</button></div>
 </header>
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${Math.max(0, Math.round((st.nextAt - now) / 1000))}秒`}</span></div>
-<div class="row" style="margin:6px 2px"><span class="dim sm" style="margin-right:6px">金額</span>${[1, 3, 5, 10].map((m) => `<button class="chip ${(+S.mult || 1) === m ? 'on' : ''}" data-act="mult" data-v="${m}">×${m}</button>`).join('')}</div>
+<div class="row" style="margin:6px 2px"><span class="dim sm" style="margin-right:6px">1日の予算</span>${[0, 10000, 20000, 30000, 50000].map((m) => `<button class="chip ${(+S.budget || 0) === m ? 'on' : ''}" data-act="budget" data-v="${m}">${m ? (m / 10000) + '万円' : 'なし'}</button>`).join('')}</div>
+${+S.budget ? `<div class="sm dim" style="margin:0 2px 6px">回収率の高いS・Aの目だけ（S ${Math.round(S.budget * 0.07)}円・A ${Math.round(S.budget * 0.02)}円）。それ以外は買わない</div>` : `<div class="row" style="margin:6px 2px"><span class="dim sm" style="margin-right:6px">金額</span>${[1, 3, 5, 10].map((m) => `<button class="chip ${(+S.mult || 1) === m ? 'on' : ''}" data-act="mult" data-v="${m}">×${m}</button>`).join('')}</div>`}
 ${today}
 ${rows || '<section class="card"><div class="muted">本日の残りレースはありません</div><button class="btn primary ssh" data-act="rev">今日の振り返りを見る</button></section>'}
 <button class="btn ghost ssh" data-act="share-app">このアプリを友達に送る</button>
@@ -1045,7 +1056,7 @@ ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}�
 .sh{display:flex;gap:8px;align-items:baseline}.sh .cd{margin-left:auto}.sv{margin-top:4px;font-size:15px}
 .nob{color:#ff7a7a;font-size:18px}.sbuy{border:2px solid rgba(255,200,80,.5)}.sbuy.fin{border-color:#3ddc97}
 .sst{display:flex;align-items:center;gap:8px;margin:6px 0}.yes{font-size:22px;color:#3ddc97}.pre{font-size:18px;color:#ffc850}.stot{margin-left:auto;font-weight:800}.ssh{width:100%;margin-top:8px}.cnote p{margin:6px 0;line-height:1.6}.tg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center;margin:6px 0}.tg3 div{display:flex;flex-direction:column}.tg3 b{font-size:22px}.tg3 i{font-style:normal;font-size:12px}
-.stk2{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.07)}.sod{font-size:15px;color:#e8edf2;font-weight:700}.sod i{font-style:normal;font-size:12px;margin-left:4px}.sod i.dn{color:#ff8a8a}.sod i.up{color:#7aa7ff}.stt{width:52px;color:var(--dim);font-size:13px}.stb{font-size:20px}.sty{margin-left:auto;font-size:20px;color:#3ddc97}
+.stk2{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.07)}.tier{display:inline-block;font-size:11px;padding:0 4px;border-radius:4px;margin-right:3px;color:#000}.tier.tS{background:#f5c542}.tier.tA{background:#9fd3ff}.sod{font-size:15px;color:#e8edf2;font-weight:700}.sod i{font-style:normal;font-size:12px;margin-left:4px}.sod i.dn{color:#ff8a8a}.sod i.up{color:#7aa7ff}.stt{width:52px;color:var(--dim);font-size:13px}.stb{font-size:20px}.sty{margin-left:auto;font-size:20px;color:#3ddc97}
 :root{--bg:#0b0f14;--card:#141a22;--card2:#19212b;--line:#232c38;--ink:#e8edf2;--dim:#8a97a6;--hit:#3ddc97;--hitbg:rgba(61,220,151,.11);--warn:#ffb547;--cold:#7aa7ff;--coldbg:rgba(122,167,255,.09)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg)!important;color:var(--ink);font:15px/1.5 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
@@ -1215,6 +1226,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     else if (act === 'flip') { const d = LOG[st.dayKey] || []; const x = d.find((y) => y.id === el.dataset.id); if (x) { x.buy = !x.buy; saveLog(); paint() } }
     else if (act === 'refresh') { run(true) }
     else if (act === 'mult') { S.mult = +el.dataset.v || 1; save(); paint() }
+    else if (act === 'budget') { S.budget = +el.dataset.v || 0; save(); paint() }
     else if (act === 'share-app') {
       share(`ボートレースの「オッズの差」を自動で見つけるアプリです（Android用）。\n2連単・2連複・3連複が、細かく分けて買うより得な買い目を締切前に知らせてくれます。\nダウンロード：${SHARE_URL}`)
     } else if (act === 'share-app') {

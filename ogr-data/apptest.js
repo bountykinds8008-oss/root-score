@@ -45,14 +45,22 @@ const RACES = JSON.parse(fs.readFileSync(path.join(__dirname, 'apptest_races.jso
       const ten = T.ticketsOf({ gs: T.hotOf(st.results[k5]), r: st.schedule[2] }).map((t) => t.stake)
       const multOk = !b10 || (one.length > 0 && one.every((v, i) => ten[i] === v * 10))
       const b1 = document.querySelector('[data-act="mult"][data-v="1"]'); if (b1) b1.click()
+      // 1日の予算（1万円）：S・Aだけ、S 700円・A 200円になるか
+      const bb = document.querySelector('[data-act="budget"][data-v="10000"]'); let budOk = true
+      if (bb) {
+        bb.click()
+        const all = st.schedule.flatMap((r) => T.ticketsOf({ gs: T.hotOf(st.results[T.keyOf(r)]), r }))
+        budOk = all.length > 0 && all.every((t) => (t.tier === 'S' && t.stake === 700) || (t.tier === 'A' && t.stake === 200))
+        document.querySelector('[data-act="budget"][data-v="0"]').click()
+      }
       const txt = document.body.innerText
       const plans = RACES.map((x) => T.inoutPlan({ exacta: x.ex, trifecta: x.tri, trio: x.trio })).filter((p) => p && p.list)
       const tickets = st.schedule.map((r) => T.ticketsOf({ gs: T.hotOf(st.results[T.keyOf(r)]), r })).filter((t) => t.length)
-      return { multOk, down: (txt.match(/▼\d+%/g) || []).length, ioShown: (txt.match(/買う候補|買う（確定）/g) || []).length, buy: (txt.match(/買う/g) || []).length, len: txt.length, plans: plans.length, tickets: tickets.length, stakes: tickets.flat().map((t) => t.stake), ver: (txt.match(/v\d+\.\d+/) || [''])[0] }
+      return { budOk, multOk, down: (txt.match(/▼\d+%/g) || []).length, ioShown: (txt.match(/買う候補|買う（確定）/g) || []).length, buy: (txt.match(/買う/g) || []).length, len: txt.length, plans: plans.length, tickets: tickets.length, stakes: tickets.flat().map((t) => t.stake), ver: (txt.match(/v\d+\.\d+/) || [''])[0] }
     }, RACES)
     await page.screenshot({ path: path.join(process.env.APPTEST_OUT || '/tmp', `apptest-${mode}.png`) })
-    const ok = !errs.length && r.len > 200 && (mode === 'full' || r.buy > 0) && (mode !== 'inout' || (r.plans > 0 && r.ioShown > 0)) && (mode !== 'simple' || (r.tickets > 0 && r.down > 0 && r.multOk)) && r.stakes.every((s) => s >= 100 && s % 100 === 0)
-    console.log(`${ok ? 'OK ' : 'NG '} ${mode}: 画面の「買う」${r.buy}・買い目のあるレース${r.tickets}・インもアウトもの買いレース${r.plans}・▼${r.down}・倍率${r.multOk}・${r.ver}${errs.length ? '・エラー: ' + errs.slice(0, 3).join(' / ') : ''}`)
+    const ok = !errs.length && r.len > 200 && (mode === 'full' || r.buy > 0) && (mode !== 'inout' || (r.plans > 0 && r.ioShown > 0)) && (mode !== 'simple' || (r.tickets > 0 && r.down > 0 && r.multOk && r.budOk)) && r.stakes.every((s) => s >= 100 && s % 100 === 0)
+    console.log(`${ok ? 'OK ' : 'NG '} ${mode}: 画面の「買う」${r.buy}・買い目のあるレース${r.tickets}・インもアウトもの買いレース${r.plans}・▼${r.down}・倍率${r.multOk}・予算${r.budOk}・${r.ver}${errs.length ? '・エラー: ' + errs.slice(0, 3).join(' / ') : ''}`)
     if (!ok) bad++
     await page.close()
   }
