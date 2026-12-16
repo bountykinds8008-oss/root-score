@@ -108,6 +108,7 @@ for p in P:
                      (R['edge'].get((p['type'], c)) if R else None), (R['g'].get(c) if R else None), R is not None))
 print('目', len(rows), '除いた', dict(drop), flush=True)
 pickle.dump(rows, open(CACHE / 'picks5.pkl', 'wb'))
+pickle.dump({k: v['edge'] for k, v in RACE.items()}, open(CACHE / 'edge5.pkl', 'wb'))   # レースごとのエッジの買い目（v10.22、金額つき）
 W = defaultdict(lambda: {'d': set(), 'pts': 0, 'back': 0, 'hits': 0, 'exp': 0.0, 'eh': 0, 'edge': [0, 0, 0], 'y': defaultdict(lambda: [0, 0])})
 NOW = dt.datetime.now(JST).date()
 def per(w, n):   # 直近 n 日の成績（12/17：ランキングは直近1〜2年で決める）

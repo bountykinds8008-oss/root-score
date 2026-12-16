@@ -1,5 +1,5 @@
 {
- "made": "2026-12-17T07:10:29+09:00",
+ "made": "2026-12-17T08:01:51+09:00",
  "rows": [
   {
    "who": "note/major_turtle2862",
@@ -10,7 +10,7 @@
    "pts": 7068,
    "roi": 212.1,
    "hits": 438,
-   "act_exp": null,
+   "act_exp": 1.835,
    "years": {
     "2026": {
      "pts": 7068,
@@ -40,7 +40,7 @@
    "pts": 323,
    "roi": 156.2,
    "hits": 40,
-   "act_exp": null,
+   "act_exp": 2.286,
    "years": {
     "2026": {
      "pts": 323,
@@ -70,7 +70,7 @@
    "pts": 865,
    "roi": 99.5,
    "hits": 27,
-   "act_exp": null,
+   "act_exp": 1.177,
    "years": {
     "2026": {
      "pts": 865,
@@ -100,7 +100,7 @@
    "pts": 478,
    "roi": 98.6,
    "hits": 18,
-   "act_exp": null,
+   "act_exp": 1.088,
    "years": {
     "2026": {
      "pts": 478,
@@ -130,7 +130,7 @@
    "pts": 599,
    "roi": 91.0,
    "hits": 14,
-   "act_exp": null,
+   "act_exp": 1.539,
    "years": {
     "2026": {
      "pts": 599,
@@ -160,7 +160,7 @@
    "pts": 811,
    "roi": 83.0,
    "hits": 30,
-   "act_exp": null,
+   "act_exp": 1.082,
    "years": {
     "2026": {
      "pts": 811,
@@ -190,7 +190,7 @@
    "pts": 1042,
    "roi": 82.5,
    "hits": 29,
-   "act_exp": null,
+   "act_exp": 1.331,
    "years": {
     "2026": {
      "pts": 1042,
@@ -220,7 +220,7 @@
    "pts": 15396,
    "roi": 81.7,
    "hits": 803,
-   "act_exp": null,
+   "act_exp": 1.108,
    "years": {
     "2026": {
      "pts": 15396,
@@ -250,7 +250,7 @@
    "pts": 1257,
    "roi": 78.8,
    "hits": 117,
-   "act_exp": null,
+   "act_exp": 1.139,
    "years": {
     "2026": {
      "pts": 1257,
@@ -280,7 +280,7 @@
    "pts": 39759,
    "roi": 78.6,
    "hits": 3544,
-   "act_exp": null,
+   "act_exp": 1.066,
    "years": {
     "2026": {
      "pts": 39759,
@@ -296,9 +296,9 @@
     "roi": 78.6
    },
    "edge": {
-    "pts": 0,
-    "roi": null,
-    "hits": 0
+    "pts": 37,
+    "roi": 50.3,
+    "hits": 1
    }
   },
   {
@@ -310,7 +310,7 @@
    "pts": 3276,
    "roi": 78.5,
    "hits": 788,
-   "act_exp": null,
+   "act_exp": 1.105,
    "years": {
     "2026": {
      "pts": 3276,
@@ -324,6 +324,36 @@
    "y2": {
     "pts": 3276,
     "roi": 78.5
+   },
+   "edge": {
+    "pts": 3,
+    "roi": 0.0,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/turnmark_master",
+   "cheat": 0,
+   "days": 144,
+   "first": "20260715",
+   "last": "20261215",
+   "pts": 41016,
+   "roi": 77.9,
+   "hits": 2506,
+   "act_exp": 1.077,
+   "years": {
+    "2026": {
+     "pts": 41016,
+     "roi": 77.9
+    }
+   },
+   "y1": {
+    "pts": 41016,
+    "roi": 77.9
+   },
+   "y2": {
+    "pts": 41016,
+    "roi": 77.9
    },
    "edge": {
     "pts": 0,
@@ -340,7 +370,7 @@
    "pts": 872,
    "roi": 77.5,
    "hits": 48,
-   "act_exp": null,
+   "act_exp": 0.905,
    "years": {
     "2026": {
      "pts": 872,
@@ -370,7 +400,7 @@
    "pts": 13425,
    "roi": 76.8,
    "hits": 838,
-   "act_exp": null,
+   "act_exp": 1.076,
    "years": {
     "2026": {
      "pts": 13425,
@@ -400,7 +430,7 @@
    "pts": 1208,
    "roi": 70.8,
    "hits": 65,
-   "act_exp": null,
+   "act_exp": 1.062,
    "years": {
     "2026": {
      "pts": 1208,
@@ -430,7 +460,7 @@
    "pts": 2273,
    "roi": 69.6,
    "hits": 65,
-   "act_exp": null,
+   "act_exp": 1.03,
    "years": {
     "2026": {
      "pts": 2273,
@@ -460,7 +490,7 @@
    "pts": 1266,
    "roi": 68.6,
    "hits": 82,
-   "act_exp": null,
+   "act_exp": 1.085,
    "years": {
     "2026": {
      "pts": 1266,
@@ -490,7 +520,7 @@
    "pts": 442,
    "roi": 57.3,
    "hits": 14,
-   "act_exp": null,
+   "act_exp": 1.054,
    "years": {
     "2026": {
      "pts": 442,
@@ -520,7 +550,7 @@
    "pts": 1609,
    "roi": 51.3,
    "hits": 63,
-   "act_exp": null,
+   "act_exp": 0.842,
    "years": {
     "2026": {
      "pts": 1609,
@@ -572,6 +602,36 @@
    }
   },
   {
+   "who": "note/magic_hosta1643",
+   "cheat": 0,
+   "days": 20,
+   "first": "20260810",
+   "last": "20260901",
+   "pts": 75,
+   "roi": 5758.0,
+   "hits": 74,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 75,
+     "roi": 5758.0
+    }
+   },
+   "y1": {
+    "pts": 75,
+    "roi": 5758.0
+   },
+   "y2": {
+    "pts": 75,
+    "roi": 5758.0
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
    "who": "note/nice_ruff94",
    "cheat": 0,
    "days": 3,
@@ -580,7 +640,7 @@
    "pts": 6,
    "roi": 3241.7,
    "hits": 6,
-   "act_exp": null,
+   "act_exp": 10.133,
    "years": {
     "2026": {
      "pts": 6,
@@ -610,7 +670,7 @@
    "pts": 6,
    "roi": 703.3,
    "hits": 1,
-   "act_exp": null,
+   "act_exp": 11.734,
    "years": {
     "2026": {
      "pts": 6,
@@ -632,6 +692,36 @@
    }
   },
   {
+   "who": "ameblo/tasogare-jitan",
+   "cheat": 0,
+   "days": 4,
+   "first": "20261205",
+   "last": "20261211",
+   "pts": 31,
+   "roi": 359.7,
+   "hits": 2,
+   "act_exp": 1.607,
+   "years": {
+    "2026": {
+     "pts": 31,
+     "roi": 359.7
+    }
+   },
+   "y1": {
+    "pts": 31,
+    "roi": 359.7
+   },
+   "y2": {
+    "pts": 31,
+    "roi": 359.7
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
    "who": "note/sh1sh12121",
    "cheat": 0,
    "days": 2,
@@ -640,7 +730,7 @@
    "pts": 23,
    "roi": 357.0,
    "hits": 2,
-   "act_exp": null,
+   "act_exp": 2.244,
    "years": {
     "2026": {
      "pts": 23,
@@ -722,6 +812,126 @@
    }
   },
   {
+   "who": "note/narikaz",
+   "cheat": 0,
+   "days": 1,
+   "first": "20261215",
+   "last": "20261215",
+   "pts": 1,
+   "roi": 190.0,
+   "hits": 1,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 1,
+     "roi": 190.0
+    }
+   },
+   "y1": {
+    "pts": 1,
+    "roi": 190.0
+   },
+   "y2": {
+    "pts": 1,
+    "roi": 190.0
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/lofty_fowl4850",
+   "cheat": 0,
+   "days": 1,
+   "first": "20261215",
+   "last": "20261215",
+   "pts": 4,
+   "roi": 172.5,
+   "hits": 1,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 4,
+     "roi": 172.5
+    }
+   },
+   "y1": {
+    "pts": 4,
+    "roi": 172.5
+   },
+   "y2": {
+    "pts": 4,
+    "roi": 172.5
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/1000yen_dream",
+   "cheat": 0,
+   "days": 1,
+   "first": "20261215",
+   "last": "20261215",
+   "pts": 6,
+   "roi": 156.7,
+   "hits": 2,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 6,
+     "roi": 156.7
+    }
+   },
+   "y1": {
+    "pts": 6,
+    "roi": 156.7
+   },
+   "y2": {
+    "pts": 6,
+    "roi": 156.7
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/juicy_drake4094",
+   "cheat": 0,
+   "days": 7,
+   "first": "20261206",
+   "last": "20261215",
+   "pts": 142,
+   "roi": 145.4,
+   "hits": 9,
+   "act_exp": 1.516,
+   "years": {
+    "2026": {
+     "pts": 142,
+     "roi": 145.4
+    }
+   },
+   "y1": {
+    "pts": 142,
+    "roi": 145.4
+   },
+   "y2": {
+    "pts": 142,
+    "roi": 145.4
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
    "who": "note/deep_myrtle1727",
    "cheat": 0,
    "days": 2,
@@ -730,7 +940,7 @@
    "pts": 9,
    "roi": 135.6,
    "hits": 2,
-   "act_exp": null,
+   "act_exp": 2.305,
    "years": {
     "2026": {
      "pts": 9,
@@ -752,6 +962,36 @@
    }
   },
   {
+   "who": "note/ohhirasan",
+   "cheat": 0,
+   "days": 18,
+   "first": "20261101",
+   "last": "20261215",
+   "pts": 220,
+   "roi": 107.3,
+   "hits": 8,
+   "act_exp": 1.028,
+   "years": {
+    "2026": {
+     "pts": 220,
+     "roi": 107.3
+    }
+   },
+   "y1": {
+    "pts": 220,
+    "roi": 107.3
+   },
+   "y2": {
+    "pts": 220,
+    "roi": 107.3
+   },
+   "edge": {
+    "pts": 2,
+    "roi": 1545.0,
+    "hits": 1
+   }
+  },
+  {
    "who": "note/swat2019",
    "cheat": 0,
    "days": 1,
@@ -760,7 +1000,7 @@
    "pts": 24,
    "roi": 102.1,
    "hits": 2,
-   "act_exp": null,
+   "act_exp": 1.727,
    "years": {
     "2026": {
      "pts": 24,
@@ -782,6 +1022,36 @@
    }
   },
   {
+   "who": "ameblo/uzone1212",
+   "cheat": 0,
+   "days": 3,
+   "first": "20260917",
+   "last": "20261001",
+   "pts": 18,
+   "roi": 66.7,
+   "hits": 2,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 18,
+     "roi": 66.7
+    }
+   },
+   "y1": {
+    "pts": 18,
+    "roi": 66.7
+   },
+   "y2": {
+    "pts": 18,
+    "roi": 66.7
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
    "who": "note/quiet_oxalis5419",
    "cheat": 0,
    "days": 2,
@@ -790,7 +1060,7 @@
    "pts": 38,
    "roi": 62.4,
    "hits": 2,
-   "act_exp": null,
+   "act_exp": 1.653,
    "years": {
     "2026": {
      "pts": 38,
@@ -804,6 +1074,36 @@
    "y2": {
     "pts": 38,
     "roi": 62.4
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/himawarisuzume18",
+   "cheat": 0,
+   "days": 11,
+   "first": "20261117",
+   "last": "20261215",
+   "pts": 59,
+   "roi": 48.5,
+   "hits": 5,
+   "act_exp": 0.793,
+   "years": {
+    "2026": {
+     "pts": 59,
+     "roi": 48.5
+    }
+   },
+   "y1": {
+    "pts": 59,
+    "roi": 48.5
+   },
+   "y2": {
+    "pts": 59,
+    "roi": 48.5
    },
    "edge": {
     "pts": 0,
@@ -842,6 +1142,36 @@
    }
   },
   {
+   "who": "note/kyouteiai1119",
+   "cheat": 0,
+   "days": 1,
+   "first": "20260904",
+   "last": "20260904",
+   "pts": 108,
+   "roi": 45.4,
+   "hits": 10,
+   "act_exp": null,
+   "years": {
+    "2026": {
+     "pts": 108,
+     "roi": 45.4
+    }
+   },
+   "y1": {
+    "pts": 108,
+    "roi": 45.4
+   },
+   "y2": {
+    "pts": 108,
+    "roi": 45.4
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
    "who": "ameblo/tokosuke0708",
    "cheat": 0,
    "days": 46,
@@ -850,7 +1180,7 @@
    "pts": 192,
    "roi": 51.8,
    "hits": 8,
-   "act_exp": 1.025,
+   "act_exp": 1.014,
    "years": {
     "2022": {
      "pts": 40,
@@ -896,7 +1226,7 @@
    "pts": 210,
    "roi": 36.8,
    "hits": 6,
-   "act_exp": null,
+   "act_exp": 0.665,
    "years": {
     "2026": {
      "pts": 210,
@@ -926,7 +1256,7 @@
    "pts": 32,
    "roi": 32.8,
    "hits": 1,
-   "act_exp": null,
+   "act_exp": 0.636,
    "years": {
     "2026": {
      "pts": 32,
@@ -978,6 +1308,36 @@
    }
   },
   {
+   "who": "note/boat_aika",
+   "cheat": 0,
+   "days": 8,
+   "first": "20261124",
+   "last": "20261214",
+   "pts": 25,
+   "roi": 20.4,
+   "hits": 1,
+   "act_exp": 0.0,
+   "years": {
+    "2026": {
+     "pts": 25,
+     "roi": 20.4
+    }
+   },
+   "y1": {
+    "pts": 25,
+    "roi": 20.4
+   },
+   "y2": {
+    "pts": 25,
+    "roi": 20.4
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
    "who": "note/army837",
    "cheat": 0,
    "days": 1,
@@ -1016,7 +1376,7 @@
    "pts": 1,
    "roi": 0.0,
    "hits": 0,
-   "act_exp": null,
+   "act_exp": 0.0,
    "years": {
     "2026": {
      "pts": 1,
@@ -1046,7 +1406,7 @@
    "pts": 2,
    "roi": 0.0,
    "hits": 0,
-   "act_exp": null,
+   "act_exp": 0.0,
    "years": {
     "2026": {
      "pts": 2,
@@ -1103,6 +1463,36 @@
    "days": 3,
    "first": "20261106",
    "last": "20261201",
+   "pts": 5,
+   "roi": 0.0,
+   "hits": 0,
+   "act_exp": 0.0,
+   "years": {
+    "2026": {
+     "pts": 5,
+     "roi": 0.0
+    }
+   },
+   "y1": {
+    "pts": 5,
+    "roi": 0.0
+   },
+   "y2": {
+    "pts": 5,
+    "roi": 0.0
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   }
+  },
+  {
+   "who": "note/seasourabbit",
+   "cheat": 0,
+   "days": 1,
+   "first": "20261215",
+   "last": "20261215",
    "pts": 5,
    "roi": 0.0,
    "hits": 0,
