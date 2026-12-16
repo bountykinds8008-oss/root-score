@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.13'
+  const VERSION = '10.14'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -27,7 +27,9 @@
   try { S = { ...DEF, ...JSON.parse(localStorage.getItem('ogr_settings') || '{}') } } catch (e) {}
   const save = () => { try { localStorage.setItem('ogr_settings', JSON.stringify(S)) } catch (e) {} }
   // 「ボートエッジ」アプリ（Android.mode()==='simple'）：レース順に「買う目と金額」か「買わない」だけを出す
-  const SIMPLE = (() => { try { return !!(window.Android && window.Android.mode && window.Android.mode() === 'simple') || /[?&]simple/.test(location.search) } catch (e) { return false } })()
+  // 12/16夜：「インもアウトも」アプリ（Android.mode()==='inout'）。ボートエッジと同じ仕組みでオッズを取り、画面と買い目だけ別
+  const INOUT = (() => { try { return !!(window.Android && window.Android.mode && window.Android.mode() === 'inout') || /[?&]inout/.test(location.search) } catch (e) { return false } })()
+  const SIMPLE = INOUT || (() => { try { return !!(window.Android && window.Android.mode && window.Android.mode() === 'simple') || /[?&]simple/.test(location.search) } catch (e) { return false } })()
   // ボートエッジは締切1分前に決める（12/13 Taku決定）：30秒ごとに更新し、締切1分36秒前〜で「買う／買わない」を確定して知らせる
   const ALERT_MIN = SIMPLE ? 1.6 : null
   // 12/16（v10.11、Taku「20秒前なら入力しておいて確認して押すだけならできる」）：1分前は「候補」として出し、締切約32秒前にもう一度オッズを取って「確定」する（約22〜25秒前に出る）
@@ -459,7 +461,7 @@
     // 単勝・複勝・拡連複（試験中）は12/13で外した：締切3分前の記録で2日続けて回収率5割台
     // 12/15追加（ズレ以外の買い目）：蒲郡の特選・特賞（9〜12R）は5号艇の複勝を100円。2022〜2026年の5年とも回収率104〜140%（合計121%、2,075レース）（ogr-data/k5.py）
     if (r.jcd === '07' && /特選|特賞/.test(titleCache[keyOf(r)] || '')) gaps.push({ type: '複勝', combo: '5', odds: 0, syn: 0, ratio: 0, legs: [], legType: '', stake: 100, why: 'fixed', fixed: '蒲郡の特選・特賞は5号艇の複勝（5年とも104〜140%）' })
-    return { update: updateTime(h3t) || updateTime(h2), gaps, boats, at: Date.now() }
+    return { update: updateTime(h3t) || updateTime(h2), gaps, boats, at: Date.now(), odds: { exacta, trifecta, trio } }
   }
 
   // ---------- 状態 ----------
@@ -909,7 +911,81 @@ ${O ? `<section class="card"><div class="sct">レベル別（1分前・100円ず
 <div class="note">サーバーが記録した、その時点のオッズで出た買い目の成績です（アプリを開いていなかった時間も入っています）。<br>v${VERSION}</div>
 <div id="ogr-toast" class="toast"></div>${alertHTML()}`
   }
+
+  // ---------- インもアウトも（12/16夜、タクゾーさんの案） ----------
+  // インが来るか分からないレース（1号艇の1着見込み20〜50%）で、
+  //   イン：1号艇頭の2連単（6倍以上）と1号艇入りの3連複（8倍以上）のうち、ズレ+20%以上の目を大きい順に最大5点。金額は「どれが来ても合計くらい戻る」＝インが来てもほぼチャラ
+  //   アウト：1号艇が頭でない2連単のズレ+50%以上（150倍まで）と、1号艇を含まない3連複のズレ+100%以上を、大きい順に最大6点。残りの金額を均等に
+  // 締切オッズの5年分（ogr-data/inout.py）：2022 108.2%・2023 101.5%・2024 92.6%・2025 107.9%・2026 81.8%（合計ほぼ100%）。インが来た時の損益の真ん中は+80〜+200円
+  const IO_T = 3000
+  function inoutPlan(o) {
+    const ex = o.exacta || {}, tri = o.trifecta || {}, trio = o.trio || {}
+    if (Object.keys(ex).length < 30 || Object.keys(tri).length < 100) return { skip: 'オッズがそろっていない' }
+    let z = 0, p1 = 0
+    for (const [k, v] of Object.entries(ex)) if (v) { z += 1 / v; if (k[0] === '1') p1 += 1 / v }
+    p1 = z ? p1 / z : 0
+    if (p1 < 0.2 || p1 > 0.5) return { p1, skip: `1号艇の1着見込み ${Math.round(p1 * 100)}%（20〜50%のレースだけ買う）` }
+    const syn = (L) => 1 / L.reduce((t, v) => t + 1 / v, 0)
+    const B6 = ['1', '2', '3', '4', '5', '6'], IN = [], OUT = []
+    for (const [k, v] of Object.entries(ex)) {
+      const [a, b] = k.split('-'); const L = B6.filter((x) => x !== a && x !== b).map((x) => tri[`${a}-${b}-${x}`])
+      if (!v || L.some((x) => !x)) continue
+      const g = v / syn(L)
+      if (a === '1' && v >= 6 && g >= 1.2) IN.push({ type: '2連単', k, o: v, g })
+      if (a !== '1' && v <= 150 && g >= 1.5) OUT.push({ type: '2連単', k, o: v, g })
+    }
+    for (const [k, v] of Object.entries(trio)) {
+      const s = k.split('='); if (s.length !== 3 || !v) continue
+      const L = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].map((p) => tri[p.map((i) => s[i]).join('-')])
+      if (L.some((x) => !x)) continue
+      const g = v / syn(L)
+      if (s.includes('1') && v >= 8 && g >= 1.2) IN.push({ type: '3連複', k, o: v, g })
+      if (!s.includes('1') && g >= 2) OUT.push({ type: '3連複', k, o: v, g })
+    }
+    IN.sort((a, b) => b.g - a.g); OUT.sort((a, b) => b.g - a.g)
+    const ins = IN.slice(0, 5), outs = OUT.slice(0, 6)
+    if (ins.length < 2) return { p1, skip: 'インにズレのある目が足りない' }
+    if (!outs.length) return { p1, skip: 'アウトにズレのある目がない' }
+    ins.forEach((t) => { t.stake = Math.max(100, Math.round(IO_T / t.o / 100) * 100); t.side = 'in' })
+    const rest = IO_T - ins.reduce((t, x) => t + x.stake, 0)
+    if (rest < 100 * outs.length) return { p1, skip: 'インの金額が大きくなりすぎる' }
+    const each = Math.floor(rest / outs.length / 100) * 100
+    outs.forEach((t) => { t.stake = each; t.side = 'out' })
+    const list = [...ins, ...outs]
+    return { p1, list, total: list.reduce((t, x) => t + x.stake, 0) }
+  }
+  function inoutHTML() {
+    const now = Date.now()
+    const box = (c) => c.split(/[-=]/).map((n) => `<span class="bt b${esc(n)}">${esc(n)}</span>`).join(`<span class="ar">${c.includes('=') ? '＝' : '→'}</span>`)
+    const races = st.schedule.filter((r) => r.dl > now).sort((a, b) => a.dl - b.dl).slice(0, 24)
+    const rows = races.map((r) => {
+      const k = keyOf(r), res = st.results[k], mins = (r.dl - now) / 60e3
+      const head = `<div class="sh"><span class="venue">${esc(r.venue)}</span> <span class="rno">${r.rno}R</span><span class="dim">締切 ${r.deadline}</span><span class="cd" data-dl="${r.dl}">--:--</span></div>`
+      if (mins > SCAN_TO_MIN) return `<div class="srow wait">${head}<div class="sv dim">締切${SCAN_TO_MIN}分前から判定</div></div>`
+      if (!res || !res.odds) return `<div class="srow wait">${head}<div class="sv dim"><span class="spin"></span>判定中</div></div>`
+      const pl = inoutPlan(res.odds), fin = !!st.final[k]
+      if (!pl.list) return `<div class="srow ${fin ? 'no' : 'wait'}">${head}<div class="sv">${fin ? '<b class="nob">買わない</b>' : '<span class="dim">今のところ 買わない</span>'} <span class="dim">${esc(pl.skip)}</span></div></div>`
+      const line = (t) => `<div class="stk2"><span class="stt">${t.side === 'in' ? 'イン' : 'アウト'} ${t.type}</span><span class="stb">${box(t.k)}</span><span class="dim">${f1(t.o)}倍</span><b class="sty">${t.stake}円</b></div>`
+      const ins = pl.list.filter((t) => t.side === 'in'), outs = pl.list.filter((t) => t.side === 'out')
+      const inBack = Math.min(...ins.map((t) => t.stake * t.o))
+      return `<section class="card sbuy ${fin ? 'fin' : ''}">${head}
+        <div class="sst">${fin ? '<b class="yes">買う（確定）</b>' : '<b class="pre">買う候補（20秒前ごろに確定）</b>'}<span class="stot">${pl.list.length}点・${pl.total}円</span></div>
+        <div class="sm dim">1号艇の1着見込み ${Math.round(pl.p1 * 100)}%　インが来ても約${yen(Math.round(inBack / 10) * 10)}円戻る</div>
+        ${ins.map(line).join('')}${outs.map(line).join('')}
+      </section>`
+    }).join('')
+    return `
+<header>
+  <div><h1>インもアウトも</h1><div class="brand">IN &amp; OUT</div></div>
+  <div><button class="btn primary" data-act="refresh"${st.busy ? ' disabled' : ''}>${st.busy ? '<span class="spin"></span>更新中' : '更新'}</button></div>
+</header>
+<div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${Math.max(0, Math.round((st.nextAt - now) / 1000))}秒`}</span></div>
+${rows || '<section class="card"><div class="muted">本日の残りレースはありません</div></section>'}
+<div class="note">インが来るか分からないレース（1号艇の1着見込み20〜50%）だけ出します。イン（1号艇頭の2連単・1号艇入りの3連複）は「どれが来ても合計くらい戻る」金額、アウト（2連単・3連複のズレ目）は残りを均等に。締切6分前に「候補」、締切20秒前ごろに「確定」して音で知らせます。<br>締切オッズの5年分では合計ほぼ100%（年ごとに82〜108%）。v${VERSION}</div>
+<div id="ogr-toast" class="toast"></div>`
+  }
   function bodyHTML() {
+    if (INOUT) return inoutHTML()
     if (SIMPLE && st.view === 'rev') return reviewHTML()
     if (SIMPLE) return simpleHTML()
     if (st.view === 'day') return dayHTML()
@@ -1060,7 +1136,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     const open = new Set([...document.querySelectorAll('details[open]')].map((d) => d.dataset.k))
     const y = window.scrollY
     if (!mounted) {
-      document.documentElement.innerHTML = `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${SIMPLE ? 'エッジオンザボート' : 'オッズの差'}</title><style>${CSS}</style></head><body></body>`
+      document.documentElement.innerHTML = `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${INOUT ? 'インもアウトも' : SIMPLE ? 'エッジオンザボート' : 'オッズの差'}</title><style>${CSS}</style></head><body></body>`
       mounted = true
     }
     document.body.innerHTML = bodyHTML()
@@ -1082,6 +1158,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
       st.finalBusy.add(k)
       checkOne(r).then((res) => {
         st.final[k] = Date.now(); st.finalBusy.delete(k)
+        if (INOUT) { const pl = res && res.odds ? inoutPlan(res.odds) : null; if (pl && pl.list) beep(true); paint(); return }
         const hot = res && res.gaps ? hotOf(res) : []
         const a = st.alerts.find((y) => keyOf(y.r) === k)
         if (a) {
@@ -1185,7 +1262,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
             const mins = (r.dl - Date.now()) / 60e3
             for (const g of hotOf(res)) {
               const nk = `${keyOf(r)}|${g.type}|${g.combo}`
-              if (notified.has(nk)) continue
+              if (INOUT || notified.has(nk)) continue
               if (S.win && mins > (ALERT_MIN || (S.early === 5 ? 5.5 : WIN.alertMin))) continue  // 勝ちパターンは締切3分前（または5分前）ごろまで待つ
               notified.add(nk); found.push({ r, g, boats: res.boats })
             }
