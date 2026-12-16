@@ -858,7 +858,7 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
     const R0 = REP[hd], sumT = (T) => Object.values(T || {}).reduce((a, x) => ({ n: a.n + x.n, cost: a.cost + x.cost, back: a.back + x.back }), { n: 0, cost: 0, back: 0 })
     const tcell = (lab, x) => { if (!x || !x.cost) return `<div><span class="dim">${lab}</span><b class="dim">--</b><i>まだ</i></div>`; const roi = Math.round(x.back / x.cost * 1000) / 10, pl = x.back - x.cost; return `<div><span class="dim">${lab}</span><b class="${roi >= 100 ? 'pos' : 'neg'}">${roi}%</b><i>${pl >= 0 ? '+' : ''}${yen(pl)}円</i></div>` }
     const D0 = R0 && R0.ok ? R0.data : null
-    const today = `<section class="card ttl"><div class="sct">今日のトータル（全部買っていたら）</div><div class="tg3">${tcell('3分前', D0 && sumT(D0.types))}${tcell('1分前', D0 && sumT(D0.one && D0.one.types))}${tcell('締切', D0 && sumT(D0.close && D0.close.types))}</div><div class="sm dim">結果が出たレースだけ。30分ごとに更新されます（12/17から）</div></section>`
+    const today = `<section class="card ttl"><div class="sct">今日のトータル（全部買っていたら）</div><div class="tg3">${tcell('確定（約35秒前）', D0 && sumT(D0.half && D0.half.types))}${tcell('20秒前', D0 && sumT(D0.twenty && D0.twenty.types))}${tcell('1分前（候補）', D0 && sumT(D0.one && D0.one.types))}</div><div class="sm dim">結果が出たレースだけ。30分ごとに更新されます（12/17から）</div></section>`
     return `
 <header>
   <div><h1>エッジ<small class="ot">オンザ</small>ボート</h1><div class="brand">EDGE <small class="ot">on the</small> BOAT</div></div>
@@ -1234,7 +1234,8 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
       st.results[k] = res
       return res
     } catch (e) {
-      st.results[k] = { error: '取得に失敗（次の更新で再挑戦します）' }
+      // 12/16夜：取り直しに失敗しても、前に取れた買い目は消さない（自動チェックで見つかった：確定の取り直しが失敗すると候補が消えて「判定中」になっていた）
+      if (!(st.results[k] && st.results[k].gaps)) st.results[k] = { error: '取得に失敗（次の更新で再挑戦します）' }
     } finally { st.checking.delete(k); paint() }
   }
 
@@ -1305,7 +1306,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     try { navigator.vibrate && navigator.vibrate([600, 150, 600, 150, 600, 150, 900]) } catch (e) {}
   }
 
-  window.__ogr = { st, paint, ring }
+  window.__ogr = { st, paint, ring, T: { computeGaps, judge, ticketsOf, hotOf, levelOf, inoutPlan, keyOf } }   // T＝出す前の自動チェック用（ogr-data/apptest.js）
   keepAwake()
   paint()
   run(false)

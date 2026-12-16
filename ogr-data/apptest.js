@@ -1,0 +1,53 @@
+// 出す前の自動チェック（12/16夜、タクゾーさん「出してから壊れてたは許さない」）
+// odds.js を本物のブラウザ（Chromium）で、ボートエッジ・インもアウトも・オッズの差の3つの画面として動かし、
+// 過去のレース（apptest_races.json）を入れて画面を作らせる。エラーが出たり、買い目が1つも出なかったら失敗にする
+// 使い方：node ogr-data/apptest.js   （成功なら「OK」、失敗なら理由を出して終了コード1）
+const { chromium } = require('playwright')
+const fs = require('fs'), path = require('path')
+const JS = fs.readFileSync(path.join(__dirname, '../odds-app/web/odds.js'), 'utf8')
+const RACES = JSON.parse(fs.readFileSync(path.join(__dirname, 'apptest_races.json'), 'utf8'))
+;(async () => {
+  const browser = await chromium.launch()
+  let bad = 0
+  for (const mode of ['simple', 'inout', 'full']) {
+    const page = await browser.newPage({ viewport: { width: 400, height: 900 } })
+    const errs = []
+    page.on('pageerror', (e) => errs.push(String(e)))
+    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errs.push(m.text()) })
+    await page.route('**/*', (r) => {
+      const u = r.request().url()
+      if (u.startsWith('https://www.boatrace.jp/owpc/pc/race/index')) return r.fulfill({ status: 200, contentType: 'text/html', body: '<html><body></body></html>' })
+      return r.fulfill({ status: 404, body: '' })
+    })
+    await page.addInitScript((m) => { if (m !== 'full') window.Android = new Proxy({ mode: () => m }, { get: (t, k) => t[k] || (() => '') }) }, mode)
+    await page.goto('https://www.boatrace.jp/owpc/pc/race/index')
+    await page.addScriptTag({ content: JS })
+    await page.waitForFunction(() => window.__ogr && window.__ogr.T, null, { timeout: 10000 })
+    const r = await page.evaluate((RACES) => {
+      const { st, paint, T } = window.__ogr
+      const now = Date.now()
+      st.schedule = RACES.map((x, i) => ({ jcd: x.jcd, rno: x.rno, venue: '試験' + x.jcd, deadline: '00:00', dl: now + (20 + i * 3) * 1000 }))
+      RACES.forEach((x, i) => {
+        const r = st.schedule[i], gaps = T.computeGaps(x.ex, x.qu, x.tri, x.trio)
+        const boats = {}; for (const [b, v] of Object.entries(x.b || {})) boats[b] = { c: v.c, m2: v.m2 }
+        gaps.forEach((g) => T.judge(g, boats))
+        st.results[T.keyOf(r)] = { gaps, boats, at: now, odds: { exacta: x.ex, trifecta: x.tri, trio: x.trio } }
+        if (i % 2 === 0) st.final[T.keyOf(r)] = now
+      })
+      st.targets = st.schedule
+      paint()
+      const txt = document.body.innerText
+      const plans = RACES.map((x) => T.inoutPlan({ exacta: x.ex, trifecta: x.tri, trio: x.trio })).filter((p) => p && p.list)
+      const tickets = st.schedule.map((r) => T.ticketsOf({ gs: T.hotOf(st.results[T.keyOf(r)]), r })).filter((t) => t.length)
+      return { ioShown: (txt.match(/買う候補|買う（確定）/g) || []).length, buy: (txt.match(/買う/g) || []).length, len: txt.length, plans: plans.length, tickets: tickets.length, stakes: tickets.flat().map((t) => t.stake), ver: (txt.match(/v\d+\.\d+/) || [''])[0] }
+    }, RACES)
+    await page.screenshot({ path: path.join(process.env.APPTEST_OUT || '/tmp', `apptest-${mode}.png`) })
+    const ok = !errs.length && r.len > 200 && (mode === 'full' || r.buy > 0) && (mode !== 'inout' || (r.plans > 0 && r.ioShown > 0)) && (mode !== 'simple' || r.tickets > 0) && r.stakes.every((s) => s >= 100 && s % 100 === 0)
+    console.log(`${ok ? 'OK ' : 'NG '} ${mode}: 画面の「買う」${r.buy}・買い目のあるレース${r.tickets}・インもアウトもの買いレース${r.plans}・${r.ver}${errs.length ? '・エラー: ' + errs.slice(0, 3).join(' / ') : ''}`)
+    if (!ok) bad++
+    await page.close()
+  }
+  await browser.close()
+  console.log(bad ? `NG（${bad}画面）` : 'OK')
+  process.exit(bad ? 1 : 0)
+})()
