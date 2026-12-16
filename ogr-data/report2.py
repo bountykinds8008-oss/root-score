@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 ONE_STRONG = {'04', '07', '08', '09', '17', '21', '23', '24'}
 NIGHT = {'01', '07', '12', '15', '19', '20', '21', '24'}
-V10 = 12   # 12/16夜 v10.13：条件の+100円（1〜4R・ズレ+100%以上・2連単50倍以下・2着1号艇）。 12/16夜 v10.11：頭6を買う・大村を買わない・2連単は300倍まで・最大5点／矛盾／遅い外枠／控える型／ナイター上乗せ／400円をやめた。 12/16 v10.10：2着1号艇を外す・頭1着型を外す をやめた（10未満にすると v10.9 の判定）
+V10 = 13   # 12/16夜 v10.16（回収率で決め直し）：控える型・矛盾を戻す、150倍まで、条件+100は「ズレ+100%以上」「2着1号艇」だけ、券種混合・レベル4・5の+100・1号艇・風・展示1位・人気先行A級をやめた。 12/16夜 v10.13：条件の+100円（1〜4R・ズレ+100%以上・2連単50倍以下・2着1号艇）。 12/16夜 v10.11：頭6を買う・大村を買わない・2連単は300倍まで・最大5点／矛盾／遅い外枠／控える型／ナイター上乗せ／400円をやめた。 12/16 v10.10：2着1号艇を外す・頭1着型を外す をやめた（10未満にすると v10.9 の判定）
 RULES = ['頭6・頭B2・2着1号艇を外す', '大整備で展示が悪い艇を外す', '1号艇の上乗せ', '風5m以上の上乗せ', '展示番長を外す', '頭が展示1位の上乗せ', 'ナイター7R以降の上乗せ',
          '控える型と踏み込む型を外す', 'モーター低調で展示上位', '頭1着型を外す', '矛盾したズレを外す', 'スタートの遅い外枠の頭を外す', 'ズレ+100%の400円', '人気先行A級の金額',
          '1レース最大5点', 'レベル4・5の+100円', 'レベル5を1,000円', '蒲郡特選の5号艇複勝', '券種混合の2連複', '計算で頭の見立てが下がる頭を外す', '条件の+100円']
@@ -70,7 +70,7 @@ def tickets(s, R, off=frozenset()):
             if g['ratio'] >= 3: g['out'] = 'huge'
             elif g['odds'] <= 50:
                 badA = [x for x in B if bad(x)]
-                byA = (3 if g['ratio'] >= 2 else 2) if badA and not bad(a) and not bad(c) and '人気先行A級の金額' not in off else 1
+                byA = (3 if g['ratio'] >= 2 else 2) if badA and not bad(a) and not bad(c) and '人気先行A級の金額' not in off and V10 < 13 else 1
                 byG = 3 if g['ratio'] >= 2 else 2 if g['ratio'] >= 1.7 else 1
                 g['stake'] = min(300, max(byA, byG) * 100 + 100)
                 if g['ratio'] >= 2 and 'ズレ+100%の400円' not in off and V10 < 11: g['stake'] = 400
@@ -79,17 +79,17 @@ def tickets(s, R, off=frozenset()):
     for g in G:
         if g['type'] == '2連単' and not g['out'] and w['out'] and '大整備で展示が悪い艇を外す' not in off:
             if any(x in w['out'] for x in g['combo'].split('-')): g['out'] = 'w'
-        if g['type'] == '2連単' and not g['out'] and g['combo'][0] == '1' and g['ratio'] >= 1.5 and (jcd in ONE_STRONG or w['best'] == '1') and '1号艇の上乗せ' not in off:
+        if g['type'] == '2連単' and not g['out'] and g['combo'][0] == '1' and g['ratio'] >= 1.5 and (jcd in ONE_STRONG or w['best'] == '1') and '1号艇の上乗せ' not in off and V10 < 13:
             g['stake'] = min(capOf(g['odds']), g['stake'] + 100)
         if isQuin(g): g['stake'] = 300 if g['ratio'] >= 2 else 100
         ok = (g['type'] == '2連単' and not g['out'] and g['ratio'] >= 1.5) or isQuin(g)
-        if ok and w['wind'] >= 5 and '風5m以上の上乗せ' not in off: g['stake'] = min(capOf(g['odds']), g['stake'] + 100)
+        if ok and w['wind'] >= 5 and '風5m以上の上乗せ' not in off and V10 < 13: g['stake'] = min(capOf(g['odds']), g['stake'] + 100)
         if ok and g['type'] == '2連単' and w['rank']:
             a1 = g['combo'][0]; rk = w['rank'].get(a1); t1 = (B.get(a1) or {}).get('t')
             if rk and rk >= 5 and t1 in BAN and '展示番長を外す' not in off: g['out'] = 'ban'; g['stake'] = 100
-            elif rk == 1 and '頭が展示1位の上乗せ' not in off: g['stake'] = min(capOf(g['odds']), g['stake'] + 100)
+            elif rk == 1 and '頭が展示1位の上乗せ' not in off and V10 < 13: g['stake'] = min(capOf(g['odds']), g['stake'] + 100)
         if ok and g['type'] == '2連単' and not g['out'] and jcd in NIGHT and rno >= 7 and 'ナイター7R以降の上乗せ' not in off and V10 < 11: g['stake'] = min(capOf(g['odds']), g['stake'] + 100)
-        if ok and g['type'] == '2連単' and not g['out'] and g['combo'][0] in '456' and '控える型と踏み込む型を外す' not in off and V10 < 11:
+        if ok and g['type'] == '2連単' and not g['out'] and g['combo'][0] in '456' and '控える型と踏み込む型を外す' not in off and (V10 < 11 or V10 >= 13):
             a1 = g['combo'][0]; t1 = (B.get(a1) or {}).get('t'); ti = (B.get(str(int(a1) - 1)) or {}).get('t')
             if t1 in HIKAE and ti in FUMI: g['out'] = 'hikae'
         if ok and g['type'] == '2連単' and not g['out'] and w['rank'] and 'モーター低調で展示上位' not in off:
@@ -102,7 +102,7 @@ def tickets(s, R, off=frozenset()):
         if g['type'] == '2連単' and not g['out'] and '頭1着型を外す' not in off and V10 < 10:
             t = (B.get(g['combo'][0]) or {}).get('t')
             if t and g['combo'][0] in (T1.get(t) or ''): g['out'] = 'type1'
-    if '矛盾したズレを外す' not in off and V10 < 11:
+    if '矛盾したズレを外す' not in off and (V10 < 11 or V10 >= 13):
         key = lambda g: ''.join(sorted(re.split('[=-]', g['combo'])))
         qz = {key(g) for g in G if g['type'] == '2連複' and g['ratio'] >= 1.5}; ez = {key(g) for g in G if g['type'] == '2連単' and 1.5 <= g['ratio'] < 3}
         for g in G:
@@ -123,7 +123,7 @@ def tickets(s, R, off=frozenset()):
             for g in G:
                 if g['type'] == '2連単' and not g['out'] and g['ratio'] >= 1.5 and er[g['combo'][0]] < cut: g['out'] = 'edge'
     O = s.get('odds') or {}; QU, EXA, TRI = O.get('qu') or {}, O.get('ex') or {}, O.get('tri') or {}
-    if QU and '券種混合の2連複' not in off:
+    if QU and '券種混合の2連複' not in off and V10 < 13:
         have = {g['combo'] for g in G if isQuin(g)}
         res2f = (s.get('res') or {}).get('2連複') or ['', 0]
         for k, qo in QU.items():
@@ -135,7 +135,7 @@ def tickets(s, R, off=frozenset()):
                 L = [TRI.get(f'{p1}-{p2}-{z}') for z in '123456' if z not in (x, y)] + [EXA.get(f'{p2}-{p1}')]
                 if all(L): best = max(best, qo * sum(1 / v for v in L))
             if best >= 1.5: G.append(dict(type='2連複', combo=ck, odds=qo, ratio=1.49, pay=res2f[1] if res2f[0].replace('-', '=') == ck else 0, out='', stake=100, mix=1))
-    hot = [g for g in G if (g['type'] == '2連単' and g['ratio'] >= 1.5 and g['odds'] <= (300 if V10 >= 11 else 150) and not g['out']) or isQuin(g) or g.get('mix')]
+    hot = [g for g in G if (g['type'] == '2連単' and g['ratio'] >= 1.5 and g['odds'] <= (300 if 11 <= V10 < 13 else 150) and not g['out']) or isQuin(g) or g.get('mix')]
     hot.sort(key=lambda g: -g['ratio'])
     if '1レース最大5点' not in off and V10 < 11: hot = hot[:5]
     out = [dict(g) for g in hot]
@@ -144,7 +144,7 @@ def tickets(s, R, off=frozenset()):
         lvg = [g for g in out if not g.get('mix')] or out
         bg = max(g['ratio'] for g in lvg); low = any(g['type'] == '2連単' and g['odds'] <= 50 for g in lvg)
         lv = (5 if bg >= 2 else 3) if low else (2 if bg >= 2 else 4 if bg >= 1.7 else 1)
-        if lv >= 4 and 'レベル4・5の+100円' not in off:
+        if lv >= 4 and 'レベル4・5の+100円' not in off and V10 < 13:
             for g in out:
                 if not g.get('mix'): g['stake'] = min(300 if g['type'] == '2連複' else capOf(g['odds']), g['stake'] + 100)
         if lv == 5 and 'レベル5を1,000円' not in off:
@@ -152,7 +152,7 @@ def tickets(s, R, off=frozenset()):
                 if not g.get('mix'): g['stake'] = 1000
         if V10 >= 12 and '条件の+100円' not in off:   # 12/16夜 v10.13（タクゾーさん）：土台の目が条件に当てはまれば1つにつき+100円（5年分の5期間すべてでプラス）
             for g in out:
-                up = (rno <= 4) + (not g.get('mix') and g['ratio'] >= 2) + (g['type'] == '2連単' and g['odds'] <= 50) + (g['type'] == '2連単' and g['combo'][2] == '1')
+                up = (rno <= 4 and V10 < 13) + (not g.get('mix') and g['ratio'] >= 2) + (g['type'] == '2連単' and g['odds'] <= 50 and V10 < 13) + (g['type'] == '2連単' and g['combo'][2] == '1')
                 g['stake'] += 100 * up
     if jcd == '07' and re.search('特選|特賞', s.get('title') or '') and '蒲郡特選の5号艇複勝' not in off:
         fk = dict(((s.get('pay') or {}).get('fuku') or []))
@@ -187,7 +187,7 @@ def evaluate(data, snap='1'):
 def write(path, data):
     out = path.parent / f'rep-{path.stem}.json'
     rep = json.loads(out.read_text()) if out.exists() else {}
-    rep['app'] = {'one': evaluate(data, '1'), 'three': evaluate(data, '3'), 'ten': evaluate(data, '0'), 'half': evaluate(data, 'h'), 'twenty': evaluate(data, 't'), '_note': 'アプリ v10.13 と同じ判定・金額。rules の diff ＝そのルールがあったことで増えた利益（マイナスなら足を引っぱった）'}
+    rep['app'] = {'one': evaluate(data, '1'), 'three': evaluate(data, '3'), 'ten': evaluate(data, '0'), 'half': evaluate(data, 'h'), 'twenty': evaluate(data, 't'), '_note': 'アプリ v10.16 と同じ判定・金額。rules の diff ＝そのルールがあったことで増えた利益（マイナスなら足を引っぱった）'}
     out.write_text(json.dumps(rep, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print('report2', rep['app']['one']['races'], 'races', rep['app']['one']['cost'], rep['app']['one']['back'], flush=True)
 if __name__ == '__main__':

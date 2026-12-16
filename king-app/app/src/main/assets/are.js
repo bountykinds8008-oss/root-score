@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.11'
+  const VERSION = '11.12'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -94,7 +94,7 @@
     for (const [pair, eo] of Object.entries(ex)) {
       const [a, b] = pair.split('-')
       const legs = ['1', '2', '3', '4', '5', '6'].filter((y) => y !== a && y !== b).map((y) => tri[`${a}-${b}-${y}`])
-      if (legs.some((o) => !o) || eo > 300) continue   // 2連単は300倍まで（v10.12）
+      if (legs.some((o) => !o) || eo > 150) continue   // 150倍まで（v10.16）
       const g = eo * legs.reduce((t, o) => t + 1 / o, 0)
       if ((B[a] && B[a].cls === 'B2') || weak.includes(a) || weak.includes(b)) continue   // 頭6・2着1号艇・頭1着型は外さない（v10.10・v10.12）
       // 12/14追加：頭が展示番長で今日の展示5・6位なら外す／頭が今日の展示1位なら+100円（下で）
@@ -103,20 +103,20 @@
       const mHit = (k) => B[k] && B[k].m2 > 0 && B[k].m2 < 30 && exRank(k) >= 1 && exRank(k) <= 2
       const mBig = (k) => mHit(k) && ((bi.parts || {})[k] || []).some((x) => /クランク|シリンダ|キャリボ|ピストン|リング|ギヤ|キャブ/.test(x))
       if (mBig(a) || mBig(b)) continue
-      // 控える型・踏み込む型は v10.12 でやめた   // 12/14：控える型の頭で内側が踏み込む型   // 12/14：モーターが悪く大整備したのに展示だけ良い艇の目は外す
+      if ('456'.includes(a) && B[a] && B[String(+a - 1)] && HIKAE.has(B[a].toban) && FUMI.has(B[String(+a - 1)].toban)) continue   // 控える型の頭で内側が踏み込む型は外す（v10.16で戻した）   // 12/14：控える型の頭で内側が踏み込む型   // 12/14：モーターが悪く大整備したのに展示だけ良い艇の目は外す
       best = Math.max(best, Math.min(g, 3))
       if (g < 1.5 || g >= 3) continue   // +200%以上（大口ズレ）は12/13で外した
       let stake = 100
       if (g < 3) {
-        const byA = hasBad && !badA(a) && !badA(b) ? (g >= 2 ? 300 : 200) : 100
+        const byA = 100   // 人気先行A級の金額アップはやめた（v10.16）
         const byG = g >= 2 ? 300 : g >= 1.7 ? 200 : 100
         stake = eo <= 50 ? Math.min(300, Math.max(byA, byG) + 100) : 100
       }
       // 1号艇の上乗せ（12/13から）：頭1号艇で「1号艇が売れ方より勝つ8場」か「1号艇が展示タイム1位」なら+100円（最大300円）
-      if (a === '1' && (['04', '07', '08', '09', '17', '21', '23', '24'].includes(String(x.jcd)) || (exv.length === 6 && Object.keys(bi.ex).reduce((m, k) => (bi.ex[k] < bi.ex[m] ? k : m)) === '1'))) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)
+      if (false && a === '1' && (['04', '07', '08', '09', '17', '21', '23', '24'].includes(String(x.jcd)) || (exv.length === 6 && Object.keys(bi.ex).reduce((m, k) => (bi.ex[k] < bi.ex[m] ? k : m)) === '1'))) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)
       // 12/13追加：風5m以上のレースと、2着がA級の2連単は+100円（最大300円）
-      if ((bi.wind || 0) >= 5) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)
-      if (exRank(a) === 1) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)
+      // 1号艇・風・展示1位の上乗せはやめた（v10.16、回収率で決め直し）
+      if (false && exRank(a) === 1) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)
       if (mHit(a) || mHit(b)) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)   // 12/14：モーター30%未満なのに展示2位以内の艇入り
       out.push({ type: '2連単', k: pair, o: eo, g, stake, huge: g >= 3 })
       // 紐の上乗せ（試験中）：3着4艇の力（全国2連率＋モーター2連率の半分）の差が35以内なのに、1艇だけ兄弟の真ん中の2倍以上ついている3連単を100円
@@ -133,21 +133,21 @@
       if (!e1 || !e2 || qo > 150 || (a !== '1' && b !== '1')) continue
       const g = qo * (1 / e1 + 1 / e2)
       best = Math.max(best, Math.min(g, 3))
-      if (g >= 1.5) out.push({ type: '2連複', k: k2, o: qo, g, stake: Math.min(qo <= 50 ? 500 : 300, (g >= 2 ? 200 : 100) + ((bi.wind || 0) >= 5 ? 100 : 0)) })   // ズレ+100%以上は200円（12/13）
+      if (g >= 1.5) out.push({ type: '2連複', k: k2, o: qo, g, stake: g >= 2 ? 300 : 100 })   // ズレ+100%以上は200円（12/13）
     }
     // 12/13追加：同じ組で2連単と2連複の両方にズレ（矛盾したズレ）は両方買わない
     const qzs = new Set(Object.entries(qu).filter(([k2, qo]) => { const [p, q] = k2.split('='); const e1 = ex[`${p}-${q}`], e2 = ex[`${q}-${p}`]; return e1 && e2 && qo * (1 / e1 + 1 / e2) >= 1.5 }).map(([k2]) => k2.split('=').sort().join('')))
     const ezs = new Set(out.filter((t) => t.type === '2連単').map((t) => t.k.split('-').sort().join('')))
-    // 矛盾したズレも買う（v10.12）
+    for (let i = out.length - 1; i >= 0; i--) { const t = out[i], kk = t.k.split(/[-=]/).slice(0, 2).sort().join(''); if ((t.type !== '2連複' && qzs.has(kk)) || (t.type === '2連複' && ezs.has(kk))) out.splice(i, 1) }   // 矛盾したズレは買わない（v10.16で戻した）
     const ord = { '2連単': 0, '3連単': 1, '2連複': 2 }
     // 1レース最大5点（ズレの大きい順。紐の上乗せは元の2連単が残るときだけ）
     const top = out.filter((t) => !t.himo).sort((p, q) => q.g - p.g)   // 1レース最大5点は v10.12 でやめた
     const keep = new Set(top.map((t) => t.type + t.k))
     out.splice(0, out.length, ...top, ...out.filter((t) => t.himo && keep.has('2連単' + t.k.split('-').slice(0, 2).join('-'))))
     // レベル5・4（ズレ+100%以上で50倍以下の2連単あり／ズレ+70〜100%で50倍超だけ）は+100円（最大300円）
-    { const gs = out.filter((t) => !t.himo); if (gs.length) { const bg = Math.max(...gs.map((t) => t.g)), low = gs.some((t) => t.type === '2連単' && t.o <= 50); const L = low ? (bg >= 2 ? 5 : 3) : (bg >= 2 ? 2 : bg >= 1.7 ? 4 : 1); if (L >= 4) gs.forEach((t) => { t.stake = Math.min(t.o <= 50 ? 500 : 300, t.stake + 100) }); if (L === 5) gs.forEach((t) => { t.stake = 1000 }) } }
+    { const gs = out.filter((t) => !t.himo); if (gs.length) { const bg = Math.max(...gs.map((t) => t.g)), low = gs.some((t) => t.type === '2連単' && t.o <= 50); const L = low ? (bg >= 2 ? 5 : 3) : (bg >= 2 ? 2 : bg >= 1.7 ? 4 : 1); if (L === 5) gs.forEach((t) => { t.stake = 1000 }) } }
     // 条件1つにつき+100円（v10.13）：1〜4R・ズレ+100%以上・2連単50倍以下・2着1号艇の2連単
-    out.forEach((t) => { if (t.himo) return; t.stake += 100 * ((+x.rno <= 4) + (t.g >= 2) + (t.type === '2連単' && t.o <= 50) + (t.type === '2連単' && t.k.split('-')[1] === '1')) })
+    out.forEach((t) => { if (t.himo) return; t.stake += 100 * ((t.g >= 2) + (t.type === '2連単' && t.k.split('-')[1] === '1')) })   // 条件+100円はズレ+100%以上・2着1号艇だけ（v10.16）
     out.sort((p, q) => (ord[p.type] - ord[q.type]) || q.g - p.g)
     const sc = best < 1.5 ? (best - 1) * 140 : 70 + ((best - 1.5) / 1.5) * 30
     return { score: Math.max(0, Math.min(100, Math.round(sc))), gap: best, list: out, total: out.reduce((t, y) => t + y.stake, 0) }

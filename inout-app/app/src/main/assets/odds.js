@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.15'
+  const VERSION = '10.16'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -13,7 +13,7 @@
   let INTERVAL_SEC = 60
   const MAX_ODDS = 150
   // 勝ちパターン（1ヶ月のシミュレーションで回収率127.6%）：2連単・+50%以上・150倍まで
-  const WIN = { type: '2連単', th: 1.5, max: 300, alertMin: 3.5 }   // 12/16夜 v10.12：2連単は300倍まで（5年分で+548,400円）
+  const WIN = { type: '2連単', th: 1.5, max: 150, alertMin: 3.5 }   // 12/16夜 v10.16（回収率で決め直し）：150倍までに戻した
   const VENUES = {
     '01': '桐生', '02': '戸田', '03': '江戸川', '04': '平和島', '05': '多摩川', '06': '浜名湖',
     '07': '蒲郡', '08': '常滑', '09': '津', '10': '三国', '11': 'びわこ', '12': '住之江',
@@ -387,7 +387,8 @@
     gaps.forEach((g) => {
       judge(g, boats); himo(g, boats, trifecta)
       if (g.type === '2連単' && !g.out && weak.length) { const [a, b] = g.combo.split('-'); if (weak.includes(a) || weak.includes(b)) g.out = `大整備なのに展示が悪い（${[a, b].filter((x) => weak.includes(x)).join('・')}号艇）` }
-      if (g.type === '2連単' && !g.out && g.combo[0] === '1' && g.ratio >= 1.5 && (ONE_STRONG.includes(r.jcd) || weak.best === '1')) {
+      // 12/16夜 v10.16（タクゾーさん「あくまで回収率」）：1号艇・風・展示1位の上乗せはやめた（5年分で回収率が下がっていた）
+      if (false && g.type === '2連単' && !g.out && g.combo[0] === '1' && g.ratio >= 1.5 && (ONE_STRONG.includes(r.jcd) || weak.best === '1')) {
         g.one = ONE_STRONG.includes(r.jcd) ? '1号艇が売れ方より勝つ場' : '1号艇が展示1位'
         g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100)
       }
@@ -395,18 +396,18 @@
       // 12/15：2連複のズレ+100%以上は300円（2期間とも利益が増えた +57,890円・+66,240円、ogr-data/stake2.py）。2連複は最大300円
       if (g.type === '2連複' && isQuin(g)) g.stake = g.ratio >= 2 ? 300 : 100
       const ok = (g.type === '2連単' && !g.out && g.ratio >= 1.5) || (g.type === '2連複' && isQuin(g))
-      if (ok && weak.wind >= 5) { g.windUp = weak.wind; g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100) }
+      if (false && ok && weak.wind >= 5) { g.windUp = weak.wind; g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100) }
       // 12/14追加（7〜12月で合格）：①頭が「展示番長」で今日の展示が5・6位なら外す（利益5/6・回収率5/6ヶ月で改善）②頭が今日の展示1位なら+100円（4/6・4/6）
       if (ok && g.type === '2連単' && weak.rank) {
         const a1 = g.combo[0], rk = weak.rank[a1], t1 = boats && boats[a1] && boats[a1].t
         if (rk >= 5 && t1 && BAN.has(t1)) { g.out = '展示番長で今日の展示が悪い'; g.stake = 100 }
-        else if (rk === 1) { g.exUp = true; g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100) }
+        else if (false && rk === 1) { g.exUp = true; g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100) }
       }
       // 12/14追加（7〜12月で利益5/6・回収率5/6ヶ月改善）：ナイター場（桐生・蒲郡・住之江・丸亀・下関・若松・芦屋・大村）の7R以降の2連単は+100円
       // 12/16夜 v10.12：ナイター7R以降の上乗せはやめた
       if (false && ok && g.type === '2連単' && !g.out && ['01', '07', '12', '15', '19', '20', '21', '24'].includes(r.jcd) && r.rno >= 7) { g.nightUp = true; g.stake = Math.min(capOf(g.odds), (g.stake || 100) + 100) }
       // 12/14追加（7〜12月で利益6/6・回収率6/6ヶ月改善）：頭が4〜6号艇で本番のスタートが展示より遅れがちな「控える型」、かつ内側の艇が「踏み込む型」なら外す
-      if (false && ok && g.type === '2連単' && !g.out && boats && '456'.includes(g.combo[0])) {   // 12/16夜 v10.12：控える型・踏み込む型はやめた
+      if (ok && g.type === '2連単' && !g.out && boats && '456'.includes(g.combo[0])) {   // 12/16夜 v10.16：回収率で決め直して戻した
         const a1 = g.combo[0], t1 = boats[a1] && boats[a1].t, ti = boats[String(+a1 - 1)] && boats[String(+a1 - 1)].t
         if (t1 && ti && HIKAE.has(t1) && FUMI.has(ti)) { g.out = 'スタートを控える型で、内側が踏み込む型'; g.stake = 100 }
       }
@@ -442,7 +443,7 @@
     const qz = new Set(gaps.filter((g) => g.type === '2連複' && g.ratio >= 1.5).map((g) => g.combo.split(/[=-]/).sort().join('')))
     const ez = new Set(gaps.filter((g) => g.type === '2連単' && g.ratio >= 1.5 && g.ratio < 3).map((g) => g.combo.split('-').sort().join('')))
     if (r.jcd === '24') gaps.forEach((g) => { g.out = '大村は買わない' })   // 12/16夜 v10.12：5年分の5期間すべてで、大村を買わないほうが利益が増えた（合計+277,990円）
-    if (false) gaps.forEach((g) => {   // 12/16夜 v10.12：矛盾したズレも買う
+    gaps.forEach((g) => {   // 12/16夜 v10.16：回収率で決め直して戻した（矛盾したズレは買わない）
       const k = g.combo.split(/[=-]/).sort().join('')
       if (g.type === '2連単' && !g.out && g.ratio >= 1.5 && qz.has(k)) g.out = '2連複にも同じ組のズレ（矛盾）'
       if (g.type === '2連複' && ez.has(k)) g.out = '2連単にも同じ組のズレ（矛盾）'
@@ -456,7 +457,7 @@
         const L = ['1', '2', '3', '4', '5', '6'].filter((z) => z !== x && z !== y).map((z) => trifecta[`${p1}-${p2}-${z}`]).concat([exacta[`${p2}-${p1}`]])
         if (L.every((v) => v > 0)) best = Math.max(best, g.odds * L.reduce((t, v) => t + 1 / v, 0))
       }
-      if (best >= 1.5) { g.why = 'mix'; g.mix = best; g.sortR = 1.49; g.stake = 100 }
+      if (false && best >= 1.5) { g.why = 'mix'; g.mix = best; g.sortR = 1.49; g.stake = 100 }   // 12/16夜 v10.16：券種混合はやめた（回収率を下げていた）
     })
     // 単勝・複勝・拡連複（試験中）は12/13で外した：締切3分前の記録で2日続けて回収率5割台
     // 12/15追加（ズレ以外の買い目）：蒲郡の特選・特賞（9〜12R）は5号艇の複勝を100円。2022〜2026年の5年とも回収率104〜140%（合計121%、2,075レース）（ogr-data/k5.py）
@@ -498,7 +499,8 @@
     })
     a.gs.filter((g) => g.why === 'fixed').forEach((g) => out.push({ id: `F|${g.type}|${g.combo}`, type: g.type, combo: g.combo, odds: 0, stake: 100, part: '蒲郡特選の複勝', g }))
     // 12/13追加：レベル5・4のレースは2連単・2連複を+100円（最大300円）。2ヶ月とも回収率が上がった（143→146%、128→132%）
-    if (levelOf(out) >= 4) out.forEach((t) => { if (t.type !== '3連単' && !(t.g && (t.g.why === 'fixed' || t.g.why === 'mix'))) { t.stake = Math.min(t.type === '2連複' ? 300 : capOf(t.odds), t.stake + 100); t.lvUp = true } })
+    if (false && levelOf(out) >= 4) out.forEach(   // 12/16夜 v10.16：レベル4・5の+100円はやめた
+     (t) => { if (t.type !== '3連単' && !(t.g && (t.g.why === 'fixed' || t.g.why === 'mix'))) { t.stake = Math.min(t.type === '2連複' ? 300 : capOf(t.odds), t.stake + 100); t.lvUp = true } })
     // 12/15追加：レベル5のレースは2連単・2連複をさらに+200円（最大500円）。条件の総当たりで両期間とも約170%と分かった（7/10〜12/10 1,852点170%・2025/11〜2026/7 1,758点168%）
     //   +200円で利益 +244,900円（6/6ヶ月）／+227,880円（7/9ヶ月）（ogr-data/level5.py）
     // 12/15夜（Takuさんの案）：レベル5は2連単・2連複を全部1,000円に。1,000円で利益 +863,040円（7/10〜12/10、6/6ヶ月）／+736,440円（2025/11〜2026/7、7/9ヶ月）（ogr-data/level5b.py）
@@ -508,7 +510,7 @@
     out.forEach((t) => {
       if (!t.g || t.g.why === 'fixed' || t.type === '3連単') return
       const mix = t.g.why === 'mix'
-      const up = (a.r && +a.r.rno <= 4) + (!mix && t.g.ratio >= 2) + (t.type === '2連単' && t.odds <= 50) + (t.type === '2連単' && t.combo.split('-')[1] === '1')
+      const up = (!mix && t.g.ratio >= 2) + (t.type === '2連単' && t.combo.split('-')[1] === '1')   // 12/16夜 v10.16：1〜4R・50倍以下の+100円はやめた（回収率で決め直し）
       if (up) { t.stake += 100 * up; t.condUp = up }
     })
     return out
@@ -627,7 +629,7 @@
     if (g.huge) { g.stake = 100; g.why = 'huge'; g.out = 'ズレ+200%以上（大口ズレ・12/13で外した）'; return }
     // A級の条件と、ズレの大きさ（+70%以上で200円・+100%以上で300円）の、大きい方を使う
     //   2ヶ月とも利益が増えた形：11〜12月 +155,310→+161,860円、10〜11月 +25,220→+53,920円
-    const byA = g.badA.length && !badA(boats, a) && !badA(boats, b) ? (g.ratio >= 2 ? 300 : 200) : 100
+    const byA = 100   // 12/16夜 v10.16：人気先行A級の金額アップはやめた
     const byGap = g.ratio >= 2 ? 300 : g.ratio >= 1.7 ? 200 : 100
     // オッズで分ける（v6.3）：50倍以下は1段上げ（最大300円）、50倍を超える目は100円に抑える
     //   2ヶ月とも利益が増えた形：11〜12月 +161,260→+174,550円、10〜11月 +53,020→+75,810円
@@ -1018,7 +1020,7 @@ ${rows || '<section class="card"><div class="muted">本日の残りレースは�
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${left}秒`}</span></div>
 <div class="bar">
   <div class="row"><button class="chip win ${S.win ? 'on' : ''}" data-act="win">${S.win ? '★ 勝ちパターンだけ' : '☆ 勝ちパターンだけ'}</button>${S.win ? `<button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button><button class="chip" data-act="early">知らせる：${S.early === 5 ? '5分前（試験中）' : '3分前'}</button>` : ''}</div>
-  ${S.win ? `<div class="winline">2連単 ＋ 2連複（1号艇入り） ・ +50%以上 ・ 2連単300倍・2連複150倍まで ・ 締切${S.early === 5 ? '5' : '3'}分前ごろに、1レース分をまとめて大きく知らせます<br><span style="font-weight:400;color:var(--dim)">試験中：紐の力が近いのに1艇だけ2倍以上売れていない3連単を100円上乗せ　／　外す目：頭B2・大村・大整備なのに展示が悪い艇の1・2着　／　頭1号艇で「1号艇が売れ方より勝つ8場」か「1号艇が展示1位」なら+100円　／　金額：50倍以下は100円＋（A級条件・ズレ+70%で+100円、ズレ+100%で+200円）・上乗せは50倍以下なら最大500円、50倍超は最大300円</span></div>` : `<div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip ${S.cap ? 'on' : ''}" data-act="cap">${S.cap ? '150倍まで' : '上限なし'}</button><button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
+  ${S.win ? `<div class="winline">2連単 ＋ 2連複（1号艇入り） ・ +50%以上 ・ 150倍まで ・ 締切${S.early === 5 ? '5' : '3'}分前ごろに、1レース分をまとめて大きく知らせます<br><span style="font-weight:400;color:var(--dim)">試験中：紐の力が近いのに1艇だけ2倍以上売れていない3連単を100円上乗せ　／　外す目：頭B2・大村・大整備なのに展示が悪い艇の1・2着　／　頭1号艇で「1号艇が売れ方より勝つ8場」か「1号艇が展示1位」なら+100円　／　金額：50倍以下は100円＋（A級条件・ズレ+70%で+100円、ズレ+100%で+200円）・上乗せは50倍以下なら最大500円、50倍超は最大300円</span></div>` : `<div class="row">${chip('type', 'all', 'すべて', S.type === 'all')}${chip('type', '2連単', '2連単', S.type === '2連単')}${chip('type', '2連複', '2連複', S.type === '2連複')}${chip('type', '3連複', '3連複', S.type === '3連複')}${chip('type', '3連単', '3連単1点', S.type === '3連単')}<button class="chip ${S.cap ? 'on' : ''}" data-act="cap">${S.cap ? '150倍まで' : '上限なし'}</button><button class="chip snd ${S.sound ? 'on' : ''}" data-act="sound">${S.sound ? '♪ 音あり' : '♪ 音なし'}</button></div>
   <div class="row"><span class="lbl">基準</span>${[1.15, 1.3, 1.5, 2].map((v) => chip('th', v, `+${pct(v)}%`, Math.abs(S.th - v) < 1e-9)).join('')}</div>`}
 </div>
 ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}分前のレースはありません。締切${SCAN_TO_MIN}分前になると自動でチェックが始まります。下のレースを押すと、今すぐチェックできます。</div></section>`}
