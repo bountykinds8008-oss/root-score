@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.14'
+  const VERSION = '10.15'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -468,7 +468,7 @@
   const keyOf = (r) => `${r.jcd}-${r.rno}`
   const st = {
     schedule: [], schedAt: 0, targets: [], manual: [], results: {}, prev: {},
-    status: '読み込み中…', busy: false, nextAt: 0, checking: new Set(), final: {}, finalBusy: new Set(), handled: {},
+    status: '読み込み中…', busy: false, nextAt: 0, checking: new Set(), final: {}, finalBusy: new Set(), handled: {}, cand: {},
   }
   const notified = new Set()
   // ---------- 1日の記録（買った・見送った）と結果 ----------
@@ -850,7 +850,15 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
       const total = ts.reduce((t, x) => t + x.stake, 0)
       return `<section class="card sbuy ${fin ? 'fin' : ''}">${head}
         <div class="sst">${fin ? '<b class="yes">買う（確定）</b>' : '<b class="pre">買う候補（20秒前ごろに確定）</b>'}${lvTag(levelOf(ts))}<span class="stot">${ts.length}点・${total}円</span></div>
-        ${ts.map((t) => `<div class="stk2"><span class="stt">${nm[t.type] || t.type}</span><span class="stb">${box(t.combo)}</span><b class="sty">${t.stake}円</b></div>`).join('')}
+        ${ts.map((t) => {
+          // 12/16夜（タクゾーさん「その時の倍率を出してくれないと、安すぎたらやめる判断ができない」）：今の倍率と、候補の時からの変化
+          const ck = `${k}|${t.type}|${t.combo}`
+          if (!fin && t.odds && st.cand[ck] == null) st.cand[ck] = t.odds
+          const c0 = st.cand[ck], ch = fin && c0 && t.odds ? Math.round((t.odds / c0 - 1) * 100) : null
+          const od = t.odds ? `<span class="sod">${f1(t.odds)}倍${ch != null && ch !== 0 ? `<i class="${ch < 0 ? 'dn' : 'up'}">${ch < 0 ? '▼' : '▲'}${Math.abs(ch)}%</i>` : ''}</span>` : ''
+          return `<div class="stk2"><span class="stt">${nm[t.type] || t.type}</span><span class="stb">${box(t.combo)}</span>${od}<b class="sty">${t.stake}円</b></div>`
+        }).join('')}
+        ${fin ? '<div class="sm dim">倍率は確定の時点のもの。払戻は締切後の倍率で、ズレ目は締切までにさらに下がりやすい（▼＝候補の時より下がった）</div>' : ''}
         <button class="btn ghost ssh" data-act="share-race" data-r="${esc(k)}">この買い目を送る</button>
       </section>`
     }).join('')
@@ -858,7 +866,7 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
     const R0 = REP[hd], sumT = (T) => Object.values(T || {}).reduce((a, x) => ({ n: a.n + x.n, cost: a.cost + x.cost, back: a.back + x.back }), { n: 0, cost: 0, back: 0 })
     const tcell = (lab, x) => { if (!x || !x.cost) return `<div><span class="dim">${lab}</span><b class="dim">--</b><i>まだ</i></div>`; const roi = Math.round(x.back / x.cost * 1000) / 10, pl = x.back - x.cost; return `<div><span class="dim">${lab}</span><b class="${roi >= 100 ? 'pos' : 'neg'}">${roi}%</b><i>${pl >= 0 ? '+' : ''}${yen(pl)}円</i></div>` }
     const D0 = R0 && R0.ok ? R0.data : null
-    const today = `<section class="card ttl"><div class="sct">今日のトータル（全部買っていたら）</div><div class="tg3">${tcell('確定（約35秒前）', D0 && sumT(D0.half && D0.half.types))}${tcell('20秒前', D0 && sumT(D0.twenty && D0.twenty.types))}${tcell('1分前（候補）', D0 && sumT(D0.one && D0.one.types))}</div><div class="sm dim">結果が出たレースだけ。30分ごとに更新されます（12/17から）</div></section>`
+    const today = `<section class="card ttl"><div class="sct">今日のトータル（全部買っていたら）</div><div class="tg3">${tcell('確定', D0 && sumT(D0.half && D0.half.types))}${tcell('20秒前', D0 && sumT(D0.twenty && D0.twenty.types))}${tcell('1分前（候補）', D0 && sumT(D0.one && D0.one.types))}</div><div class="sm dim">結果が出たレースだけ。30分ごとに更新されます（12/17から）</div></section>`
     return `
 <header>
   <div><h1>エッジ<small class="ot">オンザ</small>ボート</h1><div class="brand">EDGE <small class="ot">on the</small> BOAT</div></div>
@@ -1028,7 +1036,7 @@ ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}�
 .sh{display:flex;gap:8px;align-items:baseline}.sh .cd{margin-left:auto}.sv{margin-top:4px;font-size:15px}
 .nob{color:#ff7a7a;font-size:18px}.sbuy{border:2px solid rgba(255,200,80,.5)}.sbuy.fin{border-color:#3ddc97}
 .sst{display:flex;align-items:center;gap:8px;margin:6px 0}.yes{font-size:22px;color:#3ddc97}.pre{font-size:18px;color:#ffc850}.stot{margin-left:auto;font-weight:800}.ssh{width:100%;margin-top:8px}.cnote p{margin:6px 0;line-height:1.6}.tg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center;margin:6px 0}.tg3 div{display:flex;flex-direction:column}.tg3 b{font-size:22px}.tg3 i{font-style:normal;font-size:12px}
-.stk2{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.07)}.stt{width:52px;color:var(--dim);font-size:13px}.stb{font-size:20px}.sty{margin-left:auto;font-size:20px;color:#3ddc97}
+.stk2{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.07)}.sod{font-size:15px;color:#e8edf2;font-weight:700}.sod i{font-style:normal;font-size:12px;margin-left:4px}.sod i.dn{color:#ff8a8a}.sod i.up{color:#7aa7ff}.stt{width:52px;color:var(--dim);font-size:13px}.stb{font-size:20px}.sty{margin-left:auto;font-size:20px;color:#3ddc97}
 :root{--bg:#0b0f14;--card:#141a22;--card2:#19212b;--line:#232c38;--ink:#e8edf2;--dim:#8a97a6;--hit:#3ddc97;--hitbg:rgba(61,220,151,.11);--warn:#ffb547;--cold:#7aa7ff;--coldbg:rgba(122,167,255,.09)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg)!important;color:var(--ink);font:15px/1.5 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}

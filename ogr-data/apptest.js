@@ -36,14 +36,17 @@ const RACES = JSON.parse(fs.readFileSync(path.join(__dirname, 'apptest_races.jso
       })
       st.targets = st.schedule
       paint()
+      // 候補→確定で倍率の変化（▼）が出るか：最初のレースを候補で一度描き、倍率を2割下げて確定にする
+      const k0 = T.keyOf(st.schedule[2]); delete st.final[k0]; paint()
+      st.results[k0].gaps.forEach((g) => { g.odds = Math.round(g.odds * 0.8 * 10) / 10 }); st.final[k0] = now; paint()
       const txt = document.body.innerText
       const plans = RACES.map((x) => T.inoutPlan({ exacta: x.ex, trifecta: x.tri, trio: x.trio })).filter((p) => p && p.list)
       const tickets = st.schedule.map((r) => T.ticketsOf({ gs: T.hotOf(st.results[T.keyOf(r)]), r })).filter((t) => t.length)
-      return { ioShown: (txt.match(/買う候補|買う（確定）/g) || []).length, buy: (txt.match(/買う/g) || []).length, len: txt.length, plans: plans.length, tickets: tickets.length, stakes: tickets.flat().map((t) => t.stake), ver: (txt.match(/v\d+\.\d+/) || [''])[0] }
+      return { down: (txt.match(/▼\d+%/g) || []).length, ioShown: (txt.match(/買う候補|買う（確定）/g) || []).length, buy: (txt.match(/買う/g) || []).length, len: txt.length, plans: plans.length, tickets: tickets.length, stakes: tickets.flat().map((t) => t.stake), ver: (txt.match(/v\d+\.\d+/) || [''])[0] }
     }, RACES)
     await page.screenshot({ path: path.join(process.env.APPTEST_OUT || '/tmp', `apptest-${mode}.png`) })
-    const ok = !errs.length && r.len > 200 && (mode === 'full' || r.buy > 0) && (mode !== 'inout' || (r.plans > 0 && r.ioShown > 0)) && (mode !== 'simple' || r.tickets > 0) && r.stakes.every((s) => s >= 100 && s % 100 === 0)
-    console.log(`${ok ? 'OK ' : 'NG '} ${mode}: 画面の「買う」${r.buy}・買い目のあるレース${r.tickets}・インもアウトもの買いレース${r.plans}・${r.ver}${errs.length ? '・エラー: ' + errs.slice(0, 3).join(' / ') : ''}`)
+    const ok = !errs.length && r.len > 200 && (mode === 'full' || r.buy > 0) && (mode !== 'inout' || (r.plans > 0 && r.ioShown > 0)) && (mode !== 'simple' || (r.tickets > 0 && r.down > 0)) && r.stakes.every((s) => s >= 100 && s % 100 === 0)
+    console.log(`${ok ? 'OK ' : 'NG '} ${mode}: 画面の「買う」${r.buy}・買い目のあるレース${r.tickets}・インもアウトもの買いレース${r.plans}・▼${r.down}・${r.ver}${errs.length ? '・エラー: ' + errs.slice(0, 3).join(' / ') : ''}`)
     if (!ok) bad++
     await page.close()
   }
