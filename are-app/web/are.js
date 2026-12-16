@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.17'
+  const VERSION = '11.18'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -184,12 +184,13 @@
     for (let i = out.length - 1; i >= 0; i--) { const t = out[i], kk = t.k.split(/[-=]/).slice(0, 2).sort().join(''); if ((t.type !== '2連複' && qzs.has(kk)) || (t.type === '2連複' && ezs.has(kk))) out.splice(i, 1) }   // 矛盾したズレは買わない（v10.16で戻した）
     // 12/17（タクゾーさん「SLITにエッジの法則を組み込んで、一番良い形に」）：荒れる・堅いの予想で買う目を分ける（ogr-data/slitedge3.py、SLIT記録とオッズが重なる約70日）
     //   堅いと予想したレース：エッジの2連単のうち頭が1号艇以外だけ（約200%。頭1号艇 約116%・2連複 約117%は買わない）
-    //   荒れると予想したレース：エッジの2連単（約136%）と2連複（約194%）。紐の3連単（試験中）はやめた
+    //   荒れると予想したレース：エッジの2連単のうち頭が1号艇以外と、2連複。紐の3連単（試験中）はやめた
+    //   5年分（荒れる・堅いをオッズで再現、実際のSLITとの一致89.5%）：この形 142.7%（ボートエッジのS・A全部 135.1%）
     if (x.sc) {
       const kata = !(x.sc.are > x.sc.kata)
       for (let i = out.length - 1; i >= 0; i--) {
         const t = out[i]
-        if (t.himo || (kata && (t.type !== '2連単' || t.k[0] === '1'))) out.splice(i, 1)
+        if (t.himo || (t.type === '2連単' && t.k[0] === '1') || (kata && t.type !== '2連単')) out.splice(i, 1)   // 12/17：5年分で確かめて、荒れるレースでも頭1号艇の2連単は買わない（ogr-data/slitproxy.py）
       }
     }
     const ord = { '2連単': 0, '3連単': 1, '2連複': 2 }
