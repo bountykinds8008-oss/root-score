@@ -195,7 +195,7 @@ def evaluate(data, snap='1'):
                 x = L.setdefault(str(lv), [0, 0, 0]); x[0] += 1; x[1] += t['stake']; x[2] += p
                 if detail:   # 12/17 v10.24：アプリの結果画面に出す（券種別・レースごと）
                     y = T.setdefault(t['type'], {'n': 0, 'hit': 0, 'cost': 0, 'back': 0}); y['n'] += 1; y['hit'] += p > 0; y['cost'] += t['stake']; y['back'] += p
-                    rows.append({'v': s.get('v', s.get('jcd')), 'r': s['r'], 't': t['type'], 'k': t['combo'], 'o': t['odds'], 'y': t['stake'], 'p': p, 'kind': t['type']})
+                    rows.append({'v': s.get('v', s.get('jcd')), 'r': s['r'], 't': t['type'], 'k': t['combo'], 'o': t['odds'], 'y': t['stake'], 'p': p, 'kind': t['type'], 'w': ((s.get('res') or {}).get(t['type']) or [''])[0], 'g': round(t.get('ratio') or 0, 2)})   # w＝その券種の当たり目、g＝ズレ（12/18）
         out = {'n': n, 'hit': h, 'cost': c, 'back': b, 'levels': L}
         if detail: out.update(types=T, rows=rows)
         return out

@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.25'
+  const VERSION = '10.26'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -904,7 +904,7 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
     const R0 = REP[hd], sumT = (T) => Object.values(T || {}).reduce((a, x) => ({ n: a.n + x.n, cost: a.cost + x.cost, back: a.back + x.back }), { n: 0, cost: 0, back: 0 })
     const tcell = (lab, x) => { if (!x || !x.cost) return `<div><span class="dim">${lab}</span><b class="dim">--</b><i>まだ</i></div>`; const roi = Math.round(x.back / x.cost * 1000) / 10, pl = x.back - x.cost; return `<div><span class="dim">${lab}</span><b class="${roi >= 100 ? 'pos' : 'neg'}">${roi}%</b><i>${pl >= 0 ? '+' : ''}${yen(pl)}円</i></div>` }
     const D0 = R0 && R0.ok ? R0.data : null, A0 = D0 && D0.app   // 12/17 v10.24：アプリと同じ判定（S・Aだけ）の成績。前は古い買い方（レベル1〜5・上乗せ全部）で数えていて、全部マイナスに見えていた
-    const today = `<section class="card ttl"><div class="sct">今日のトータル（アプリの買い目を全部買っていたら）</div><div class="tg3">${tcell('1分前', A0 && A0.one)}${tcell('20秒前', A0 && A0.twenty)}</div><div class="sm dim">S・Aの目だけ・アプリの金額どおり。結果が出たレースだけ。30分ごとに更新されます</div></section>`
+    const today = `<section class="card ttl"><div class="sct">今日のトータル（アプリの買い目を全部買っていたら）</div><div class="tg3 tg2"><a data-act="rev" data-s="one">${tcell('1分前', A0 && A0.one)}</a><a data-act="rev" data-s="twenty">${tcell('20秒前', A0 && A0.twenty)}</a></div><div class="sm dim">S・Aの目だけ・アプリの金額どおり。結果が出たレースだけ。押すと、何をいくらで買ったかの一覧が出ます</div></section>`
     return `
 <header>
   <div><h1>エッジ<small class="ot">オンザ</small>ボート</h1><div class="brand">EDGE <small class="ot">on the</small> BOAT</div></div>
@@ -935,7 +935,8 @@ ${rows || '<section class="card"><div class="muted">本日の残りレースは�
     const roiOf = (x) => x && x.cost ? Math.round(x.back / x.cost * 1000) / 10 : null
     const cell = (lab, x) => { const r = roiOf(x); return r == null ? `<div><span class="dim">${lab}</span><b class="dim">--</b><i>記録なし</i></div>` : `<div><span class="dim">${lab}</span><b class="${r >= 100 ? 'pos' : 'neg'}">${r}%</b><i>${x.back - x.cost >= 0 ? '+' : ''}${yen(x.back - x.cost)}円</i></div>` }
     const line = (lab, x) => { const r = roiOf(x); return `<div class="rpl"><span>${esc(lab)}</span><span>${x.n}点・的中${x.hit}</span><b class="${r >= 100 ? 'pos' : 'neg'}">${r}%</b></div>` }
-    const R0 = REP[k], D = R0 && R0.ok ? R0.data : null, AP = D && D.app, O = AP && AP.one && AP.one.races ? AP.one : null   // 12/17 v10.24：アプリと同じ判定（S・Aだけ）
+    const R0 = REP[k], D = R0 && R0.ok ? R0.data : null, AP = D && D.app, O1 = AP && AP.one && AP.one.races ? AP.one : null, O2 = AP && AP.twenty && AP.twenty.races ? AP.twenty : null
+    const SN = st.revSnap === 'twenty' ? 'twenty' : 'one', O = SN === 'twenty' ? O2 : O1, SNL = SN === 'twenty' ? '20秒前' : '1分前'   // 12/18 v10.26：押した方（1分前／20秒前）の買い目を出す   // 12/17 v10.24：アプリと同じ判定（S・Aだけ）
     const N = NOTE[k] && NOTE[k].ok ? NOTE[k].data : null
     // 7日間の合計（1分前）
     const wk = days.map((d) => { const a = REP[d] && REP[d].ok && REP[d].data.app && REP[d].data.app.one; return a && a.races && a.types ? sumT(a.types) : null }).filter(Boolean)
@@ -943,18 +944,20 @@ ${rows || '<section class="card"><div class="muted">本日の残りレースは�
     // レースごと（1分前に選んだ目）
     const byRace = {}
     for (const x of (O && O.rows) || []) { if (x.kind !== '2連単' && x.kind !== '2連複') continue; const key = `${x.v} ${x.r}R`; (byRace[key] = byRace[key] || []).push(x) }
+    const op = st.revOpen || {}
     const races = Object.entries(byRace).map(([key, L]) => {
-      const cost = L.reduce((a, x) => a + x.y, 0), back = L.reduce((a, x) => a + x.p, 0)
-      return `<div class="lr"><div><b>${esc(key)}</b> <span class="dim">${L.map((x) => `${x.t === '2連複' ? '複' : ''}${esc(x.k.replace(/-/g, '→'))} ${x.y}円`).join('・')}</span></div><div class="lr2">${back ? `<b class="pos">的中 ${yen(back)}円</b>` : '<span class="neg">はずれ</span>'}<span class="dim">${yen(cost)}円</span></div></div>`
+      const cost = L.reduce((a, x) => a + x.y, 0), back = L.reduce((a, x) => a + x.p, 0), ok = `${k}|${SN}|${key}`
+      const det = op[ok] ? `<div class="rdet">${L.map((x) => `<div class="rdl"><span>${x.t}</span><b>${esc(x.t === '2連複' ? x.k.replace(/-/g, '=') : x.k.replace(/-/g, '→'))}</b><span>${f1(x.o)}倍</span><span>${yen(x.y)}円</span>${x.p ? `<b class="pos">的中 ${yen(x.p)}円</b>` : `<span class="neg">はずれ${x.w ? `（${esc(x.w)}）` : ''}</span>`}</div>`).join('')}</div>` : ''
+      return `<div class="lr" data-act="revopen" data-k="${esc(ok)}"><div><b>${esc(key)}</b> <span class="dim">${L.length}点・${L.map((x) => `${x.t === '2連複' ? '複' : ''}${esc(x.k.replace(/-/g, '→'))} ${f1(x.o)}倍 ${x.y}円`).join('・')}</span></div><div class="lr2">${back ? `<b class="pos">的中 ${yen(back)}円</b>` : '<span class="neg">はずれ</span>'}<span class="dim">${yen(cost)}円 ${op[ok] ? '▲' : '▼くわしく'}</span></div>${det}</div>`
     }).join('')
     return `
 <header><div><h1>${lbl(k)}の振り返り</h1><div class="brand">REVIEW</div></div><div><button class="btn primary" data-act="main">◀ 戻る</button></div></header>
 <div class="row">${days.map((d) => `<button class="chip ${d === k ? 'on' : ''}" data-act="rev" data-d="${d}">${lbl(d)}</button>`).join('')}</div>
 <section class="card"><div class="sct">Claudeのひとこと</div>${N ? `<div class="cnote">${(N.text || []).map((t) => `<p>${esc(t)}</p>`).join('')}</div><div class="sm dim">${esc(N.at || '')}</div>` : `<div class="sm dim">${k === hd ? '毎晩23時ごろ、その日の結果を見て書きます。' : 'この日のひとことはありません。'}</div>`}</section>
-<section class="card ttl"><div class="sct">この日のトータル（アプリの買い目を全部買っていたら）</div><div class="tg3">${cell('1分前', O)}${cell('20秒前', AP && AP.twenty && AP.twenty.races ? AP.twenty : null)}</div>
+<section class="card ttl"><div class="sct">この日のトータル（アプリの買い目を全部買っていたら）</div><div class="tg3 tg2"><a data-act="revsnap" data-s="one" class="${SN === 'one' ? 'son' : ''}">${cell('1分前', O1)}</a><a data-act="revsnap" data-s="twenty" class="${SN === 'twenty' ? 'son' : ''}">${cell('20秒前', O2)}</a></div>
 ${wk.length ? `<div class="sm">直近${wk.length}日の合計（1分前）：<b class="${roiOf(wsum) >= 100 ? 'pos' : 'neg'}">${roiOf(wsum)}%</b>　${wsum.back - wsum.cost >= 0 ? '+' : ''}${yen(wsum.back - wsum.cost)}円</div>` : ''}</section>
-${O ? `<section class="card"><div class="sct">券種別（1分前・アプリの金額どおり）</div>${Object.entries(O.types || {}).map(([t, x]) => line(t, x)).join('')}</section>
-<h2>レースごと <span class="dim">締切1分前に出た目</span></h2><div class="list">${races || '<div class="muted pad">買う目はありませんでした</div>'}</div>` : `<section class="card"><div class="muted">${R0 && !R0.ok ? 'この日の記録はまだありません。13:20ごろ・18:00ごろ・最終レースの後に更新されます。' : '<span class="spin"></span>読み込み中'}</div></section>`}
+${O ? `<section class="card"><div class="sct">${SNL}に買った分：${O.n}点・${yen(O.cost)}円 → ${yen(O.back)}円（${O.back - O.cost >= 0 ? '+' : ''}${yen(O.back - O.cost)}円）</div>${Object.entries(O.types || {}).map(([t, x]) => line(t, x)).join('')}</section>
+<h2>レースごと <span class="dim">締切${SNL}に出た目・押すとくわしく</span></h2><div class="list">${races || '<div class="muted pad">買う目はありませんでした</div>'}</div>` : `<section class="card"><div class="muted">${R0 && !R0.ok ? 'この日の記録はまだありません。13:20ごろ・18:00ごろ・最終レースの後に更新されます。' : '<span class="spin"></span>読み込み中'}</div></section>`}
 <div class="note">サーバーが記録した、その時点のオッズでアプリと同じ判定（S・Aだけ・アプリの金額）をした買い目の成績です（アプリを開いていなかった時間も入っています）。12/16以前は判定に必要なデータが記録に無いので出ません。<br>v${VERSION}</div>
 <div id="ogr-toast" class="toast"></div>${alertHTML()}`
   }
@@ -1074,7 +1077,7 @@ ${cards || `<section class="card"><div class="muted">今、締切${SCAN_TO_MIN}�
 .srow{display:block;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.07)}.srow.wait{opacity:.7}
 .sh{display:flex;gap:8px;align-items:baseline}.sh .cd{margin-left:auto}.sv{margin-top:4px;font-size:15px}
 .nob{color:#ff7a7a;font-size:18px}.sbuy{border:2px solid rgba(255,200,80,.5)}.sbuy.fin{border-color:#3ddc97}
-.sst{display:flex;align-items:center;gap:8px;margin:6px 0}.yes{font-size:22px;color:#3ddc97}.pre{font-size:18px;color:#ffc850}.stot{margin-left:auto;font-weight:800}.ssh{width:100%;margin-top:8px}.cnote p{margin:6px 0;line-height:1.6}.tg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center;margin:6px 0}.tg3 div{display:flex;flex-direction:column}.tg3 b{font-size:22px}.tg3 i{font-style:normal;font-size:12px}
+.sst{display:flex;align-items:center;gap:8px;margin:6px 0}.yes{font-size:22px;color:#3ddc97}.pre{font-size:18px;color:#ffc850}.stot{margin-left:auto;font-weight:800}.ssh{width:100%;margin-top:8px}.cnote p{margin:6px 0;line-height:1.6}.tg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center;margin:6px 0}.tg3 div{display:flex;flex-direction:column}.tg2{grid-template-columns:1fr 1fr}.tg2 a{display:block;border:1px solid var(--line);border-radius:10px;padding:4px;color:inherit;text-decoration:none}.tg2 a.son{border-color:#ffc850}.rdet{margin-top:6px;border-top:1px solid var(--line);padding-top:4px}.rdl{display:grid;grid-template-columns:.9fr .9fr .8fr .8fr 1.6fr;gap:4px;font-size:12px;padding:2px 0}.tg3 b{font-size:22px}.tg3 i{font-style:normal;font-size:12px}
 .stk2{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.07)}.tier{display:inline-block;font-size:11px;padding:0 4px;border-radius:4px;margin-right:3px;color:#000}.tier.tS{background:#f5c542}.tier.tA{background:#9fd3ff}.sod{font-size:15px;color:#e8edf2;font-weight:700}.sod i{font-style:normal;font-size:12px;margin-left:4px}.sod i.dn{color:#ff8a8a}.sod i.up{color:#7aa7ff}.stt{width:52px;color:var(--dim);font-size:13px}.stb{font-size:20px}.sty{margin-left:auto;font-size:20px;color:#3ddc97}
 :root{--bg:#0b0f14;--card:#141a22;--card2:#19212b;--line:#232c38;--ink:#e8edf2;--dim:#8a97a6;--hit:#3ddc97;--hitbg:rgba(61,220,151,.11);--warn:#ffb547;--cold:#7aa7ff;--coldbg:rgba(122,167,255,.09)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1240,7 +1243,9 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
     else if (act === 'win') { S.win = !S.win; save(); paint() }
     else if (act === 'al-done' || act === 'al-skip') { const a = st.alerts.shift(); if (a) { logAlert(a, act === 'al-done'); st.handled[keyOf(a.r)] = a.gs.map((g) => g.type + g.combo) } paint(); if (st.alerts.length) ring() }
     else if (act === 'day') { st.view = 'day'; st.dayKey = el.dataset.d || hd; window.scrollTo(0, 0); paint(); loadRep(st.dayKey); const d = LOG[st.dayKey]; if (d && await fillResults(d, st.dayKey)) paint() }
-    else if (act === 'rev') { st.view = 'rev'; st.dayKey = el.dataset.d || hd; window.scrollTo(0, 0); paint() }
+    else if (act === 'rev') { st.view = 'rev'; st.dayKey = el.dataset.d || st.dayKey || hd; if (!el.dataset.d) st.dayKey = hd; if (el.dataset.s) st.revSnap = el.dataset.s; window.scrollTo(0, 0); paint() }
+    else if (act === 'revsnap') { st.revSnap = el.dataset.s; paint() }
+    else if (act === 'revopen') { st.revOpen = st.revOpen || {}; st.revOpen[el.dataset.k] = !st.revOpen[el.dataset.k]; paint() }
     else if (act === 'main') { st.view = 'main'; paint() }
     else if (act === 'flip') { const d = LOG[st.dayKey] || []; const x = d.find((y) => y.id === el.dataset.id); if (x) { x.buy = !x.buy; saveLog(); paint() } }
     else if (act === 'refresh') { run(true) }
