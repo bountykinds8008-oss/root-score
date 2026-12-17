@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.18'
+  const VERSION = '11.19'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -112,6 +112,8 @@
     const mx = Math.max(...sc), e = sc.map((v) => Math.exp(v - mx)), z = e.reduce((t, v) => t + v, 0)
     const out = {}; ['1', '2', '3', '4', '5', '6'].forEach((b, i) => { out[b] = e[i] / z / pm[i] }); return out
   }
+  // 12/18 v11.19：枠を埋める順番（5年分・締切オッズ・100円均一の回収率。ogr-data/BASE.md）
+  const FILL_ROI = {"are": {"その他ズレ2連単・ズレ1.15-1.5": 0.921, "その他ズレ2連複・ズレ1.15-1.5": 0.882, "その他ズレ2連単・ズレ1.5+": 0.883, "エッジB・2連複": 1.051, "その他ズレ2連複・ズレ1.5+": 1.099, "エッジB・2連単": 1.222, "エッジA・2連複": 1.74, "エッジS・2連単": 1.471, "エッジA・2連単": 1.164, "エッジB・2連単・頭1": 1.384, "エッジS・2連単・頭1": 1.442, "エッジA・2連単・頭1": 1.433}, "kata": {"その他ズレ2連単・ズレ1.15-1.5": 0.791, "その他ズレ2連複・ズレ1.15-1.5": 0.761, "その他ズレ2連複・ズレ1.5+": 0.734, "エッジA・2連複": 1.395, "その他ズレ2連単・ズレ1.5+": 0.724, "エッジB・2連複": 1.135, "エッジB・2連単": 1.141, "エッジA・2連単": 1.267, "エッジS・2連単・頭1": 1.244, "エッジS・2連単": 1.254, "エッジA・2連単・頭1": 1.336, "エッジB・2連単・頭1": 1.149}}
   function buyOf(x) {
     const ex = x.ex || {}, qu = x.qu || {}, tri = x.tri || {}
     if (!Object.keys(ex).length || !Object.keys(tri).length) return null
@@ -147,7 +149,7 @@
       if (g < 1.5 || g >= 3) continue   // +200%以上（大口ズレ）は12/13で外した
       const ea = ER ? ER[a] : null
       if (EDGE && EDGE.cut > 0 && ea != null && ea < EDGE.cut) continue   // 計算で頭の見立てが大きく下がる目は外す（ボートエッジと同じ）
-      if (!(g >= 1.7 || (ea || 0) >= 1.05)) continue   // S・Aの目だけ：ズレ+70%以上か、計算が頭を1.05倍以上に上げた目（ボートエッジ v10.20 と同じ）
+      const tier = (g >= 2 || (ea || 0) >= 1.05) ? 'S' : g >= 1.7 ? 'A' : 'B'   // 12/18 v11.19：Bも候補に（枠を埋めるときに使う。S・Aの定義はボートエッジと同じ）
       let stake = 100
       if (g < 3) {
         const byA = 100   // 人気先行A級の金額アップはやめた（v10.16）
@@ -160,7 +162,7 @@
       // 1号艇・風・展示1位の上乗せはやめた（v10.16、回収率で決め直し）
       if (false && exRank(a) === 1) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)
       if (mHit(a) || mHit(b)) stake = Math.min(eo <= 50 ? 500 : 300, stake + 100)   // 12/14：モーター30%未満なのに展示2位以内の艇入り
-      out.push({ type: '2連単', k: pair, o: eo, g, stake, huge: g >= 3 })
+      out.push({ type: '2連単', k: pair, o: eo, g, stake, huge: g >= 3, tier })
       // 紐の上乗せ（試験中）：3着4艇の力（全国2連率＋モーター2連率の半分）の差が35以内なのに、1艇だけ兄弟の真ん中の2倍以上ついている3連単を100円
       const lg = ['1', '2', '3', '4', '5', '6'].filter((y) => y !== a && y !== b).map((y) => ({ y, o: tri[`${a}-${b}-${y}`], p: B[y] ? (B[y].g2 || 0) + (B[y].m2 || 0) * 0.5 : null }))
       if (lg.every((l) => l.o && l.p != null) && Math.max(...lg.map((l) => l.p)) - Math.min(...lg.map((l) => l.p)) <= 35) {
@@ -176,7 +178,7 @@
       if ([a, b].some((k) => B[k] && POP[B[k].toban] === 'p')) continue   // 人気先行の選手が入る目は買わない（v10.17）
       const g = qo * (1 / e1 + 1 / e2)
       best = Math.max(best, Math.min(g, 3))
-      if (g >= 2) out.push({ type: '2連複', k: k2, o: qo, g, stake: 300 })   // 2連複はズレ+100%以上だけ（v10.20）   // ズレ+100%以上は200円（12/13）
+      if (g >= 1.5) out.push({ type: '2連複', k: k2, o: qo, g, stake: g >= 2 ? 300 : 100, tier: g >= 2 ? 'A' : 'B' })   // 12/18 v11.19：ズレ+50〜100%はB（枠を埋める候補）   // 2連複はズレ+100%以上だけ（v10.20）   // ズレ+100%以上は200円（12/13）
     }
     // 12/13追加：同じ組で2連単と2連複の両方にズレ（矛盾したズレ）は両方買わない
     const qzs = new Set(Object.entries(qu).filter(([k2, qo]) => { const [p, q] = k2.split('='); const e1 = ex[`${p}-${q}`], e2 = ex[`${q}-${p}`]; return e1 && e2 && qo * (1 / e1 + 1 / e2) >= 1.5 }).map(([k2]) => k2.split('=').sort().join('')))
@@ -186,13 +188,7 @@
     //   堅いと予想したレース：エッジの2連単のうち頭が1号艇以外だけ（約200%。頭1号艇 約116%・2連複 約117%は買わない）
     //   荒れると予想したレース：エッジの2連単のうち頭が1号艇以外と、2連複。紐の3連単（試験中）はやめた
     //   5年分（荒れる・堅いをオッズで再現、実際のSLITとの一致89.5%）：この形 142.7%（ボートエッジのS・A全部 135.1%）
-    if (x.sc) {
-      const kata = !(x.sc.are > x.sc.kata)
-      for (let i = out.length - 1; i >= 0; i--) {
-        const t = out[i]
-        if (t.himo || (t.type === '2連単' && t.k[0] === '1') || (kata && t.type !== '2連単')) out.splice(i, 1)   // 12/17：5年分で確かめて、荒れるレースでも頭1号艇の2連単は買わない（ogr-data/slitproxy.py）
-      }
-    }
+    // 12/18 v11.19：荒れる・堅いの分け（v11.16〜11.18）は、下の「枠を埋める」に置き換えた
     const ord = { '2連単': 0, '3連単': 1, '2連複': 2 }
     // 1レース最大5点（ズレの大きい順。紐の上乗せは元の2連単が残るときだけ）
     const top = out.filter((t) => !t.himo).sort((p, q) => q.g - p.g)   // 1レース最大5点は v10.12 でやめた
@@ -203,6 +199,33 @@
     // 条件1つにつき+100円（v10.13）：1〜4R・ズレ+100%以上・2連単50倍以下・2着1号艇の2連単
     out.forEach((t) => { if (t.himo) return; t.stake += 100 * ((t.g >= 2) + (t.type === '2連単' && t.k.split('-')[1] === '1')) })   // 条件+100円はズレ+100%以上・2着1号艇だけ（v10.16）
     out.sort((p, q) => (ord[p.type] - ord[q.type]) || q.g - p.g)
+    // 12/18 v11.19（タクゾーさん「荒れ20点・堅い8点の枠は埋める。3連単にこだわらない。良い目は加え、買い方は省エネに」）
+    //   5年分（締切オッズ・荒れる/堅いはオッズで再現）で回収率の高い種類から順に、荒れ20点・堅い8点まで入れる。2連単・2連複で足りない分はSLITの3連単で埋める
+    //   金額：エッジのS・Aはアプリの金額、それ以外（B・ズレのある目・3連単）は100円
+    //   SLIT記録の期間（9/29〜12/11）：今のSLIT（3連単だけ）77.7% → この形 91.2%（荒れ 93.7%・堅い 89.3%）。5年分 荒れ 87.3%・堅い 82.9%（3連単の部分は見込み）
+    if (x.sc) {
+      const are = x.sc.are > x.sc.kata, N = are ? 20 : 8, R = FILL_ROI[are ? 'are' : 'kata']
+      const catOf = (t) => t.tier ? `エッジ${t.tier}・${t.type}${t.type === '2連単' && t.k[0] === '1' ? '・頭1' : ''}` : `その他ズレ${t.type}・${t.g >= 1.5 ? 'ズレ1.5+' : 'ズレ1.15-1.5'}`
+      const have = new Set()
+      const pool = out.filter((t) => !t.himo).map((t) => { have.add(t.type + t.k); return t.tier === 'B' ? { ...t, stake: 100 } : t })
+      for (const [pair, eo] of Object.entries(ex)) {
+        const [a, b] = pair.split('-'); if (!eo || have.has('2連単' + pair)) continue
+        const legs = ['1', '2', '3', '4', '5', '6'].filter((y) => y !== a && y !== b).map((y) => tri[`${a}-${b}-${y}`])
+        if (legs.some((o) => !o)) continue
+        const g = eo * legs.reduce((t, o) => t + 1 / o, 0); if (g >= 1.15) pool.push({ type: '2連単', k: pair, o: eo, g, stake: 100 })
+      }
+      for (const [k2, qo] of Object.entries(qu)) {
+        const [a, b] = k2.split('='), e1 = ex[`${a}-${b}`], e2 = ex[`${b}-${a}`]
+        if (!qo || !e1 || !e2 || have.has('2連複' + k2)) continue
+        const g = qo * (1 / e1 + 1 / e2); if (g >= 1.15) pool.push({ type: '2連複', k: k2, o: qo, g, stake: 100 })
+      }
+      pool.forEach((t) => { t.roi = R[catOf(t)] || 0 })
+      pool.sort((p, q) => (q.roi - p.roi) || (q.g - p.g))
+      const pick = pool.slice(0, N)
+      const tk = x.sc.tk && x.sc.tk[are ? 'are' : 'kata']
+      for (const l of (tk && tk.list) || []) { if (pick.length >= N) break; pick.push({ type: '3連単', k: l.k, o: tri[l.k] || l.o || 0, g: 0, stake: 100, fill: true }) }
+      out.splice(0, out.length, ...pick)
+    } else { for (let i = out.length - 1; i >= 0; i--) if (out[i].tier === 'B' || out[i].himo) out.splice(i, 1) }   // 採点が無いときはS・Aだけ（今までどおり）
     const sc = best < 1.5 ? (best - 1) * 140 : 70 + ((best - 1.5) / 1.5) * 30
     return { score: Math.max(0, Math.min(100, Math.round(sc))), gap: best, list: out, total: out.reduce((t, y) => t + y.stake, 0) }
   }
@@ -1067,6 +1090,7 @@
     repair: async () => { st.schedAt = 0; await areLoad(false) },
     results: async () => { for (const x of Object.values(ar.races)) x.tries = 0; await loadResults(); await loadResults() },
     export: () => { const recs = dayRecords(); return { hd, recs, agg: aggDay(recs) } },
+    buyOf: (x) => buyOf(x),   // 出す前の自動チェック用（12/18）
   }
 
   async function loadResults() {
@@ -1509,7 +1533,7 @@ ${rows.length ? rows.map((x) => {
         <div class="byh"><div><div class="t1"><span class="dim">${i + 1}.</span> <span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span> <span class="tg kt">買う</span>${x.sc ? `<span class="tg ${x.sc.are > x.sc.kata ? 'hd' : 'kt'}">${x.sc.are > x.sc.kata ? '荒れる' : '堅い'}</span>` : ''}<span class="dim">　${b.list.length}点・${b.total}円</span></div>
           <div class="t2">締切 ${x.deadline} ・ <span class="cd" data-dl="${x.dl}">--:--</span></div></div>
           <div class="bys on">${b.score}<small>点</small></div></div>
-        <div class="byl">${b.list.map((t) => `<div class="byt"><span class="dim">${t.type}${t.himo ? '（試験中）' : t.huge ? '（試験中）' : ''}</span> <b class="bk">${bt(t.k)}</b> <span class="dim">${f1(t.o)}倍</span> <b>${t.stake}円</b></div>`).join('')}<div class="sm">合計 <b>${b.total}円</b></div></div>
+        <div class="byl">${b.list.map((t) => `<div class="byt"><span class="dim">${t.tier ? t.tier + ' ' : t.fill ? '埋め ' : t.type !== '3連単' ? 'ズレ ' : ''}${t.type}</span> <b class="bk">${bt(t.k)}</b> <span class="dim">${f1(t.o)}倍</span> <b>${t.stake}円</b></div>`).join('')}<div class="sm">合計 <b>${b.total}円</b></div></div>
       </section>`
     }
     const line = (x, txt) => `<div class="byw"><span class="venue">${esc(x.venue)}</span> <span class="rno">${x.rno}R</span> <span class="dim">締切 ${x.deadline}</span><span class="dim r">${txt}</span></div>`
