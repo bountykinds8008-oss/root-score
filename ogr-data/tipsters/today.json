@@ -1791,7 +1791,9 @@
    "seen": "2026-12-17T08:17:17+09:00",
    "needdl": false,
    "link": "https://note.com/nice_bear688/n/nc006ecef356e",
-   "edge": [],
+   "edge": [
+    "2-1"
+   ],
    "top": false
   },
   {
@@ -17517,6 +17519,22 @@
    "seen": "2026-12-17T08:40:20+09:00",
    "needdl": true,
    "link": "https://note.com/tabakoraitaa/n/nd9a5f486a561",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/airi_love_boat",
+   "day": "20261217",
+   "jcd": "14",
+   "r": 4,
+   "type": "3連単",
+   "combos": [
+    "1-4-5"
+   ],
+   "pub": "2026-12-17T08:05:38+09:00",
+   "seen": "2026-12-17T08:40:59+09:00",
+   "needdl": true,
+   "link": "https://note.com/airi_love_boat/n/n5113539c37ae",
    "edge": [],
    "top": false
   },
