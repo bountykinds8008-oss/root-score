@@ -18764,6 +18764,131 @@
    "link": "https://note.com/minami_letters/n/n992bedccf749",
    "edge": [],
    "top": false
+  },
+  {
+   "who": "note/army837",
+   "day": "20261217",
+   "jcd": "17",
+   "r": 1,
+   "type": "3連単",
+   "combos": [
+    "1-2-4"
+   ],
+   "pub": "2026-12-17T10:02:41+09:00",
+   "seen": "2026-12-17T10:14:37+09:00",
+   "needdl": false,
+   "link": "https://note.com/army837/n/n65a4339f2f41",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/boatrace_lab_jp",
+   "day": "20261217",
+   "jcd": "14",
+   "r": 12,
+   "type": "2連単",
+   "combos": [
+    "1-2",
+    "2-1",
+    "4-3"
+   ],
+   "pub": "2026-12-17T09:31:47+09:00",
+   "seen": "2026-12-17T10:16:04+09:00",
+   "needdl": false,
+   "link": "https://note.com/boatrace_lab_jp/n/n5ef043124416",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/boatrace_lab_jp",
+   "day": "20261217",
+   "jcd": "06",
+   "r": 9,
+   "type": "2連単",
+   "combos": [
+    "1-2",
+    "2-1",
+    "4-3"
+   ],
+   "pub": "2026-12-17T09:31:47+09:00",
+   "seen": "2026-12-17T10:16:04+09:00",
+   "needdl": false,
+   "link": "https://note.com/boatrace_lab_jp/n/n5ef043124416",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/boatrace_lab_jp",
+   "day": "20261217",
+   "jcd": "08",
+   "r": 10,
+   "type": "2連単",
+   "combos": [
+    "1-2",
+    "1-3",
+    "2-1",
+    "4-3"
+   ],
+   "pub": "2026-12-17T09:31:47+09:00",
+   "seen": "2026-12-17T10:16:04+09:00",
+   "needdl": false,
+   "link": "https://note.com/boatrace_lab_jp/n/n5ef043124416",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/boatrace_lab_jp",
+   "day": "20261217",
+   "jcd": "03",
+   "r": 10,
+   "type": "2連単",
+   "combos": [
+    "1-2",
+    "1-3",
+    "3-1",
+    "4-2"
+   ],
+   "pub": "2026-12-17T09:31:47+09:00",
+   "seen": "2026-12-17T10:16:04+09:00",
+   "needdl": false,
+   "link": "https://note.com/boatrace_lab_jp/n/n5ef043124416",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/tanoshina",
+   "day": "20261217",
+   "jcd": "05",
+   "r": 10,
+   "type": "3連単",
+   "combos": [
+    "1-3-5",
+    "1-5-3",
+    "3-4-6",
+    "5-1-6"
+   ],
+   "pub": "2026-12-17T09:32:36+09:00",
+   "seen": "2026-12-17T10:16:09+09:00",
+   "needdl": false,
+   "link": "https://note.com/tanoshina/n/n28f8c257f57b",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/tanoshina",
+   "day": "20261217",
+   "jcd": "05",
+   "r": 10,
+   "type": "2連単",
+   "combos": [
+    "6-4"
+   ],
+   "pub": "2026-12-17T09:32:36+09:00",
+   "seen": "2026-12-17T10:16:09+09:00",
+   "needdl": false,
+   "link": "https://note.com/tanoshina/n/n28f8c257f57b",
+   "edge": [],
+   "top": false
   }
  ]
 }
