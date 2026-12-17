@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.26'
+  const VERSION = '10.27'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -529,7 +529,9 @@
     //   荒れる・堅いは、SLITの採点のうちオッズ（3連単）で決まる部分で判定（ogr-data/slitproxy.py、実際のSLITとの一致89.5%）。5年分 135.1%→142.7%
     const res0 = a.r ? st.results[keyOf(a.r)] : null
     const areR = slitAre(res0 && res0.odds && res0.odds.trifecta)
-    const keep = out.filter((t) => tierOf(t) !== 'B' && !(t.type === '2連単' && t.combo[0] === '1') && !(t.type === '2連複' && areR === false))
+    // 12/18 v10.27（タクゾーさん「基準が厳しすぎて確かめるのに何年もかかる」）：荒れる・堅いの分けをやめ、S・Aを全部出す。5年分 136%→135%（100円均一）で、点数は1日約11→22点。100%超えと言い切れるまで約198日→約79日（ogr-data/BASE.md）
+    const SPLIT = false
+    const keep = out.filter((t) => tierOf(t) !== 'B' && !(SPLIT && t.type === '2連単' && t.combo[0] === '1') && !(SPLIT && t.type === '2連複' && areR === false))
     keep.forEach((t) => { t.tier = tierOf(t); if (BUD > 0) t.stake = Math.max(100, Math.round(BUD * (t.tier === 'S' ? 0.07 : 0.02) / 100) * 100) })
     return keep
   }
