@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.22'
+  const VERSION = '10.23'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -764,6 +764,7 @@
     } catch (e) { try { window.Android.openTeleboat('') } catch (e2) {} }   // 買い目が作れなくてもテレボートは開く
   }
   function alertHTML() {
+    st.alerts = st.alerts.filter((x) => ticketsOf(x).length)   // 12/17 v10.23：買う目が0点の窓は出さない
     const a = st.alerts[0]; if (!a) return ''
     const { r } = a
     a.off = a.off || {}
@@ -1206,7 +1207,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
       checkOne(r).then((res) => {
         st.final[k] = Date.now(); st.finalBusy.delete(k)
         if (INOUT) { const pl = res && res.odds ? inoutPlan(res.odds) : null; if (pl && pl.list) beep(true); paint(); return }
-        const hot = res && res.gaps ? hotOf(res) : []
+        const hot = (res && res.gaps ? hotOf(res) : []).filter((g) => ticketsOf({ r, gs: [g], boats: res.boats, off: {} }).length)   // 12/17 v10.23：買う目（S・A・荒れ堅い）が残るときだけ
         const a = st.alerts.find((y) => keyOf(y.r) === k)
         if (a) {
           if (hot.length) { a.gs = hot; a.boats = res.boats; a.final = true; logAlert(a, null); ring() }
@@ -1310,7 +1311,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
           const res = await checkOne(r)
           if (res && res.gaps) {
             const mins = (r.dl - Date.now()) / 60e3
-            for (const g of hotOf(res)) {
+            for (const g of hotOf(res).filter((g) => ticketsOf({ r, gs: [g], boats: res.boats, off: {} }).length)) {   // 12/17 v10.23：S・A・荒れ堅いで外れる目では鳴らさない（0点の候補が出ていた）
               const nk = `${keyOf(r)}|${g.type}|${g.combo}`
               if (INOUT || notified.has(nk)) continue
               if (S.win && mins > (ALERT_MIN || (S.early === 5 ? 5.5 : WIN.alertMin))) continue  // 勝ちパターンは締切3分前（または5分前）ごろまで待つ
