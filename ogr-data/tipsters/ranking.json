@@ -1,7 +1,45 @@
 {
- "made": "2026-12-17T01:41:49",
+ "made": "2026-12-17T02:05:56",
  "min_pts": 300,
  "rows": [
+  {
+   "who": "note/heiwajima_lab",
+   "days": 1,
+   "races": 3,
+   "pts": 4,
+   "cost": 400,
+   "back": 4770,
+   "roi": 1192.5,
+   "hits": 1,
+   "act_exp": 17.73,
+   "head1": 25,
+   "band": {
+    "100倍〜": {
+     "pts": 1,
+     "roi": 0.0
+    },
+    "〜100倍": {
+     "pts": 1,
+     "roi": 0.0
+    },
+    "〜50倍": {
+     "pts": 2,
+     "roi": 2385.0
+    }
+   },
+   "type": {
+    "3連単": {
+     "pts": 4,
+     "roi": 1192.5
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   },
+   "judged": false
+  },
   {
    "who": "note/ryokuchanonde",
    "days": 1,
@@ -45,35 +83,169 @@
    "judged": false
   },
   {
-   "who": "note/turnmark_master",
+   "who": "note/yohzan",
    "days": 1,
    "races": 6,
-   "pts": 38,
-   "cost": 3800,
-   "back": 3420,
-   "roi": 90.0,
-   "hits": 4,
-   "act_exp": 1.32,
-   "head1": 89,
+   "pts": 24,
+   "cost": 2400,
+   "back": 4770,
+   "roi": 198.8,
+   "hits": 1,
+   "act_exp": 0.57,
+   "head1": 54,
+   "band": {
+    "100倍〜": {
+     "pts": 2,
+     "roi": 0.0
+    },
+    "〜100倍": {
+     "pts": 2,
+     "roi": 0.0
+    },
+    "〜10倍": {
+     "pts": 6,
+     "roi": 0.0
+    },
+    "〜20倍": {
+     "pts": 4,
+     "roi": 0.0
+    },
+    "〜50倍": {
+     "pts": 7,
+     "roi": 681.4
+    },
+    "〜5倍": {
+     "pts": 3,
+     "roi": 0.0
+    }
+   },
+   "type": {
+    "3連単": {
+     "pts": 15,
+     "roi": 318.0
+    },
+    "2連単": {
+     "pts": 9,
+     "roi": 0.0
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   },
+   "judged": false
+  },
+  {
+   "who": "note/nana_maru707",
+   "days": 1,
+   "races": 3,
+   "pts": 12,
+   "cost": 1200,
+   "back": 1040,
+   "roi": 86.7,
+   "hits": 1,
+   "act_exp": 1.0,
+   "head1": 100,
+   "band": {
+    "〜10倍": {
+     "pts": 2,
+     "roi": 0.0
+    },
+    "〜20倍": {
+     "pts": 6,
+     "roi": 173.3
+    },
+    "〜50倍": {
+     "pts": 2,
+     "roi": 0.0
+    },
+    "〜5倍": {
+     "pts": 2,
+     "roi": 0.0
+    }
+   },
+   "type": {
+    "3連単": {
+     "pts": 12,
+     "roi": 86.7
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   },
+   "judged": false
+  },
+  {
+   "who": "note/ria_korogashi",
+   "days": 1,
+   "races": 2,
+   "pts": 10,
+   "cost": 1000,
+   "back": 810,
+   "roi": 81.0,
+   "hits": 1,
+   "act_exp": 2.22,
+   "head1": 100,
+   "band": {
+    "〜10倍": {
+     "pts": 1,
+     "roi": 810.0
+    },
+    "〜20倍": {
+     "pts": 4,
+     "roi": 0.0
+    },
+    "〜50倍": {
+     "pts": 5,
+     "roi": 0.0
+    }
+   },
+   "type": {
+    "3連単": {
+     "pts": 10,
+     "roi": 81.0
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   },
+   "judged": false
+  },
+  {
+   "who": "note/turnmark_master",
+   "days": 1,
+   "races": 11,
+   "pts": 68,
+   "cost": 6800,
+   "back": 5270,
+   "roi": 77.5,
+   "hits": 6,
+   "act_exp": 1.31,
+   "head1": 94,
    "band": {
     "100倍〜": {
      "pts": 1,
      "roi": 0.0
     },
     "〜100倍": {
-     "pts": 3,
+     "pts": 6,
      "roi": 0.0
     },
     "〜10倍": {
-     "pts": 14,
-     "roi": 159.3
+     "pts": 20,
+     "roi": 152.0
     },
     "〜20倍": {
-     "pts": 9,
-     "roi": 132.2
+     "pts": 21,
+     "roi": 106.2
     },
     "〜50倍": {
-     "pts": 7,
+     "pts": 16,
      "roi": 0.0
     },
     "〜5倍": {
@@ -83,8 +255,8 @@
    },
    "type": {
     "3連単": {
-     "pts": 38,
-     "roi": 90.0
+     "pts": 68,
+     "roi": 77.5
     }
    },
    "edge": {
@@ -145,35 +317,89 @@
    "judged": false
   },
   {
+   "who": "note/nice_bear688",
+   "days": 1,
+   "races": 40,
+   "pts": 227,
+   "cost": 22700,
+   "back": 13620,
+   "roi": 60.0,
+   "hits": 14,
+   "act_exp": 0.92,
+   "head1": 56,
+   "band": {
+    "100倍〜": {
+     "pts": 27,
+     "roi": 0.0
+    },
+    "〜100倍": {
+     "pts": 26,
+     "roi": 0.0
+    },
+    "〜10倍": {
+     "pts": 43,
+     "roi": 79.1
+    },
+    "〜20倍": {
+     "pts": 52,
+     "roi": 86.2
+    },
+    "〜50倍": {
+     "pts": 55,
+     "roi": 87.6
+    },
+    "〜5倍": {
+     "pts": 24,
+     "roi": 38.3
+    }
+   },
+   "type": {
+    "2連単": {
+     "pts": 121,
+     "roi": 72.2
+    },
+    "3連単": {
+     "pts": 106,
+     "roi": 46.0
+    }
+   },
+   "edge": {
+    "pts": 1,
+    "roi": 0.0,
+    "hits": 0
+   },
+   "judged": false
+  },
+  {
    "who": "ameblo/turnmarkma",
    "days": 1,
-   "races": 4,
-   "pts": 26,
-   "cost": 2600,
-   "back": 1850,
-   "roi": 71.2,
-   "hits": 2,
-   "act_exp": 1.09,
-   "head1": 85,
+   "races": 8,
+   "pts": 50,
+   "cost": 5000,
+   "back": 2890,
+   "roi": 57.8,
+   "hits": 3,
+   "act_exp": 0.98,
+   "head1": 92,
    "band": {
     "100倍〜": {
      "pts": 1,
      "roi": 0.0
     },
     "〜100倍": {
-     "pts": 3,
+     "pts": 6,
      "roi": 0.0
     },
     "〜10倍": {
-     "pts": 6,
-     "roi": 110.0
+     "pts": 10,
+     "roi": 66.0
     },
     "〜20倍": {
-     "pts": 7,
-     "roi": 170.0
+     "pts": 17,
+     "roi": 131.2
     },
     "〜50倍": {
-     "pts": 7,
+     "pts": 14,
      "roi": 0.0
     },
     "〜5倍": {
@@ -183,62 +409,8 @@
    },
    "type": {
     "3連単": {
-     "pts": 26,
-     "roi": 71.2
-    }
-   },
-   "edge": {
-    "pts": 0,
-    "roi": null,
-    "hits": 0
-   },
-   "judged": false
-  },
-  {
-   "who": "note/ai_kyotei_yosou",
-   "days": 1,
-   "races": 22,
-   "pts": 92,
-   "cost": 9200,
-   "back": 5100,
-   "roi": 55.4,
-   "hits": 10,
-   "act_exp": 1.02,
-   "head1": 82,
-   "band": {
-    "100倍〜": {
-     "pts": 2,
-     "roi": 0.0
-    },
-    "〜100倍": {
-     "pts": 6,
-     "roi": 0.0
-    },
-    "〜10倍": {
-     "pts": 25,
-     "roi": 124.8
-    },
-    "〜20倍": {
-     "pts": 23,
-     "roi": 47.0
-    },
-    "〜50倍": {
-     "pts": 16,
-     "roi": 0.0
-    },
-    "〜5倍": {
-     "pts": 20,
-     "roi": 45.0
-    }
-   },
-   "type": {
-    "2連単": {
-     "pts": 45,
-     "roi": 54.4
-    },
-    "3連単": {
-     "pts": 47,
-     "roi": 56.4
+     "pts": 50,
+     "roi": 57.8
     }
    },
    "edge": {
@@ -291,19 +463,19 @@
    "judged": false
   },
   {
-   "who": "note/nice_bear688",
+   "who": "note/ai_kyotei_yosou",
    "days": 1,
-   "races": 22,
-   "pts": 129,
-   "cost": 12900,
-   "back": 6000,
-   "roi": 46.5,
-   "hits": 9,
-   "act_exp": 0.96,
-   "head1": 56,
+   "races": 40,
+   "pts": 170,
+   "cost": 17000,
+   "back": 8780,
+   "roi": 51.6,
+   "hits": 16,
+   "act_exp": 0.99,
+   "head1": 81,
    "band": {
     "100倍〜": {
-     "pts": 20,
+     "pts": 3,
      "roi": 0.0
     },
     "〜100倍": {
@@ -311,35 +483,35 @@
      "roi": 0.0
     },
     "〜10倍": {
-     "pts": 25,
-     "roi": 110.0
+     "pts": 43,
+     "roi": 106.5
     },
     "〜20倍": {
-     "pts": 29,
-     "roi": 91.4
+     "pts": 46,
+     "roi": 46.1
     },
     "〜50倍": {
-     "pts": 27,
+     "pts": 36,
      "roi": 0.0
     },
     "〜5倍": {
-     "pts": 17,
-     "roi": 35.3
+     "pts": 31,
+     "roi": 67.1
     }
    },
    "type": {
     "2連単": {
-     "pts": 69,
-     "roi": 16.2
+     "pts": 83,
+     "roi": 51.6
     },
     "3連単": {
-     "pts": 60,
-     "roi": 81.3
+     "pts": 87,
+     "roi": 51.7
     }
    },
    "edge": {
-    "pts": 1,
-    "roi": 0.0,
+    "pts": 0,
+    "roi": null,
     "hits": 0
    },
    "judged": false
@@ -387,33 +559,25 @@
    "judged": false
   },
   {
-   "who": "note/nana_maru707",
+   "who": "note/manshu_radar",
    "days": 1,
-   "races": 2,
-   "pts": 6,
-   "cost": 600,
+   "races": 1,
+   "pts": 1,
+   "cost": 100,
    "back": 0,
    "roi": 0.0,
    "hits": 0,
    "act_exp": 0.0,
-   "head1": 100,
+   "head1": 0,
    "band": {
-    "〜10倍": {
-     "pts": 2,
-     "roi": 0.0
-    },
     "〜20倍": {
-     "pts": 2,
-     "roi": 0.0
-    },
-    "〜5倍": {
-     "pts": 2,
+     "pts": 1,
      "roi": 0.0
     }
    },
    "type": {
-    "3連単": {
-     "pts": 6,
+    "2連単": {
+     "pts": 1,
      "roi": 0.0
     }
    },
@@ -473,9 +637,9 @@
   {
    "who": "note/sugoiyoboat",
    "days": 1,
-   "races": 1,
-   "pts": 4,
-   "cost": 400,
+   "races": 2,
+   "pts": 8,
+   "cost": 800,
    "back": 0,
    "roi": 0.0,
    "hits": 0,
@@ -483,21 +647,29 @@
    "head1": 50,
    "band": {
     "100倍〜": {
-     "pts": 1,
+     "pts": 2,
      "roi": 0.0
     },
     "〜100倍": {
      "pts": 1,
      "roi": 0.0
     },
+    "〜10倍": {
+     "pts": 1,
+     "roi": 0.0
+    },
+    "〜20倍": {
+     "pts": 1,
+     "roi": 0.0
+    },
     "〜50倍": {
-     "pts": 2,
+     "pts": 3,
      "roi": 0.0
     }
    },
    "type": {
     "3連単": {
-     "pts": 4,
+     "pts": 8,
      "roi": 0.0
     }
    },
@@ -536,6 +708,48 @@
    "type": {
     "3連単": {
      "pts": 8,
+     "roi": 0.0
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   },
+   "judged": false
+  },
+  {
+   "who": "note/irohasuboat",
+   "days": 1,
+   "races": 2,
+   "pts": 4,
+   "cost": 400,
+   "back": 0,
+   "roi": 0.0,
+   "hits": 0,
+   "act_exp": 0.0,
+   "head1": 50,
+   "band": {
+    "〜10倍": {
+     "pts": 1,
+     "roi": 0.0
+    },
+    "〜20倍": {
+     "pts": 2,
+     "roi": 0.0
+    },
+    "〜50倍": {
+     "pts": 1,
+     "roi": 0.0
+    }
+   },
+   "type": {
+    "3連単": {
+     "pts": 2,
+     "roi": 0.0
+    },
+    "2連単": {
+     "pts": 2,
      "roi": 0.0
     }
    },
@@ -635,6 +849,44 @@
      "roi": 0.0
     },
     "〜50倍": {
+     "pts": 1,
+     "roi": 0.0
+    }
+   },
+   "type": {
+    "3連単": {
+     "pts": 4,
+     "roi": 0.0
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   },
+   "judged": false
+  },
+  {
+   "who": "note/saikoumanfuna",
+   "days": 1,
+   "races": 1,
+   "pts": 4,
+   "cost": 400,
+   "back": 0,
+   "roi": 0.0,
+   "hits": 0,
+   "act_exp": 0.0,
+   "head1": 75,
+   "band": {
+    "〜10倍": {
+     "pts": 1,
+     "roi": 0.0
+    },
+    "〜20倍": {
+     "pts": 2,
+     "roi": 0.0
+    },
+    "〜5倍": {
      "pts": 1,
      "roi": 0.0
     }
@@ -851,6 +1103,116 @@
    "judged": false
   },
   {
+   "who": "note/smallmotor",
+   "days": 1,
+   "races": 1,
+   "pts": 3,
+   "cost": 300,
+   "back": 0,
+   "roi": 0.0,
+   "hits": 0,
+   "act_exp": 0.0,
+   "head1": 67,
+   "band": {
+    "100倍〜": {
+     "pts": 1,
+     "roi": 0.0
+    },
+    "〜50倍": {
+     "pts": 2,
+     "roi": 0.0
+    }
+   },
+   "type": {
+    "3連単": {
+     "pts": 3,
+     "roi": 0.0
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   },
+   "judged": false
+  },
+  {
+   "who": "note/iam_ataru_boat",
+   "days": 1,
+   "races": 1,
+   "pts": 4,
+   "cost": 400,
+   "back": 0,
+   "roi": 0.0,
+   "hits": 0,
+   "act_exp": 0.0,
+   "head1": 75,
+   "band": {
+    "〜100倍": {
+     "pts": 1,
+     "roi": 0.0
+    },
+    "〜20倍": {
+     "pts": 3,
+     "roi": 0.0
+    }
+   },
+   "type": {
+    "3連単": {
+     "pts": 4,
+     "roi": 0.0
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   },
+   "judged": false
+  },
+  {
+   "who": "note/boatfight",
+   "days": 1,
+   "races": 1,
+   "pts": 6,
+   "cost": 600,
+   "back": 0,
+   "roi": 0.0,
+   "hits": 0,
+   "act_exp": 0.0,
+   "head1": 100,
+   "band": {
+    "100倍〜": {
+     "pts": 1,
+     "roi": 0.0
+    },
+    "〜10倍": {
+     "pts": 1,
+     "roi": 0.0
+    },
+    "〜20倍": {
+     "pts": 2,
+     "roi": 0.0
+    },
+    "〜50倍": {
+     "pts": 2,
+     "roi": 0.0
+    }
+   },
+   "type": {
+    "3連単": {
+     "pts": 6,
+     "roi": 0.0
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   },
+   "judged": false
+  },
+  {
    "who": "note/starboatgirl",
    "days": 1,
    "races": 2,
@@ -937,9 +1299,9 @@
   {
    "who": "note/himarikyoutei",
    "days": 1,
-   "races": 1,
-   "pts": 1,
-   "cost": 100,
+   "races": 2,
+   "pts": 2,
+   "cost": 200,
    "back": 0,
    "roi": 0.0,
    "hits": 0,
@@ -947,13 +1309,13 @@
    "head1": 0,
    "band": {
     "〜20倍": {
-     "pts": 1,
+     "pts": 2,
      "roi": 0.0
     }
    },
    "type": {
     "2連単": {
-     "pts": 1,
+     "pts": 2,
      "roi": 0.0
     }
    },
@@ -992,6 +1354,40 @@
    "type": {
     "3連単": {
      "pts": 5,
+     "roi": 0.0
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   },
+   "judged": false
+  },
+  {
+   "who": "note/boatboatboatboat",
+   "days": 1,
+   "races": 1,
+   "pts": 4,
+   "cost": 400,
+   "back": 0,
+   "roi": 0.0,
+   "hits": 0,
+   "act_exp": 0.0,
+   "head1": 0,
+   "band": {
+    "100倍〜": {
+     "pts": 1,
+     "roi": 0.0
+    },
+    "〜100倍": {
+     "pts": 3,
+     "roi": 0.0
+    }
+   },
+   "type": {
+    "3連単": {
+     "pts": 4,
      "roi": 0.0
     }
    },
@@ -1075,9 +1471,43 @@
    "judged": false
   },
   {
-   "who": "note/donotbuy_br",
+   "who": "note/kyouteioyaji",
    "days": 1,
    "races": 1,
+   "pts": 3,
+   "cost": 300,
+   "back": 0,
+   "roi": 0.0,
+   "hits": 0,
+   "act_exp": 0.0,
+   "head1": 100,
+   "band": {
+    "〜100倍": {
+     "pts": 1,
+     "roi": 0.0
+    },
+    "〜50倍": {
+     "pts": 2,
+     "roi": 0.0
+    }
+   },
+   "type": {
+    "3連単": {
+     "pts": 3,
+     "roi": 0.0
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   },
+   "judged": false
+  },
+  {
+   "who": "note/donotbuy_br",
+   "days": 1,
+   "races": 3,
    "pts": 1,
    "cost": 100,
    "back": 0,
@@ -1124,6 +1554,78 @@
    "type": {
     "3連単": {
      "pts": 1,
+     "roi": 0.0
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   },
+   "judged": false
+  },
+  {
+   "who": "note/army837",
+   "days": 1,
+   "races": 1,
+   "pts": 1,
+   "cost": 100,
+   "back": 0,
+   "roi": 0.0,
+   "hits": 0,
+   "act_exp": 0.0,
+   "head1": 100,
+   "band": {
+    "〜20倍": {
+     "pts": 1,
+     "roi": 0.0
+    }
+   },
+   "type": {
+    "3連単": {
+     "pts": 1,
+     "roi": 0.0
+    }
+   },
+   "edge": {
+    "pts": 0,
+    "roi": null,
+    "hits": 0
+   },
+   "judged": false
+  },
+  {
+   "who": "note/just_yak381",
+   "days": 1,
+   "races": 2,
+   "pts": 3,
+   "cost": 300,
+   "back": 0,
+   "roi": 0.0,
+   "hits": 0,
+   "act_exp": 0.0,
+   "head1": 50,
+   "band": {
+    "〜10倍": {
+     "pts": 1,
+     "roi": 0.0
+    },
+    "〜50倍": {
+     "pts": 1,
+     "roi": 0.0
+    },
+    "〜5倍": {
+     "pts": 1,
+     "roi": 0.0
+    }
+   },
+   "type": {
+    "2連複": {
+     "pts": 1,
+     "roi": 0.0
+    },
+    "2連単": {
+     "pts": 2,
      "roi": 0.0
     }
    },
