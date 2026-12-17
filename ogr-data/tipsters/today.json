@@ -20324,39 +20324,6 @@
    "link": "https://note.com/donotbuy_br/n/n788911e03135",
    "edge": [],
    "top": false
-  },
-  {
-   "who": "note/just_yak381",
-   "day": "20261217",
-   "jcd": "17",
-   "r": 9,
-   "type": "2連複",
-   "combos": [
-    "1=2"
-   ],
-   "pub": "2026-12-17T13:47:25+09:00",
-   "seen": "2026-12-17T13:55:03+09:00",
-   "needdl": true,
-   "link": "https://note.com/just_yak381/n/n02e64abb0b0f",
-   "edge": [],
-   "top": false
-  },
-  {
-   "who": "note/just_yak381",
-   "day": "20261217",
-   "jcd": "17",
-   "r": 9,
-   "type": "2連単",
-   "combos": [
-    "1-2",
-    "2-1"
-   ],
-   "pub": "2026-12-17T13:47:25+09:00",
-   "seen": "2026-12-17T13:55:03+09:00",
-   "needdl": true,
-   "link": "https://note.com/just_yak381/n/n02e64abb0b0f",
-   "edge": [],
-   "top": false
   }
  ]
 }
