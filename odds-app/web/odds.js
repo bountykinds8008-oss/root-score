@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.23'
+  const VERSION = '10.24'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -824,16 +824,16 @@
   }
   function repHTML(d) {
     const R0 = REP[d]
-    if (!R0 || !R0.ok) return `<div class="sc"><div class="sct">自動の記録（3分前のオッズで全部買っていたら）</div><div class="muted">${R0 ? 'まだありません。その日のレースが全部終わったあと（夜11時ごろ）に出ます' : '読み込み中…'}</div></div>`
-    const T = R0.data.types || {}
+    if (!R0 || !R0.ok) return `<div class="sc"><div class="sct">自動の記録（1分前のオッズでアプリの目を全部買っていたら）</div><div class="muted">${R0 ? 'まだありません。その日のレースが全部終わったあと（夜11時ごろ）に出ます' : '読み込み中…'}</div></div>`
+    const T = (R0.data.app && R0.data.app.one && R0.data.app.one.types) || {}   // 12/17 v10.24：アプリと同じ判定（1分前・S・Aだけ）
     const all = Object.values(T).reduce((a, x) => ({ n: a.n + x.n, hit: a.hit + x.hit, cost: a.cost + x.cost, back: a.back + x.back }), { n: 0, hit: 0, cost: 0, back: 0 })
     const line = (k, x) => { const roi = x.cost ? Math.round(x.back / x.cost * 1000) / 10 : 0, pl = x.back - x.cost; return `<div class="rpl"><span>${esc(k)}</span><span>${x.n}点・的中${x.hit}</span><b class="${roi >= 100 ? 'pos' : 'neg'}">${roi}%</b><span class="${pl >= 0 ? 'pos' : 'neg'}">${pl >= 0 ? '+' : ''}${yen(pl)}円</span></div>` }
     const order = ['2連単', '2連複', '1号艇の上乗せ分', '風5m以上の上乗せ分', '大口ズレ（試験中）', '単勝（試験中）', '複勝（試験中）']
-    return `<div class="sc big"><div class="sct">自動の記録（締切3分前のオッズで、勝ちパターンを全部買っていたら）</div>
+    return `<div class="sc big"><div class="sct">自動の記録（締切1分前のオッズで、アプリのS・Aの目を全部買っていたら）</div>
       ${line('基本（2連単＋2連複）', ['2連単', '2連複'].reduce((a, k) => T[k] ? { n: a.n + T[k].n, hit: a.hit + T[k].hit, cost: a.cost + T[k].cost, back: a.back + T[k].back } : a, { n: 0, hit: 0, cost: 0, back: 0 }))}
       ${order.filter((k) => T[k]).map((k) => line(k, T[k])).join('')}
       ${line('全部', all)}
-      <div class="dim sm">アプリを開いていなかった時間のレースも入っています。人気先行A級の金額アップと頭B2の除外は、この記録には入っていません</div></div>`
+      <div class="dim sm">アプリを開いていなかった時間のレースも入っています。金額はアプリどおり</div></div>`
   }
   function dayHTML() {
     const k = st.dayKey || hd, day = LOG[k] || []
@@ -903,8 +903,8 @@ ${sumCard(`これまでの合計（${Object.keys(LOG).length}日）`, totalAll)}
     loadRep(hd)
     const R0 = REP[hd], sumT = (T) => Object.values(T || {}).reduce((a, x) => ({ n: a.n + x.n, cost: a.cost + x.cost, back: a.back + x.back }), { n: 0, cost: 0, back: 0 })
     const tcell = (lab, x) => { if (!x || !x.cost) return `<div><span class="dim">${lab}</span><b class="dim">--</b><i>まだ</i></div>`; const roi = Math.round(x.back / x.cost * 1000) / 10, pl = x.back - x.cost; return `<div><span class="dim">${lab}</span><b class="${roi >= 100 ? 'pos' : 'neg'}">${roi}%</b><i>${pl >= 0 ? '+' : ''}${yen(pl)}円</i></div>` }
-    const D0 = R0 && R0.ok ? R0.data : null
-    const today = `<section class="card ttl"><div class="sct">今日のトータル（全部買っていたら）</div><div class="tg3">${tcell('確定', D0 && sumT(D0.half && D0.half.types))}${tcell('20秒前', D0 && sumT(D0.twenty && D0.twenty.types))}${tcell('1分前（候補）', D0 && sumT(D0.one && D0.one.types))}</div><div class="sm dim">結果が出たレースだけ。30分ごとに更新されます（12/17から）</div></section>`
+    const D0 = R0 && R0.ok ? R0.data : null, A0 = D0 && D0.app   // 12/17 v10.24：アプリと同じ判定（S・Aだけ）の成績。前は古い買い方（レベル1〜5・上乗せ全部）で数えていて、全部マイナスに見えていた
+    const today = `<section class="card ttl"><div class="sct">今日のトータル（アプリの買い目を全部買っていたら）</div><div class="tg3">${tcell('確定', A0 && A0.half)}${tcell('20秒前', A0 && A0.twenty)}${tcell('1分前（候補）', A0 && A0.one)}</div><div class="sm dim">S・Aの目だけ・アプリの金額どおり。結果が出たレースだけ。30分ごとに更新されます</div></section>`
     return `
 <header>
   <div><h1>エッジ<small class="ot">オンザ</small>ボート</h1><div class="brand">EDGE <small class="ot">on the</small> BOAT</div></div>
@@ -935,10 +935,10 @@ ${rows || '<section class="card"><div class="muted">本日の残りレースは�
     const roiOf = (x) => x && x.cost ? Math.round(x.back / x.cost * 1000) / 10 : null
     const cell = (lab, x) => { const r = roiOf(x); return r == null ? `<div><span class="dim">${lab}</span><b class="dim">--</b><i>記録なし</i></div>` : `<div><span class="dim">${lab}</span><b class="${r >= 100 ? 'pos' : 'neg'}">${r}%</b><i>${x.back - x.cost >= 0 ? '+' : ''}${yen(x.back - x.cost)}円</i></div>` }
     const line = (lab, x) => { const r = roiOf(x); return `<div class="rpl"><span>${esc(lab)}</span><span>${x.n}点・的中${x.hit}</span><b class="${r >= 100 ? 'pos' : 'neg'}">${r}%</b></div>` }
-    const R0 = REP[k], D = R0 && R0.ok ? R0.data : null, O = D && D.one
+    const R0 = REP[k], D = R0 && R0.ok ? R0.data : null, AP = D && D.app, O = AP && AP.one && AP.one.races ? AP.one : null   // 12/17 v10.24：アプリと同じ判定（S・Aだけ）
     const N = NOTE[k] && NOTE[k].ok ? NOTE[k].data : null
     // 7日間の合計（1分前）
-    const wk = days.map((d) => REP[d] && REP[d].ok && REP[d].data.one ? sumT(REP[d].data.one.types) : null).filter(Boolean)
+    const wk = days.map((d) => { const a = REP[d] && REP[d].ok && REP[d].data.app && REP[d].data.app.one; return a && a.races && a.types ? sumT(a.types) : null }).filter(Boolean)
     const wsum = wk.reduce((a, x) => ({ n: a.n + x.n, hit: a.hit + x.hit, cost: a.cost + x.cost, back: a.back + x.back }), { n: 0, hit: 0, cost: 0, back: 0 })
     // レースごと（1分前に選んだ目）
     const byRace = {}
@@ -951,12 +951,11 @@ ${rows || '<section class="card"><div class="muted">本日の残りレースは�
 <header><div><h1>${lbl(k)}の振り返り</h1><div class="brand">REVIEW</div></div><div><button class="btn primary" data-act="main">◀ 戻る</button></div></header>
 <div class="row">${days.map((d) => `<button class="chip ${d === k ? 'on' : ''}" data-act="rev" data-d="${d}">${lbl(d)}</button>`).join('')}</div>
 <section class="card"><div class="sct">Claudeのひとこと</div>${N ? `<div class="cnote">${(N.text || []).map((t) => `<p>${esc(t)}</p>`).join('')}</div><div class="sm dim">${esc(N.at || '')}</div>` : `<div class="sm dim">${k === hd ? '毎晩23時ごろ、その日の結果を見て書きます。' : 'この日のひとことはありません。'}</div>`}</section>
-<section class="card ttl"><div class="sct">この日のトータル（全部買っていたら）</div><div class="tg3">${cell('3分前', D && sumT(D.types))}${cell('1分前', O && sumT(O.types))}${cell('締切', D && D.close && sumT(D.close.types))}</div>
+<section class="card ttl"><div class="sct">この日のトータル（アプリの買い目を全部買っていたら）</div><div class="tg3">${cell('3分前', AP && AP.three && AP.three.races ? AP.three : null)}${cell('1分前', O)}${cell('締切', AP && AP.close && AP.close.races ? AP.close : null)}</div>
 ${wk.length ? `<div class="sm">直近${wk.length}日の合計（1分前）：<b class="${roiOf(wsum) >= 100 ? 'pos' : 'neg'}">${roiOf(wsum)}%</b>　${wsum.back - wsum.cost >= 0 ? '+' : ''}${yen(wsum.back - wsum.cost)}円</div>` : ''}</section>
-${O ? `<section class="card"><div class="sct">レベル別（1分前・100円ずつで比べた場合）</div>${[5, 4, 3, 2, 1].filter((l) => O.levels && O.levels['レベル' + l]).map((l) => line(`レベル${l} ${LV[l]}`, O.levels['レベル' + l])).join('')}</section>
-<section class="card"><div class="sct">買い方別（1分前・アプリの金額どおり）</div>${Object.entries(O.types || {}).map(([t, x]) => line(t, x)).join('')}</section>
+${O ? `<section class="card"><div class="sct">券種別（1分前・アプリの金額どおり）</div>${Object.entries(O.types || {}).map(([t, x]) => line(t, x)).join('')}</section>
 <h2>レースごと <span class="dim">締切1分前に出た目</span></h2><div class="list">${races || '<div class="muted pad">買う目はありませんでした</div>'}</div>` : `<section class="card"><div class="muted">${R0 && !R0.ok ? 'この日の記録はまだありません。13:20ごろ・18:00ごろ・最終レースの後に更新されます。' : '<span class="spin"></span>読み込み中'}</div></section>`}
-<div class="note">サーバーが記録した、その時点のオッズで出た買い目の成績です（アプリを開いていなかった時間も入っています）。<br>v${VERSION}</div>
+<div class="note">サーバーが記録した、その時点のオッズでアプリと同じ判定（S・Aだけ・アプリの金額）をした買い目の成績です（アプリを開いていなかった時間も入っています）。12/16以前は判定に必要なデータが記録に無いので出ません。<br>v${VERSION}</div>
 <div id="ogr-toast" class="toast"></div>${alertHTML()}`
   }
 

@@ -185,15 +185,21 @@ def evaluate(data, snap='1'):
     R = load_racers()
     races = [s for k, s in data['races'].items() if k.endswith('@' + snap) and s.get('res') and s.get('boats') and s.get('bi')]
     global _HD; _HD = data.get('hd') or ''
-    def run(off=frozenset()):
-        c = b = n = 0; L = {}
+    def run(off=frozenset(), detail=False):
+        c = b = n = h = 0; L = {}; T = {}; rows = []
         for s in races:
             ts, lv = tickets(s, R, off)
             for t in ts:
-                c += t['stake']; b += t['pay'] * t['stake'] // 100; n += 1
-                x = L.setdefault(str(lv), [0, 0, 0]); x[0] += 1; x[1] += t['stake']; x[2] += t['pay'] * t['stake'] // 100
-        return {'n': n, 'cost': c, 'back': b, 'levels': L}
-    base = run()
+                p = t['pay'] * t['stake'] // 100
+                c += t['stake']; b += p; n += 1; h += p > 0
+                x = L.setdefault(str(lv), [0, 0, 0]); x[0] += 1; x[1] += t['stake']; x[2] += p
+                if detail:   # 12/17 v10.24：アプリの結果画面に出す（券種別・レースごと）
+                    y = T.setdefault(t['type'], {'n': 0, 'hit': 0, 'cost': 0, 'back': 0}); y['n'] += 1; y['hit'] += p > 0; y['cost'] += t['stake']; y['back'] += p
+                    rows.append({'v': s.get('v', s.get('jcd')), 'r': s['r'], 't': t['type'], 'k': t['combo'], 'o': t['odds'], 'y': t['stake'], 'p': p, 'kind': t['type']})
+        out = {'n': n, 'hit': h, 'cost': c, 'back': b, 'levels': L}
+        if detail: out.update(types=T, rows=rows)
+        return out
+    base = run(detail=True)
     rules = {}
     for r in RULES:
         w = run(frozenset([r])); rules[r] = {'cost': w['cost'], 'back': w['back'], 'diff': (base['back'] - base['cost']) - (w['back'] - w['cost'])}
@@ -210,7 +216,7 @@ def evaluate(data, snap='1'):
 def write(path, data):
     out = path.parent / f'rep-{path.stem}.json'
     rep = json.loads(out.read_text()) if out.exists() else {}
-    rep['app'] = {'one': evaluate(data, '1'), 'three': evaluate(data, '3'), 'ten': evaluate(data, '0'), 'half': evaluate(data, 'h'), 'twenty': evaluate(data, 't'), '_note': 'アプリ v10.22 と同じ判定・金額。rules の diff ＝そのルールがあったことで増えた利益（マイナスなら足を引っぱった）'}
+    rep['app'] = {'one': evaluate(data, '1'), 'three': evaluate(data, '3'), 'ten': evaluate(data, '0'), 'half': evaluate(data, 'h'), 'twenty': evaluate(data, 't'), 'close': evaluate(data, 'c'), '_note': 'アプリ v10.22 と同じ判定・金額。rules の diff ＝そのルールがあったことで増えた利益（マイナスなら足を引っぱった）'}
     out.write_text(json.dumps(rep, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print('report2', rep['app']['one']['races'], 'races', rep['app']['one']['cost'], rep['app']['one']['back'], flush=True)
 if __name__ == '__main__':
