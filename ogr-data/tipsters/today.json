@@ -7142,7 +7142,9 @@
    "seen": "2026-12-17T08:17:41+09:00",
    "needdl": false,
    "link": "https://note.com/nice_bear688/n/n97bde53fc1c8",
-   "edge": [],
+   "edge": [
+    "4-3"
+   ],
    "top": false
   },
   {
@@ -17522,6 +17524,57 @@
   {
    "who": "ameblo/ishimaru-project",
    "day": "20261217",
+   "jcd": "06",
+   "r": 12,
+   "type": "2連単",
+   "combos": [
+    "1-2",
+    "1-3",
+    "1-5",
+    "3-1",
+    "3-2",
+    "3-5"
+   ],
+   "pub": "2026-12-17T08:02:31+09:00",
+   "seen": "2026-12-17T08:13:48+09:00",
+   "needdl": true,
+   "link": "https://ameblo.jp/ishimaru-project/entry-12987706484.html",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "ameblo/ishimaru-project",
+   "day": "20261217",
+   "jcd": "22",
+   "r": 12,
+   "type": "2連単",
+   "combos": [
+    "1-2",
+    "1-3",
+    "1-4",
+    "1-5",
+    "2-1",
+    "2-3",
+    "2-4",
+    "2-5",
+    "2-6",
+    "4-1",
+    "4-2",
+    "4-5",
+    "5-1",
+    "5-2",
+    "5-6"
+   ],
+   "pub": "2026-12-17T07:59:38+09:00",
+   "seen": "2026-12-17T08:13:51+09:00",
+   "needdl": true,
+   "link": "https://ameblo.jp/ishimaru-project/entry-12987706029.html",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "ameblo/ishimaru-project",
+   "day": "20261217",
    "jcd": "22",
    "r": 10,
    "type": "2連単",
@@ -17532,6 +17585,31 @@
     "5-1",
     "5-3",
     "5-6"
+   ],
+   "pub": "2026-12-17T07:59:38+09:00",
+   "seen": "2026-12-17T08:13:51+09:00",
+   "needdl": true,
+   "link": "https://ameblo.jp/ishimaru-project/entry-12987706029.html",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "ameblo/ishimaru-project",
+   "day": "20261217",
+   "jcd": "22",
+   "r": 11,
+   "type": "2連単",
+   "combos": [
+    "1-2",
+    "1-3",
+    "1-4",
+    "1-6",
+    "2-1",
+    "2-3",
+    "2-4",
+    "6-1",
+    "6-2",
+    "6-3"
    ],
    "pub": "2026-12-17T07:59:38+09:00",
    "seen": "2026-12-17T08:13:51+09:00",
@@ -17944,12 +18022,14 @@
     "1-5-2",
     "1-5-3",
     "1-5-4",
+    "1-5-6",
     "1-6-2",
     "1-6-3",
     "1-6-4",
     "2-1-3",
     "2-1-4",
     "2-1-5",
+    "2-1-6",
     "2-3-1",
     "2-3-4",
     "2-3-5",
@@ -18044,6 +18124,22 @@
   {
    "who": "note/heiwajima_lab",
    "day": "20261217",
+   "jcd": "15",
+   "r": 2,
+   "type": "3連単",
+   "combos": [
+    "1-4-3"
+   ],
+   "pub": "2026-12-17T07:56:56+09:00",
+   "seen": "2026-12-17T08:42:18+09:00",
+   "needdl": true,
+   "link": "https://note.com/heiwajima_lab/n/n4c523e53ac5e",
+   "edge": [],
+   "top": true
+  },
+  {
+   "who": "note/heiwajima_lab",
+   "day": "20261217",
    "jcd": "08",
    "r": 7,
    "type": "3連単",
@@ -18106,6 +18202,7 @@
     "2-1-6",
     "2-3-1",
     "2-3-5",
+    "2-3-6",
     "2-4-1",
     "2-4-3",
     "2-4-6",
@@ -18527,6 +18624,22 @@
   {
    "who": "note/heiwajima_lab",
    "day": "20261217",
+   "jcd": "22",
+   "r": 11,
+   "type": "3連単",
+   "combos": [
+    "1-5-3"
+   ],
+   "pub": "2026-12-17T07:56:56+09:00",
+   "seen": "2026-12-17T08:42:18+09:00",
+   "needdl": true,
+   "link": "https://note.com/heiwajima_lab/n/n4c523e53ac5e",
+   "edge": [],
+   "top": true
+  },
+  {
+   "who": "note/heiwajima_lab",
+   "day": "20261217",
    "jcd": "13",
    "r": 5,
    "type": "3連単",
@@ -18549,6 +18662,22 @@
    "type": "3連単",
    "combos": [
     "1-3-4"
+   ],
+   "pub": "2026-12-17T07:56:56+09:00",
+   "seen": "2026-12-17T08:42:18+09:00",
+   "needdl": true,
+   "link": "https://note.com/heiwajima_lab/n/n4c523e53ac5e",
+   "edge": [],
+   "top": true
+  },
+  {
+   "who": "note/heiwajima_lab",
+   "day": "20261217",
+   "jcd": "24",
+   "r": 3,
+   "type": "3連単",
+   "combos": [
+    "1-2-5"
    ],
    "pub": "2026-12-17T07:56:56+09:00",
    "seen": "2026-12-17T08:42:18+09:00",
@@ -18591,6 +18720,7 @@
     "1-4-2",
     "1-4-3",
     "1-4-5",
+    "1-4-6",
     "1-5-2",
     "1-5-3",
     "1-5-4",
@@ -18626,10 +18756,14 @@
     "4-1-5",
     "4-2-5",
     "4-3-1",
+    "4-3-5",
     "4-5-1",
     "4-5-2",
+    "4-5-3",
+    "4-5-6",
     "5-1-2",
     "5-1-3",
+    "5-1-4",
     "5-2-6"
    ],
    "pub": "2026-12-17T07:56:56+09:00",
@@ -18663,6 +18797,22 @@
    "type": "3連単",
    "combos": [
     "1-2-5"
+   ],
+   "pub": "2026-12-17T07:56:56+09:00",
+   "seen": "2026-12-17T08:42:18+09:00",
+   "needdl": true,
+   "link": "https://note.com/heiwajima_lab/n/n4c523e53ac5e",
+   "edge": [],
+   "top": true
+  },
+  {
+   "who": "note/heiwajima_lab",
+   "day": "20261217",
+   "jcd": "06",
+   "r": 12,
+   "type": "3連単",
+   "combos": [
+    "1-2-4"
    ],
    "pub": "2026-12-17T07:56:56+09:00",
    "seen": "2026-12-17T08:42:18+09:00",
@@ -18726,6 +18876,22 @@
    "day": "20261217",
    "jcd": "22",
    "r": 10,
+   "type": "3連単",
+   "combos": [
+    "1-2-4"
+   ],
+   "pub": "2026-12-17T07:56:56+09:00",
+   "seen": "2026-12-17T08:42:18+09:00",
+   "needdl": true,
+   "link": "https://note.com/heiwajima_lab/n/n4c523e53ac5e",
+   "edge": [],
+   "top": true
+  },
+  {
+   "who": "note/heiwajima_lab",
+   "day": "20261217",
+   "jcd": "13",
+   "r": 12,
    "type": "3連単",
    "combos": [
     "1-2-4"
@@ -20383,6 +20549,22 @@
    "top": false
   },
   {
+   "who": "note/himarikyoutei",
+   "day": "20261217",
+   "jcd": "07",
+   "r": 2,
+   "type": "2連単",
+   "combos": [
+    "2-4"
+   ],
+   "pub": "2026-12-17T10:02:34+09:00",
+   "seen": "2026-12-17T10:17:52+09:00",
+   "needdl": true,
+   "link": "https://note.com/himarikyoutei/n/nf2b7c4c8d0b8",
+   "edge": [],
+   "top": false
+  },
+  {
    "who": "note/nonoka_boat",
    "day": "20261217",
    "jcd": "10",
@@ -20816,6 +20998,36 @@
    "who": "note/br_math_boat",
    "day": "20261217",
    "jcd": "15",
+   "r": 2,
+   "type": "3連単",
+   "combos": [],
+   "pub": "2026-12-17T11:37:27+09:00",
+   "seen": "2026-12-17T11:51:09+09:00",
+   "needdl": true,
+   "link": "https://note.com/br_math_boat/n/n83013faecc61",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/br_math_boat",
+   "day": "20261217",
+   "jcd": "15",
+   "r": 2,
+   "type": "2連単",
+   "combos": [
+    "4-2"
+   ],
+   "pub": "2026-12-17T11:37:27+09:00",
+   "seen": "2026-12-17T11:51:09+09:00",
+   "needdl": true,
+   "link": "https://note.com/br_math_boat/n/n83013faecc61",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/br_math_boat",
+   "day": "20261217",
+   "jcd": "15",
    "r": 1,
    "type": "3連単",
    "combos": [
@@ -20877,6 +21089,55 @@
    "seen": "2026-12-17T11:51:34+09:00",
    "needdl": true,
    "link": "https://note.com/br_math_boat/n/nd8bf522186f5",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/br_math_boat",
+   "day": "20261217",
+   "jcd": "24",
+   "r": 3,
+   "type": "2連単",
+   "combos": [
+    "2-4",
+    "2-5",
+    "3-1",
+    "4-5",
+    "4-6",
+    "5-2",
+    "5-3"
+   ],
+   "pub": "2026-12-17T11:13:29+09:00",
+   "seen": "2026-12-17T11:51:37+09:00",
+   "needdl": true,
+   "link": "https://note.com/br_math_boat/n/n8abc9da1b782",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/br_math_boat",
+   "day": "20261217",
+   "jcd": "24",
+   "r": 3,
+   "type": "3連単",
+   "combos": [
+    "1-2-4",
+    "1-2-5",
+    "1-3-4",
+    "1-3-5",
+    "1-4-2",
+    "1-5-2",
+    "2-1-4",
+    "2-1-5",
+    "2-4-1",
+    "2-4-5",
+    "2-5-4",
+    "4-1-5"
+   ],
+   "pub": "2026-12-17T11:13:29+09:00",
+   "seen": "2026-12-17T11:51:37+09:00",
+   "needdl": true,
+   "link": "https://note.com/br_math_boat/n/n8abc9da1b782",
    "edge": [],
    "top": false
   },
@@ -20954,6 +21215,51 @@
    "top": false
   },
   {
+   "who": "note/br_math_boat",
+   "day": "20261217",
+   "jcd": "15",
+   "r": 3,
+   "type": "3連単",
+   "combos": [
+    "1-2-6",
+    "1-3-6",
+    "1-4-2",
+    "1-4-6",
+    "1-6-2",
+    "1-6-4",
+    "2-1-6",
+    "2-4-6",
+    "2-5-4",
+    "4-1-6",
+    "6-1-2",
+    "6-1-3",
+    "6-2-3"
+   ],
+   "pub": "2026-12-17T11:39:10+09:00",
+   "seen": "2026-12-17T12:49:31+09:00",
+   "needdl": true,
+   "link": "https://note.com/br_math_boat/n/nb69d918c7fec",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/br_math_boat",
+   "day": "20261217",
+   "jcd": "15",
+   "r": 3,
+   "type": "2連単",
+   "combos": [
+    "1-4",
+    "2-1"
+   ],
+   "pub": "2026-12-17T11:39:10+09:00",
+   "seen": "2026-12-17T12:49:31+09:00",
+   "needdl": true,
+   "link": "https://note.com/br_math_boat/n/nb69d918c7fec",
+   "edge": [],
+   "top": false
+  },
+  {
    "who": "note/kachikachi123456",
    "day": "20261217",
    "jcd": "22",
@@ -21025,6 +21331,27 @@
     "1-5-2",
     "1-5-3",
     "1-5-4"
+   ],
+   "pub": "2026-12-17T12:08:30+09:00",
+   "seen": "2026-12-17T13:13:13+09:00",
+   "needdl": true,
+   "link": "https://note.com/deep_myrtle1727/n/nd454d6db1e1f",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/deep_myrtle1727",
+   "day": "20261217",
+   "jcd": "24",
+   "r": 3,
+   "type": "3連単",
+   "combos": [
+    "1-2-3",
+    "1-2-4",
+    "1-2-5",
+    "2-1-3",
+    "2-1-4",
+    "2-1-5"
    ],
    "pub": "2026-12-17T12:08:30+09:00",
    "seen": "2026-12-17T13:13:13+09:00",
@@ -21116,6 +21443,134 @@
   {
    "who": "note/donotbuy_br",
    "day": "20261217",
+   "jcd": "22",
+   "r": 12,
+   "type": "2連単",
+   "combos": [
+    "2-6"
+   ],
+   "pub": "2026-12-17T13:15:32+09:00",
+   "seen": "2026-12-17T14:27:27+09:00",
+   "needdl": true,
+   "link": "https://note.com/donotbuy_br/n/nedcbdc901371",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/donotbuy_br",
+   "day": "20261217",
+   "jcd": "15",
+   "r": 3,
+   "type": "2連単",
+   "combos": [
+    "2-6"
+   ],
+   "pub": "2026-12-17T13:14:26+09:00",
+   "seen": "2026-12-17T14:27:29+09:00",
+   "needdl": true,
+   "link": "https://note.com/donotbuy_br/n/nc66c7beb3ebd",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/donotbuy_br",
+   "day": "20261217",
+   "jcd": "07",
+   "r": 3,
+   "type": "2連単",
+   "combos": [
+    "2-6"
+   ],
+   "pub": "2026-12-17T13:13:20+09:00",
+   "seen": "2026-12-17T14:27:31+09:00",
+   "needdl": true,
+   "link": "https://note.com/donotbuy_br/n/n7c459f719bc7",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/donotbuy_br",
+   "day": "20261217",
+   "jcd": "03",
+   "r": 12,
+   "type": "2連単",
+   "combos": [
+    "2-6"
+   ],
+   "pub": "2026-12-17T13:12:14+09:00",
+   "seen": "2026-12-17T14:27:34+09:00",
+   "needdl": true,
+   "link": "https://note.com/donotbuy_br/n/nc442d133fade",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/donotbuy_br",
+   "day": "20261217",
+   "jcd": "08",
+   "r": 12,
+   "type": "2連単",
+   "combos": [
+    "2-6"
+   ],
+   "pub": "2026-12-17T13:11:08+09:00",
+   "seen": "2026-12-17T14:27:37+09:00",
+   "needdl": true,
+   "link": "https://note.com/donotbuy_br/n/n77a3775cdae0",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/donotbuy_br",
+   "day": "20261217",
+   "jcd": "15",
+   "r": 2,
+   "type": "2連単",
+   "combos": [
+    "2-6"
+   ],
+   "pub": "2026-12-17T13:10:03+09:00",
+   "seen": "2026-12-17T14:27:40+09:00",
+   "needdl": true,
+   "link": "https://note.com/donotbuy_br/n/n0b54a9b78749",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/donotbuy_br",
+   "day": "20261217",
+   "jcd": "22",
+   "r": 11,
+   "type": "2連単",
+   "combos": [
+    "2-6"
+   ],
+   "pub": "2026-12-17T13:08:58+09:00",
+   "seen": "2026-12-17T14:27:42+09:00",
+   "needdl": true,
+   "link": "https://note.com/donotbuy_br/n/n1e6934f1ba97",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/donotbuy_br",
+   "day": "20261217",
+   "jcd": "03",
+   "r": 11,
+   "type": "2連単",
+   "combos": [
+    "2-6"
+   ],
+   "pub": "2026-12-17T13:07:52+09:00",
+   "seen": "2026-12-17T14:27:45+09:00",
+   "needdl": true,
+   "link": "https://note.com/donotbuy_br/n/n4c45ececc2d7",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/donotbuy_br",
+   "day": "20261217",
    "jcd": "05",
    "r": 11,
    "type": "2連単",
@@ -21142,6 +21597,25 @@
    "seen": "2026-12-17T14:27:50+09:00",
    "needdl": true,
    "link": "https://note.com/donotbuy_br/n/n3d44f3db0346",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/sugoiyoboat",
+   "day": "20261217",
+   "jcd": "07",
+   "r": 2,
+   "type": "3連単",
+   "combos": [
+    "1-3-5",
+    "1-5-3",
+    "3-1-4",
+    "5-4-2"
+   ],
+   "pub": "2026-12-17T13:39:47+09:00",
+   "seen": "2026-12-17T14:49:35+09:00",
+   "needdl": true,
+   "link": "https://note.com/sugoiyoboat/n/n7f17e2917c2d",
    "edge": [],
    "top": false
   },
@@ -21181,6 +21655,25 @@
    "top": false
   },
   {
+   "who": "note/sugoiyoboat",
+   "day": "20261217",
+   "jcd": "15",
+   "r": 2,
+   "type": "3連単",
+   "combos": [
+    "1-3-6",
+    "1-6-3",
+    "3-5-2",
+    "6-1-5"
+   ],
+   "pub": "2026-12-17T14:04:04+09:00",
+   "seen": "2026-12-17T15:39:16+09:00",
+   "needdl": true,
+   "link": "https://note.com/sugoiyoboat/n/n54c9bf2925cf",
+   "edge": [],
+   "top": false
+  },
+  {
    "who": "note/kiraboat",
    "day": "20261217",
    "jcd": "07",
@@ -21193,6 +21686,23 @@
    "seen": "2026-12-17T16:29:21+09:00",
    "needdl": false,
    "link": "https://note.com/kiraboat/n/n735fa261c6ac",
+   "edge": [],
+   "top": false
+  },
+  {
+   "who": "note/seasourabbit",
+   "day": "20261217",
+   "jcd": "24",
+   "r": 9,
+   "type": "3連単",
+   "combos": [
+    "2-3-5",
+    "2-5-3"
+   ],
+   "pub": "2026-12-17T14:55:36+09:00",
+   "seen": "2026-12-17T16:45:10+09:00",
+   "needdl": false,
+   "link": "https://note.com/seasourabbit/n/n899ee509834c",
    "edge": [],
    "top": false
   }
