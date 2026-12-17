@@ -1,5 +1,5 @@
 {
- "made": "2026-12-17T15:01:56",
+ "made": "2026-12-17T23:33:54",
  "min_pts": 300,
  "rows": [
   {
@@ -204,8 +204,8 @@
     }
    },
    "edge": {
-    "pts": 0,
-    "roi": null,
+    "pts": 1,
+    "roi": 0.0,
     "hits": 0
    },
    "judged": true
@@ -258,9 +258,9 @@
     }
    },
    "edge": {
-    "pts": 4,
-    "roi": 0.0,
-    "hits": 0
+    "pts": 14,
+    "roi": 53.6,
+    "hits": 2
    },
    "judged": true
   },
@@ -312,9 +312,9 @@
     }
    },
    "edge": {
-    "pts": 9,
-    "roi": 0.0,
-    "hits": 0
+    "pts": 23,
+    "roi": 18.3,
+    "hits": 1
    },
    "judged": true
   },
@@ -2030,8 +2030,8 @@
     }
    },
    "edge": {
-    "pts": 0,
-    "roi": null,
+    "pts": 1,
+    "roi": 0.0,
     "hits": 0
    },
    "judged": false
