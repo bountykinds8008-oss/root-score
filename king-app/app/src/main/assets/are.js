@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.19'
+  const VERSION = '11.20'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -956,7 +956,10 @@
         else if (kado.type === 'bad') { w[kado.boat] *= 0.6; sv[kado.boat] *= 0.7; for (const o of kadoOuter) if (w[o]) { w[o] *= 1.2; sv[o] *= 1.4 } }
       }
       if (twoType === '2着キープ型' && sv[twoBoat]) sv[twoBoat] *= 1.5
-      for (const a of aceL) { if (w[a.boat]) w[a.boat] *= 1.25; if (a.nb && w[a.nb]) { w[a.nb] *= 1.15; sv[a.nb] *= 1.15 } }
+      // 12/19 v11.20（タクゾーさん「まくり差しの場合、右隣はスペースが出来ない」）：右隣（1つ外）の上乗せ（1着×1.15・2/3着×1.15）はやめた
+      //   2021/11〜2026/12の公式記録：巧者の右隣の1着率はどのコースでも下がる（2→3コース 13.4%→10.1%、3→4 11.0%→7.9%、4→5 6.0%→5.0%、5→6 1.82%→1.43%）
+      //   5コースがまくり差しで1着のとき6コースの2着は7.5%（まくりで1着のときは23.5%）
+      for (const a of aceL) { if (w[a.boat]) w[a.boat] *= 1.25 }
       const bs = L.boats.map((b) => b.boat)
       const W = bs.reduce((s, b) => s + w[b], 0), SV = bs.reduce((s, b) => s + sv[b], 0)
       const P = {}
@@ -1358,9 +1361,9 @@
         <div class="tcb">${bn(a.boat)} <b>${esc(a.name)}</b> <span class="dim">${a.cls}・${a.c}コースに入る</span> <span class="tg hd">${a.type}</span></div>
         <div class="tst"><span>${a.c}コース1着率 <b>${Math.round(a.w)}%</b></span><span class="dim">全国の目安 ${a.avg}%（${(a.w / a.avg).toFixed(1)}倍）</span>${a.share != null ? `<span>売れ方 <b>${Math.round(a.share * 100)}%</b></span>` : ''}</div>
         ${a.from.length ? `<div class="fc">この選手から ${lines(a.from)}</div>` : ''}
-        ${a.right.length ? `<div class="fc">右隣（${a.nb}号艇）から ${lines(a.right)}</div>` : ''}
+        ${a.right.length && a.c !== 2 && a.c !== 5 ? `<div class="fc">右隣（${a.nb}号艇）から ${lines(a.right)}</div>` : ''}
         ${!a.from.length && !a.right.length ? '<div class="sm dim">オッズが出ると買い目が表示されます</div>' : ''}
-      </div>`).join('') + `<div class="note"><b>コース巧者</b>：その選手が今日入るコース（スタート展示の進入で判断）での1着率が18%以上の選手です。2コース＝差し、3コース＝まくり・まくり差し、4コース＝カド、5コース＝まくり差し、6コース＝大外が得意。売れ方が15%以下なら「人気薄＝狙い目」。買い目は「この選手から」と、この選手が攻めた時に展開を突きやすい「右隣（1つ外のコース）から」を、3連単の人気順に3点ずつ出しています。</div>`
+      </div>`).join('') + `<div class="note"><b>コース巧者</b>：その選手が今日入るコース（スタート展示の進入で判断）での1着率が18%以上の選手です。2コース＝差し、3コース＝まくり・まくり差し、4コース＝カド、5コース＝まくり差し、6コース＝大外が得意。売れ方が15%以下なら「人気薄＝狙い目」。買い目は「この選手から」と、この選手が攻めた時に展開を突きやすい「右隣（1つ外のコース）から」を、3連単の人気順に3点ずつ出しています。2コース（差し）・5コース（まくり差し）は内へ入るので右隣にスペースが出来ず、「右隣から」は出しません。</div>`
   }
 
   // ---------- 人気のズレの画面 ----------
