@@ -5,7 +5,7 @@
   if (window.__are) return
   window.__are = true
 
-  const VERSION = '11.20'
+  const VERSION = '11.21'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/download/are-app/SLIT.apk'
   const BASE = '/owpc/pc/race'
 
@@ -221,9 +221,9 @@
       }
       pool.forEach((t) => { t.roi = R[catOf(t)] || 0 })
       pool.sort((p, q) => (q.roi - p.roi) || (q.g - p.g))
-      const pick = pool.slice(0, N)
-      const tk = x.sc.tk && x.sc.tk[are ? 'are' : 'kata']
-      for (const l of (tk && tk.list) || []) { if (pick.length >= N) break; pick.push({ type: '3連単', k: l.k, o: tri[l.k] || l.o || 0, g: 0, stake: 100, fill: true }) }
+      // 12/19 v11.21（タクゾーさん「20点・8点にこだわらずバランスの良い点数に」）：5年分で回収率100%を超える種類だけ入れる。20点・8点は上限で、埋めない
+      //   回収率100%以下の「その他ズレ」（荒れ 88〜92%・堅い 72〜79%）と、埋めの3連単（SLIT記録87日で 荒れ20点 70.6%・堅い8点 78.7%）はやめた
+      const pick = pool.filter((t) => t.roi > 1).slice(0, N)
       out.splice(0, out.length, ...pick)
     } else { for (let i = out.length - 1; i >= 0; i--) if (out[i].tier === 'B' || out[i].himo) out.splice(i, 1) }   // 採点が無いときはS・Aだけ（今までどおり）
     const sc = best < 1.5 ? (best - 1) * 140 : 70 + ((best - 1.5) / 1.5) * 30

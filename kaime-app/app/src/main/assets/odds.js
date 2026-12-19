@@ -5,7 +5,7 @@
   if (window.__ogr) return
   window.__ogr = true
 
-  const VERSION = '10.27'
+  const VERSION = '10.28'
   const SHARE_URL = 'https://github.com/bountykinds8008-oss/root-score/releases/latest/download/odds-app.apk'
   const BASE = '/owpc/pc/race'
   const SCAN_FROM_MIN = 0.5
@@ -533,8 +533,13 @@
     const SPLIT = false
     const keep = out.filter((t) => tierOf(t) !== 'B' && !(SPLIT && t.type === '2連単' && t.combo[0] === '1') && !(SPLIT && t.type === '2連複' && areR === false))
     keep.forEach((t) => { t.tier = tierOf(t); if (BUD > 0) t.stake = Math.max(100, Math.round(BUD * (t.tier === 'S' ? 0.07 : 0.02) / 100) * 100) })
+    // 12/19 v10.28（タクゾーさん「回収率100を超える目だけにしてください」）：レベル1のレースは買わない
+    //   5年分（2021/12〜2026/12/11・締切オッズ）で、S・Aの種類（券種・頭1・倍率の帯）はすべて100%超え。100%を割ったのはレベル1だけ（1,561点・100円均一 99.4%・アプリの金額 90.1%、5期間中4期間で100%未満）
+    //   a.lv：1つの目だけで呼ぶとき（通知・音の判定）は、レースのレベルを外から渡す
+    if ((a.lv != null ? a.lv : levelOf(out)) === 1) return []
     return keep
   }
+  const lvOfGs = (gs) => levelOf(gs.filter((g) => g.why !== 'fixed').map((g) => ({ type: g.type, odds: g.odds, g })))
   // SLITの「荒れる（true）／堅い（false）」をオッズだけで（are.js の採点のオッズの部分。選手・展示などの点は一定の値：頭・紐100、堅さ30）
   function slitAre(tri) {
     const ent = Object.entries(tri || {}).filter(([, o]) => o > 0)
@@ -991,8 +996,10 @@ ${O ? `<section class="card"><div class="sct">${SNL}に買った分：${O.n}点�
       const L = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].map((p) => tri[p.map((i) => s[i]).join('-')])
       if (L.some((x) => !x)) continue
       const g = v / syn(L)
-      if (s.includes('1') && v >= 8 && g >= 1.2) IN.push({ type: '3連複', k, o: v, g })
-      if (!s.includes('1') && g >= 2) OUT.push({ type: '3連複', k, o: v, g })
+      // 12/19 v10.28（タクゾーさん「回収率100を超える目だけ」）：5年分（2021/11〜2026/12/11・締切オッズ・100円均一）で100%を割る目はやめた
+      //   インの3連複はズレ+100%以上だけ（+20〜100%は 84.5〜94.1%、+100%以上は 125.5%）。アウトの3連複（87.6%）はやめた
+      //   残る目：インの2連単 102.5%・インの3連複（+100%以上）125.5%・アウトの2連単 111.5%。アプリの金額で 100.5% → 109.9%
+      if (s.includes('1') && v >= 8 && g >= 2) IN.push({ type: '3連複', k, o: v, g })
     }
     IN.sort((a, b) => b.g - a.g); OUT.sort((a, b) => b.g - a.g)
     const ins = IN.slice(0, 5), outs = OUT.slice(0, 6)
@@ -1033,7 +1040,7 @@ ${O ? `<section class="card"><div class="sct">${SNL}に買った分：${O.n}点�
 </header>
 <div class="stat"><span>${esc(st.status)}</span><span id="ogr-next">${st.busy ? '' : `次の自動更新まで ${Math.max(0, Math.round((st.nextAt - now) / 1000))}秒`}</span></div>
 ${rows || '<section class="card"><div class="muted">本日の残りレースはありません</div></section>'}
-<div class="note">インが来るか分からないレース（1号艇の1着見込み20〜50%）だけ出します。イン（1号艇頭の2連単・1号艇入りの3連複）は「どれが来ても合計くらい戻る」金額、アウト（2連単・3連複のズレ目）は残りを均等に。締切6分前に「候補」、締切20秒前ごろに「確定」して音で知らせます。<br>締切オッズの5年分では合計ほぼ100%（年ごとに82〜108%）。v${VERSION}</div>
+<div class="note">インが来るか分からないレース（1号艇の1着見込み20〜50%）だけ出します。イン（1号艇頭の2連単・1号艇入りの3連複でズレ+100%以上）は「どれが来ても合計くらい戻る」金額、アウト（2連単のズレ目）は残りを均等に。5年分で回収率100%を割る目（ズレの小さい3連複・アウトの3連複）は出しません。締切6分前に「候補」、締切20秒前ごろに「確定」して音で知らせます。<br>締切オッズの5年分では合計ほぼ100%（年ごとに82〜108%）。v${VERSION}</div>
 <div id="ogr-toast" class="toast"></div>`
   }
   function bodyHTML() {
@@ -1211,13 +1218,14 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
       checkOne(r).then((res) => {
         st.final[k] = Date.now(); st.finalBusy.delete(k)
         if (INOUT) { const pl = res && res.odds ? inoutPlan(res.odds) : null; if (pl && pl.list) beep(true); paint(); return }
-        const hot = (res && res.gaps ? hotOf(res) : []).filter((g) => ticketsOf({ r, gs: [g], boats: res.boats, off: {} }).length)   // 12/17 v10.23：買う目（S・A・荒れ堅い）が残るときだけ
+        const lv0 = res && res.gaps ? lvOfGs(hotOf(res)) : 0
+        const hot = (res && res.gaps ? hotOf(res) : []).filter((g) => ticketsOf({ r, gs: [g], boats: res.boats, off: {}, lv: lv0 }).length)   // 12/17 v10.23：買う目（S・A・荒れ堅い）が残るときだけ
         const a = st.alerts.find((y) => keyOf(y.r) === k)
         if (a) {
-          if (hot.length) { a.gs = hot; a.boats = res.boats; a.final = true; logAlert(a, null); ring() }
+          if (hot.length) { a.gs = hot; a.lv = lv0; a.boats = res.boats; a.final = true; logAlert(a, null); ring() }
           else { st.alerts = st.alerts.filter((y) => y !== a); beep(); toast(`${r.venue}${r.rno}R は「買わない」に変わりました`) }
         } else if (hot.length && S.win && !(st.handled[k] && hot.every((g) => st.handled[k].includes(g.type + g.combo)))) {   // 候補の時に押したあと、確定で目が増えた・変わった時だけもう一度出す
-          const b = { r, boats: res.boats, gs: hot, off: {}, final: true }; st.alerts.push(b); st.alerts.sort((p, q) => p.r.dl - q.r.dl); logAlert(b, null); ring()
+          const b = { r, boats: res.boats, gs: hot, lv: lv0, off: {}, final: true }; st.alerts.push(b); st.alerts.sort((p, q) => p.r.dl - q.r.dl); logAlert(b, null); ring()
         }
         paint()
       }).catch(() => { st.finalBusy.delete(k) })
@@ -1317,11 +1325,12 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
           const res = await checkOne(r)
           if (res && res.gaps) {
             const mins = (r.dl - Date.now()) / 60e3
-            for (const g of hotOf(res).filter((g) => ticketsOf({ r, gs: [g], boats: res.boats, off: {} }).length)) {   // 12/17 v10.23：S・A・荒れ堅いで外れる目では鳴らさない（0点の候補が出ていた）
+            const lv0 = lvOfGs(hotOf(res))
+            for (const g of hotOf(res).filter((g) => ticketsOf({ r, gs: [g], boats: res.boats, off: {}, lv: lv0 }).length)) {   // 12/17 v10.23：S・A・荒れ堅いで外れる目では鳴らさない（0点の候補が出ていた）
               const nk = `${keyOf(r)}|${g.type}|${g.combo}`
               if (INOUT || notified.has(nk)) continue
               if (S.win && mins > (ALERT_MIN || (S.early === 5 ? 5.5 : WIN.alertMin))) continue  // 勝ちパターンは締切3分前（または5分前）ごろまで待つ
-              notified.add(nk); found.push({ r, g, boats: res.boats })
+              notified.add(nk); found.push({ r, g, boats: res.boats, lv: lv0 })
             }
           }
         })
@@ -1341,6 +1350,7 @@ h2{font-size:13px;font-weight:700;margin:22px 4px 6px;letter-spacing:.04em}h2 .d
         const k = keyOf(x.r)
         let a = st.alerts.find((y) => keyOf(y.r) === k)
         if (!a) { a = { r: x.r, boats: x.boats, gs: [], off: {} }; st.alerts.push(a) }
+        a.lv = x.lv
         if (!a.gs.some((g) => g.combo === x.g.combo)) a.gs.push(x.g)
       }
       st.alerts.sort((p, q) => p.r.dl - q.r.dl)
